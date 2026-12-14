@@ -58,6 +58,10 @@ Contents: 1. Exit codes and blocking · 2. Failure and timeouts · 3. JSON outpu
 - **Shell guards should match `Bash|PowerShell`.** Wherever the PowerShell tool is enabled on Windows, Claude routes shell commands through it; on Windows without Git Bash the Bash tool isn't registered at all, so a `Bash`-only hook never fires. An `if` rule names one tool, so `Bash(rm *)` never matches a PowerShell call; add a separate handler with a `PowerShell(...)` rule. Matters for repos with Windows collaborators. (PowerShell; How a hook resolves)
 - **PreToolUse doesn't fire for `@`-referenced files** in a prompt, since no tool call happens. Block specific paths with a `Read` deny rule, or set `CLAUDE_CODE_DISABLE_FILE_MENTIONS=1` (v2.1.299+, shell/user/managed settings only) so Claude reads mentioned files through its tools and your PreToolUse hooks run. (PreToolUse)
 - **Windows paths arrive with backslashes.** Normalize (`path.replace("\\", "/")`) before matching path segments, and match a segment like `/src/` rather than anchoring with `^`. File-tool paths are always absolute. (PreToolUse input)
+- **A guard that checks only the outer command misses nested shells.** `bash -c '...'` and `eval` carry a whole command as one argument, so run the same checks on it, with a depth limit. (Observed 2026-12-14, not from the reference)
+- **Operators inside quotes are text.** Splitting on `&&` or `;` with a regex blocks a commit message that only mentions a guarded command. Split outside quotes, and still look inside `$(...)` in double quotes, because the shell runs it. (Observed 2026-12-14)
+- **`shlex` can't split commands safely.** With `punctuation_chars=True` it drops the rest of the line after a `#` inside a word, drops line breaks so two commands become one, and returns the same token for `&&` and a quoted `'&&'`. (Observed 2026-12-14, Python 3.13)
+- **A deleted file's name is only on the old side of a diff.** Its header ends with `+++ /dev/null`, so a hook that reads names from `+++` lines skips every deletion. Use the `---` line for those. (Observed 2026-12-14)
 
 ## 6. Per-event traps
 
