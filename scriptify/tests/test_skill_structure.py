@@ -1,9 +1,18 @@
 """Keep this skill's files consistent with each other. Runs with pytest and the standard library."""
 from __future__ import annotations
 
+import argparse
 import json
 import re
 from pathlib import Path
+
+import pytest
+import registry
+import runner
+import session_index
+import store
+from contract import FIELDS, RESIDUE_KEYS, ExitCode
+from publish import REQUIRED_TESTS
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = (ROOT / "SKILL.md").read_text(encoding="utf-8")
@@ -56,3 +65,70 @@ def test_evals_are_well_formed():
 def test_trigger_evals_have_both_kinds():
     cases = json.loads((ROOT / "evals" / "trigger_evals.json").read_text(encoding="utf-8"))
     assert {case["should_trigger"] for case in cases} == {True, False}
+
+
+def _reference(name: str) -> str:
+    return (ROOT / "references" / name).read_text(encoding="utf-8")
+
+
+def test_contract_doc_lists_every_exit_code():
+    rows = re.findall(r"^\| (\d) \| ([^|]+?) \|", _reference("script-contract.md"), re.MULTILINE)
+    assert [int(code) for code, _ in rows] == [code.value for code in ExitCode]
+
+
+@pytest.mark.parametrize("name", [*FIELDS, *RESIDUE_KEYS])
+def test_contract_doc_shows_every_output_field(name):
+    assert f'"{name}":' in _reference("script-contract.md")
+
+
+def test_contract_doc_names_the_required_tests():
+    assert not [name for name in REQUIRED_TESTS if name not in _reference("script-contract.md")]
+
+
+def _subcommands() -> dict[str, argparse.ArgumentParser]:
+    return next(dict(action.choices) for action in registry._parser()._actions
+                if isinstance(action, argparse._SubParsersAction))
+
+
+def test_documented_commands_exist():
+    subcommands = _subcommands()
+    documented = {command for page in MARKDOWN for command in
+                  re.findall(r"registry\.py ([a-z]+)", page.read_text(encoding="utf-8"))}
+    assert documented == set(subcommands)
+
+
+def test_documented_flags_exist():
+    subcommands = _subcommands()
+    known = {flag for parser in subcommands.values() for flag in parser._option_string_actions}
+    used = {flag for page in MARKDOWN for line in re.findall(r"registry\.py [^`\n]+", page.read_text(encoding="utf-8"))
+            for flag in re.findall(r"(?<![\w-])--[a-z][a-z-]+", line)}
+    assert used <= known
+
+
+@pytest.mark.parametrize(("page", "phrase"), [
+    ("script-contract.md", f"{runner.PERMIT_VALID_S // 60} minutes"),
+    ("script-contract.md", f"{store.DEFAULT_TIMEOUT_S} seconds"),
+    ("registry-format.md", f"{runner.DRIFTS_MAX} runs in a row"),
+    ("registry-format.md", f"last {store.RESIDUE_WINDOW_RUNS} finished runs"),
+    ("registry-format.md", f"{session_index.ACTIVE_MAX} active scripts"),
+    ("registry-format.md", f"{session_index.CANDIDATES_MAX} candidates"),
+    ("registry-format.md", f"{session_index.LINE_LENGTH_MAX} characters"),
+])
+def test_documented_limits_match_the_code(page, phrase):
+    assert phrase in _reference(page)
+
+
+@pytest.mark.parametrize("status", list(store.Status))
+def test_registry_doc_explains_every_status(status):
+    assert f"| `{status.value}` |" in _reference("registry-format.md")
+
+
+def test_install_doc_points_at_the_hook():
+    assert "scriptify/hooks/session_index.py" in (ROOT / "INSTALL.md").read_text(encoding="utf-8")
+    assert (ROOT / "hooks" / "session_index.py").is_file()
+
+
+def test_every_module_has_a_test():
+    tested = {path.stem.removeprefix("test_") for path in (ROOT / "tests").glob("test_*.py")}
+    modules = [*(ROOT / "scripts").glob("*.py"), *(ROOT / "hooks").glob("*.py")]
+    assert not [path.stem for path in modules if path.stem not in tested]
