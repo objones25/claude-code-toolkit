@@ -22,9 +22,7 @@ The patterns these skills share, a proposed standard, and what each skill still 
 | Skill | What it does |
 | --- | --- |
 | [bash-scripting-specialist](bash-scripting-specialist/) | Writes, reviews and ports bash scripts, with a strict-mode template, a bats suite, a custom audit script and a multi-version test runner. |
-| [dockerfile-expert](dockerfile-expert/) | Writes and reviews Dockerfiles and `.dockerignore` files, with Python, Node and Go templates, a linter and an image verifier. |
 | [hook-writer](hook-writer/) | Designs, writes and debugs Claude Code hooks, starting from the live hooks reference, with a linter, a dry-run tool and handler templates. |
-| [kubernetes-expert](kubernetes-expert/) | Writes and reviews Kubernetes manifests, with a kustomize base, a Job template and a policy checker tested against recorded API-server verdicts. |
 | [setup](setup/) | Sets up a project for agentic coding with Claude Code: interviews the user, writes a lean CLAUDE.md, rules, permissions, subagents, project skills and `.mcp.json`, and switches off what the project does not need, with a config linter and a per-project context inventory. |
 
 ### Machine learning and scientific computing
@@ -41,10 +39,11 @@ The patterns these skills share, a proposed standard, and what each skill still 
 
 | Skill | What it does |
 | --- | --- |
-| [annotate-research-paper](annotate-research-paper/) | Writes expert margin notes, highlights and critique onto a paper's PDF through a build-gated pipeline that splits the work across subagents. |
 | [skill-builder](skill-builder/) | Creates new skills and brings existing ones up to standard, with a conformance checker, templates and a packaging check that tests the unpacked zip. |
 | [scriptify](scriptify/) | Turns repeated tasks into tested scripts behind one runner with dry runs, drift checks and a registry, plus a session-start hook that lists them. |
 | [building-effective-agents](building-effective-agents/) | Diagnoses and designs LLM agents and their harnesses, routing each symptom to a starting reference, with mostly stdlib scripts and an A/B eval set. |
+
+Skills I no longer use are in [archive/](archive/).
 
 ## Using a skill
 

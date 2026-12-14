@@ -12,7 +12,7 @@ If this skill was copied out of that repository, the paths below will not resolv
 | Symptom-indexed routing | `building-effective-agents/SKILL.md`, `scientific-computing/SKILL.md` |
 | A "Done when" on each workflow step | `pytest-expert/SKILL.md` |
 | A gate before acting, where doing nothing is a valid answer | `design-patterns-expert/SKILL.md`, `hook-writer/SKILL.md` |
-| Fixed output contract, with what was not verified | `building-effective-agents/SKILL.md`, `dockerfile-expert/SKILL.md` |
+| Fixed output contract, with what was not verified | `building-effective-agents/SKILL.md`, `archive/dockerfile-expert/SKILL.md` |
 | "Extend this skill" recipe | `pytorch/SKILL.md`, `transformer-architecture/SKILL.md` |
 
 ## Enforcement
@@ -21,11 +21,11 @@ If this skill was copied out of that repository, the paths below will not resolv
 |---|---|
 | Audit script with stable rule codes | `pytest-expert/scripts/audit_tests.py`, `bash-scripting-specialist/scripts/audit_bash.py` |
 | Exit code separating "could not check" from "failed" | `pytorch/scripts/verify_api.py` |
-| Fixture of deliberate violations | `observability-expert/assets/examples/bad_example.py`, `dockerfile-expert/scripts/tests/` |
+| Fixture of deliberate violations | `observability-expert/assets/examples/bad_example.py`, `archive/dockerfile-expert/scripts/tests/` |
 | Scripts that compute so the model does not estimate | `transformer-architecture/scripts/config_budget.py` |
 | Missing tools reported, never passed silently | `bash-scripting-specialist/scripts/check.sh`, `negative-space-programming/scripts/test_types.py` |
-| Build gate that says how to fix what it rejects | `annotate-research-paper/scripts/annotate.py` |
-| Blind review by a fresh agent, with a copy-paste brief | `annotate-research-paper/SKILL.md`, `documentation-expert/SKILL.md` |
+| Build gate that says how to fix what it rejects | `archive/annotate-research-paper/scripts/annotate.py` |
+| Blind review by a fresh agent, with a copy-paste brief | `archive/annotate-research-paper/SKILL.md`, `documentation-expert/SKILL.md` |
 
 ## Self-testing
 
@@ -33,7 +33,7 @@ If this skill was copied out of that repository, the paths below will not resolv
 |---|---|
 | A test of the skill's own structure | `pytest-expert/selftest/test_skill_structure.py`, `transformer-architecture/tests/test_skill_structure.py` |
 | Documentation executed as tests | `pytorch/tests/test_walkthroughs.py` |
-| Recorded ground truth compared in tests | `kubernetes-expert/scripts/tests/pss_server_verdicts.json` |
+| Recorded ground truth compared in tests | `archive/kubernetes-expert/scripts/tests/pss_server_verdicts.json` |
 | Drift checker against what is installed | `pytorch/scripts/verify_api.py`, `scientific-computing/scripts/verify_api.py` |
 | Live drift check against a dated table | `hook-writer/tests/test_hookspec.py` |
 | Tested templates and examples | `design-patterns-expert/tests/test_examples.py`, `pytorch/tests/test_assets.py` |

@@ -12,7 +12,7 @@ Three parts, in this order:
 
 Example:
 
-> Write and review Dockerfiles to production practice. Use whenever the user asks to containerize, dockerize, shrink, harden or debug a Dockerfile or image, or says "make this run in a container". For Kubernetes manifests use kubernetes-expert.
+> Write, review and debug concurrent Python: asyncio, httpx, anyio, FastAPI. Use when the user wants code made concurrent, or has async code that is slow, hangs, deadlocks or silently drops tasks. Not for choosing a resilience pattern such as a circuit breaker (design-patterns-expert).
 
 ## Rules
 
