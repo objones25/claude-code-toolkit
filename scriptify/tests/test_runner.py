@@ -327,3 +327,19 @@ def test_undeclared_input_is_refused_before_the_script_starts(home, fake_script,
 
 def test_answers_need_no_declaration(home, fake_script):
     assert run(home, fake_script(inputs=()), {"answers": {"q1": "x"}}, dry_run=False).code is ExitCode.OK
+
+
+def test_repeated_rejection_asks_for_a_patch_when_it_happens(home, fake_script):
+    slug = fake_script()
+    assert run(home, slug, {"mode": "reject-1"}, dry_run=True).notes == ()
+    second = run(home, slug, {"mode": "reject-2"}, dry_run=True)
+    assert second.patch_candidates == ("rejected_input",)
+    assert "make it accept" in second.notes[0]
+
+
+def test_accepted_input_does_not_mention_earlier_rejections(home, fake_script):
+    slug = fake_script()
+    for mode in ("reject-1", "reject-2"):
+        run(home, slug, {"mode": mode}, dry_run=True)
+    outcome = run(home, slug, {}, dry_run=False)
+    assert (outcome.patch_candidates, outcome.notes) == ((), ())

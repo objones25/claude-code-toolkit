@@ -38,7 +38,7 @@ def finish(status, code, **fields):
     print(json.dumps({"status": status, "done": [], "planned": [], "residue": [], "drift": [], "error": None, **fields}))
     sys.exit(code)
 
-if args.dry_run and data.get("mode") != "drift":
+if args.dry_run and data.get("mode") != "drift" and not str(data.get("mode")).startswith("reject"):
     finish("planned", 0, planned=[{"step": "act", "detail": "append a line"}])
 mode = data.get("mode", "complete")
 if mode == "drift":
@@ -46,6 +46,8 @@ if mode == "drift":
 if mode == "residue":
     finish("partial", 4, done=[{"step": "one"}], residue=[
         {"id": str(n), "kind": kind, "step": "s", "reason": "r", "context": {}} for n, kind in enumerate(data["kinds"])])
+if mode == "reject" or str(mode).startswith("reject-"):
+    finish("error", 2, error="mode must be complete")
 act()
 if mode == "crash":
     raise RuntimeError("boom")

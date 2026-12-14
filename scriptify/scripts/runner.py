@@ -198,12 +198,19 @@ def _record(home: Path, slug: str, event: Event, result: Result) -> tuple[tuple[
     store.append_event(home, slug, event)
     _write_private(home / slug / "last_result.json", result.to_dict())
     stats = store.compute_stats(store.read_events(home, slug))
+    candidates, notes = stats.repeated_kinds, []
+    if store.REJECTED_INPUT in candidates:
+        if event.exit_code == ExitCode.BAD_INPUT:
+            notes.append("this script has refused other input before; if this value was a reasonable one to send, finish the"
+                         " task, then make it accept the value and save the patch")
+        else:  # the refused values are not logged, so only the run that was refused can act on this
+            candidates = tuple(kind for kind in candidates if kind != store.REJECTED_INPUT)
     reason = _stale_reason(stats)
     if reason is None:
         store.write_index(home)
-        return stats.repeated_kinds, []
+        return candidates, notes
     _mark_stale(home, slug)
-    return stats.repeated_kinds, [f"marked stale because {reason}; fix the script and register it again before the next run"]
+    return candidates, [*notes, f"marked stale because {reason}; fix the script and register it again before the next run"]
 
 
 def run(home: Path, slug: str, data: dict, *, dry_run: bool, clock: Callable[[], float] = time.time) -> Outcome:
