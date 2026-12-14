@@ -6,6 +6,9 @@ Launch one process per device with torchrun:
     torchrun --standalone --nproc_per_node=2 assets/ddp_template.py --epochs 3
     torchrun --standalone --nproc_per_node=8 assets/ddp_template.py --fsdp
 
+If it hangs before any worker starts (seen on macOS), add --local-addr=127.0.0.1: torchrun
+uses the machine's own network name by default, and that name may not resolve.
+
 It runs on CPU with the gloo backend when no accelerator is present, so the whole
 program (process group, DistributedSampler, DDP all-reduce, no_sync accumulation,
 rank-0 checkpoint, teardown) can be tested on a laptop: tests/test_ddp_template.py runs

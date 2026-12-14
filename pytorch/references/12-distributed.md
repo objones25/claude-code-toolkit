@@ -57,6 +57,8 @@ if __name__ == "__main__":
 torchrun --standalone --nproc_per_node=8 train.py
 ```
 
+If `torchrun --standalone` hangs before any worker starts, check the machine's name. Without `--local-addr`, `torchrun` uses `socket.getfqdn()` as the address, and on one Mac that returned an `ip6.arpa` name that does not resolve (torch 2.15.0, 2026-12-14). `--local-addr=127.0.0.1` fixes it on a single machine.
+
 FSDP2 replaces the DDP wrapper with an in-place transform, applied inner-modules-first:
 
 ```python
