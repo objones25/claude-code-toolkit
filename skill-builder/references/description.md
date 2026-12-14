@@ -23,8 +23,9 @@ Example:
 
 ## Limits
 
-- Keep it to 1024 characters with no `<` or `>`, which is what skill-creator's validator enforces. `->` contains `>`.
-- Claude Code truncates the combined `description` and `when_to_use` at 1,536 characters in its listing. The listing has an overall budget, and when it overflows, descriptions of the least-used skills are dropped.
+- Aim for 500 characters or less. All installed skills share one listing budget, so a long description can push out another skill's. Cut in this order: bundled files, versions and counts, long library lists.
+- 1,024 characters is the hard limit, with no `<` or `>`, which is what skill-creator's validator enforces. `->` contains `>`.
+- Claude Code truncates the combined `description` and `when_to_use` at 1,536 characters in its listing. The whole listing has a budget of 1% of the context window, and when it overflows, the least-used skills lose their descriptions first.
 - Quote the value if it contains `: `. The docs say malformed YAML loads a skill with empty metadata, which would lose the description.
 
 ## Testing it
