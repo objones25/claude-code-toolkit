@@ -4,16 +4,31 @@
 Defense in depth only. For a hard rule, also add a permission deny rule
 (permissions.deny in settings), because hook `if` filtering and parsing
 shell text are both best-effort. This script does not see through wrappers that
-have flags (sudo -u bob, timeout 5), shell keywords (then, do), heredocs or eval.
+have flags (sudo -u bob, timeout 5), shell keywords (then, do), commands in a heredoc
+body, or eval.
 
 Register with "onFailure": "block". Adapt RULES.
 """
 import json
 import os
+import re
 import shlex
 import sys
 
 MAX_DEPTH = 5
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_]\w*)\1")
+
+
+def drop_heredoc_bodies(text):
+    """Heredoc bodies are data: their quotes and operators must not affect the commands around them."""
+    kept, lines = [], text.split("\n")
+    while lines:
+        kept.append(lines.pop(0))
+        for match in HEREDOC.finditer(kept[-1]):
+            stripped = [line.strip() for line in lines]
+            if match.group(2) in stripped:  # without an end marker, `<<` was something else
+                del lines[:stripped.index(match.group(2)) + 1]
+    return "\n".join(kept)
 
 
 def split_commands(text):
@@ -24,6 +39,10 @@ def split_commands(text):
         if char == "\\" and quote != "'":
             i += 2
             continue
+        if char == "#" and not quote and (i == 0 or text[i - 1] in " \t\n;|&()"):
+            end = text.find("\n", i)
+            text = text[:i] + ("" if end < 0 else text[end:])  # drop the comment
+            continue
         if char in "'\"" and quote in ("", char):
             quote = "" if quote else char
         elif (quote != "'" and (char == "`" or text.startswith("$(", i))) or (not quote and char in ";|&()\n"):
@@ -31,12 +50,14 @@ def split_commands(text):
             i += text.startswith("$(", i)
             start = i + 1
         i += 1
+    if quote:  # unclosed, so the quotes can't be trusted: split at every operator
+        return re.split(r"[;|&()\n`]", text)
     return [*parts, text[start:]]
 
 
 def segments(command):
     """Split a command line into simple commands, tokenized."""
-    for part in split_commands(command):
+    for part in split_commands(drop_heredoc_bodies(command)):
         try:
             tokens = shlex.split(part)
         except ValueError:

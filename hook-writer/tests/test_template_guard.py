@@ -27,6 +27,11 @@ def run_template(command: str) -> str:
     "bash -c 'rm -rf build'",
     'sh -c "git push -f"',
     "bash -c \"bash -c 'git reset --hard'\"",
+    "ls # don't\nrm -rf build",
+    "cat > n.txt <<EOF\ndon't\nEOF\nrm -rf build",
+    "git commit -F - <<'EOF'\nit's done\nEOF\ngit push -f",
+    "echo $((x<<y))\nrm -rf build",
+    "echo 'unclosed && rm -rf build",
 ])
 def test_denies(command):
     assert json.loads(run_template(command))["hookSpecificOutput"]["permissionDecision"] == "deny"
@@ -36,6 +41,8 @@ def test_denies(command):
     "echo 'a && rm -rf build'",
     'git commit -m "note; git push -f"',
     "rm build/a.txt",
+    "git commit -F - <<'EOF'\nstop using git push -f;\ngit push -f\nEOF",
+    "echo x#y",
 ])
 def test_leaves_alone(command):
     assert run_template(command) == ""
