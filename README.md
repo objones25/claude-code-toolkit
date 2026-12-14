@@ -57,6 +57,10 @@ cp -R pytest-expert ~/.claude/skills/
 
 Claude Code picks up the skill from its `SKILL.md`. Some skills need extra tools, which they list in their own `SKILL.md` or `INSTALL.md`.
 
+## Hooks
+
+[hooks/](hooks/) holds the Claude Code hooks I run in every project: a guard for git branches and credential files, a check for weakened tests, a prose check, and ruff on edited files. Its README covers what each one does, its known gaps and how to install it.
+
 ## Running a skill's tests
 
 Test locations and dependencies differ between skills. [Section 3 of the audit](docs/SKILL_AUDIT.md#3-test-runs) lists the path for each one and its result at the time of the audit. For example:

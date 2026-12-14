@@ -10,6 +10,7 @@
     "dockerfile-expert",
     "documentation-expert",
     "hook-writer",
+    "hooks",
     "kubernetes-expert",
     "lesson-design",
     "massively-parallel-rl",
@@ -94,6 +95,12 @@
       "root": "hook-writer",
       "extraPaths": [
         "hook-writer/scripts"
+      ]
+    },
+    {
+      "root": "hooks",
+      "extraPaths": [
+        "hooks"
       ]
     },
     {
