@@ -1,33 +1,42 @@
 #!/usr/bin/env python3
 """PreToolUse hook (matcher "Bash"): guard git branches and credential files.
 
-Blocks:
+Denies:
   - `git commit` while on main/master (allowed for a repo's very first commit)
-  - `git push` that targets main/master, deletes a branch, or force-pushes
-  - shell commands that read credential files (.env, ~/.ssh, ~/.aws, ...)
-Asks (prompts the user) for `git push --force-with-lease`.
+  - `git push` that targets main/master or force-pushes
+  - skipping commit or push hooks (--no-verify, core.hooksPath)
+  - shell commands that read or copy credential files (.env, ~/.ssh, ~/.aws, ...)
+Asks for `git push --force-with-lease`, for deleting a remote branch, and when this
+script hits an error of its own.
 
-Defense in depth: parsing shell text is best-effort, so permission deny rules
-in ~/.claude/settings.json cover the file tools. Registered with
-"onFailure": "block", so a crash blocks the command instead of allowing it.
+It catches mistakes, not deliberate evasion. Known gaps: text piped into a shell
+(`cat x | bash`), script files, inline Python, `grep -r KEY .`, `printenv`,
+`find -exec cat`, folders named by a variable (`cd "$DIR"`), and wrapper options spelled
+out with a separate value (`sudo --user bob ...`). Permission deny rules in
+~/.claude/settings.json cover the file tools.
+
+Needs shell_scan.py beside it. Registered with "onFailure": "block", so the command is
+blocked if this script can't start or times out.
 """
 from __future__ import annotations
 
 import fnmatch
 import json
 import os
-import re
-import shlex
 import subprocess
 import sys
 from collections.abc import Iterator
+from dataclasses import dataclass, field
+
+from shell_scan import Command, DepthError, ScanError, rough_scan, scan
 
 PROTECTED_BRANCHES = {"main", "master"}
-SEPARATORS = re.compile(r"&&|\|\||;|\||\n|\$?\(|`|\)")
-HEREDOC_START = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
-PREFIX_WORDS = {"sudo", "command", "builtin", "env", "time", "nice", "nohup", "noglob"}
 GIT_TIMEOUT_S = 5
-COMMIT_VALUE_FLAGS = set("mFCctSu")  # short `git commit` flags whose value can be attached
+DETACHED = "(detached)"
+# `git commit` options whose value is the next word, and short ones whose value may be attached.
+COMMIT_NEXT_VALUE = set("mFCct")
+COMMIT_ATTACHED_VALUE = COMMIT_NEXT_VALUE | set("Su")
+COMMIT_LONG_VALUE = {"--message", "--file", "--reuse-message", "--reedit-message", "--template", "--author", "--date"}
 
 # Commands that print, copy out, or load a file's contents.
 READERS = {
@@ -35,6 +44,13 @@ READERS = {
     "ag", "awk", "gawk", "sed", "cut", "sort", "strings", "xxd", "od", "hexdump",
     "base64", "source", ".", "nl", "tac", "jq", "yq", "diff",
 }
+COPIERS = {"cp", "scp", "rsync"}  # read every path but the last
+GREPS = {"grep", "egrep", "fgrep", "rg"}
+PATTERN_FIRST = GREPS | {"ag", "sed", "awk", "gawk", "jq", "yq"}  # first plain argument is not a file
+# Short options whose next word is neither a file to read nor the pattern.
+SKIP_NEXT = {**dict.fromkeys(GREPS, "ABCm"), "scp": "iPoFcJlS"}
+PATTERN_OPTION = {**dict.fromkeys(GREPS, "e"), "sed": "e", "gawk": "e"}
+
 SECRET_NAME_PATTERNS = [".env", ".env.*", "*.pem", "*.key", "id_rsa*", "id_ed25519*",
                         "id_ecdsa*", ".netrc", ".pypirc", "credentials", ".npmrc"]
 SECRET_NAME_ALLOWED = {".env.example", ".env.sample", ".env.template", ".env.dist"}
@@ -42,47 +58,41 @@ SECRET_DIRS = ["~/.ssh/", "~/.aws/", "~/.gnupg/", "~/.config/gcloud/", "~/.kube/
                "~/.docker/config.json", "~/.azure/"]
 
 
-def strip_heredocs(command: str) -> str:
-    """Drop heredoc bodies: they are data (commit messages, file contents), not commands."""
-    kept: list[str] = []
-    pending: list[str] = []
-    for line in command.split("\n"):
-        if pending:
-            if line.strip() == pending[0]:
-                pending.pop(0)
-            continue
-        kept.append(line)
-        pending = [m.group(2) for m in HEREDOC_START.finditer(line)]
-    return "\n".join(kept)
+@dataclass
+class Shell:
+    """What earlier commands in the line changed, for one (sub)shell."""
+    cwd: str
+    branches: dict[str, str] = field(default_factory=dict)  # real folder -> branch switched to
+    created: set[str] = field(default_factory=set)
+
+    def copy(self) -> Shell:
+        return Shell(self.cwd, dict(self.branches), set(self.created))
+
+    def branch(self, cwd: str) -> str | None:
+        return self.branches.get(os.path.realpath(cwd)) or run_git(cwd, "symbolic-ref", "--short", "-q", "HEAD")
 
 
-def segments(command: str) -> Iterator[list[str]]:
-    """Split a command line into simple commands, tokenized, wrappers removed."""
-    for part in SEPARATORS.split(strip_heredocs(command)):
-        try:
-            tokens = shlex.split(part)
-        except ValueError:
-            tokens = part.split()
-        while tokens and (tokens[0] in PREFIX_WORDS or re.match(r"^\w+=", tokens[0])):
-            tokens = tokens[1:]
-        if tokens:
-            yield tokens
+@dataclass(frozen=True)
+class GitCall:
+    args: list[str]  # subcommand and what follows it
+    cwd: str
+    config: list[str]  # values of -c
 
 
-def git_args(tokens: list[str], cwd: str) -> tuple[list[str], str] | None:
-    """Return (git subcommand args, effective cwd) for a git invocation, else None."""
-    if not tokens or os.path.basename(tokens[0]) != "git":
+def parse_git(words: tuple[str, ...], cwd: str) -> GitCall | None:
+    if not words or os.path.basename(words[0]) != "git":
         return None
-    rest, i = tokens[1:], 0
+    rest, i = list(words[1:]), 0
+    config: list[str] = []
     while i < len(rest) and rest[i].startswith("-"):
-        if rest[i] == "-C" and i + 1 < len(rest):
-            cwd = os.path.join(cwd, os.path.expanduser(rest[i + 1]))
-            i += 2
-        elif rest[i] in {"-c", "--git-dir", "--work-tree"} and i + 1 < len(rest):
-            i += 2
-        else:
+        if rest[i] in {"-C", "-c", "--git-dir", "--work-tree"} and i + 1 < len(rest):
+            if rest[i] == "-C":
+                cwd = os.path.join(cwd, os.path.expanduser(rest[i + 1]))
+            elif rest[i] == "-c":
+                config.append(rest[i + 1])
             i += 1
-    return rest[i:], cwd
+        i += 1
+    return GitCall(rest[i:], cwd, config)
 
 
 def run_git(cwd: str, *args: str) -> str | None:
@@ -94,36 +104,75 @@ def run_git(cwd: str, *args: str) -> str | None:
     return out.stdout.strip() if out.returncode == 0 else None
 
 
-def current_branch(cwd: str) -> str | None:
-    return run_git(cwd, "symbolic-ref", "--short", "-q", "HEAD")
+def change_folder(words: tuple[str, ...], shell: Shell) -> None:
+    targets = [w for w in words[1:] if not w.startswith("-")]
+    target = targets[0] if targets else "~"
+    if "-" in words[1:] or "git rev-parse" in target:
+        return  # `cd -` is unknown, and `cd $(git rev-parse --show-toplevel)` stays in the repo
+    shell.cwd = os.path.join(shell.cwd, os.path.expanduser(target))
+
+
+def track_branch(call: GitCall, shell: Shell) -> None:
+    """Remember the branch `git switch` or `git checkout` moves to."""
+    if not call.args or call.args[0] not in {"switch", "checkout"}:
+        return
+    args, creates = call.args[1:], set("cC") if call.args[0] == "switch" else set("bB")
+    if "--" in args:
+        return  # restores files
+    plain = [a for a in args if not a.startswith("-")]
+    short = "".join(a[1:] for a in args if a.startswith("-") and not a.startswith("--"))
+    creating = bool(creates & set(short)) or bool({"--create", "--force-create", "--orphan"} & set(args))
+    if not plain:
+        return
+    name = plain[0]
+    if creating:
+        shell.created.add(name)
+    elif "d" in short or "--detach" in args:
+        name = DETACHED
+    elif call.args[0] == "checkout" and (len(plain) > 1 or not (
+            name in shell.created or run_git(call.cwd, "show-ref", "--verify", f"refs/heads/{name}"))):
+        return  # names a file, or something that isn't a local branch
+    shell.branches[os.path.realpath(call.cwd)] = name
 
 
 def skips_commit_hooks(args: list[str]) -> bool:
     """True if `git commit` args include --no-verify or its short form -n."""
-    for arg in args:
+    words = iter(args)
+    for arg in words:
         if arg == "--":
             break
         if arg == "--no-verify":
             return True
-        if arg.startswith("-") and not arg.startswith("--"):
-            for ch in arg[1:]:
-                if ch == "n":
+        if arg in COMMIT_LONG_VALUE:
+            next(words, None)
+        elif arg.startswith("-") and not arg.startswith("--"):
+            for i, letter in enumerate(arg[1:], start=1):
+                if letter == "n":
                     return True
-                if ch in COMMIT_VALUE_FLAGS:
-                    break  # the rest of the cluster is this flag's value, e.g. -m"note"
+                if letter in COMMIT_ATTACHED_VALUE:
+                    if i == len(arg) - 1 and letter in COMMIT_NEXT_VALUE:
+                        next(words, None)
+                    break  # the rest of the cluster is this option's value, e.g. -m"note"
     return False
 
 
-def check_commit(args: list[str], cwd: str) -> str | None:
-    if not args or args[0] != "commit":
+def check_hooks_path(call: GitCall) -> str | None:
+    if call.args and call.args[0] in {"commit", "push"} \
+            and any(c.split("=", 1)[0].lower() == "core.hookspath" for c in call.config):
+        return "Overriding core.hooksPath skips git hooks and is blocked. Fix whatever the hook reports instead."
+    return None
+
+
+def check_commit(call: GitCall, shell: Shell) -> str | None:
+    if not call.args or call.args[0] != "commit":
         return None
-    if skips_commit_hooks(args[1:]):
+    if skips_commit_hooks(call.args[1:]):
         return ("Skipping commit hooks (--no-verify / -n) is blocked. "
                 "Fix whatever the hook reports instead.")
-    branch = current_branch(cwd)
+    branch = shell.branch(call.cwd)
     if branch not in PROTECTED_BRANCHES:
         return None
-    if run_git(cwd, "rev-parse", "--verify", "-q", "HEAD") is None:
+    if run_git(call.cwd, "rev-parse", "--verify", "-q", "HEAD") is None:
         return None  # First commit in a new repo has to land somewhere.
     return (f"Committing directly to '{branch}' is blocked. Create a branch first "
             "(git switch -c type/short-description) and land the change through a pull request.")
@@ -140,15 +189,16 @@ def refspec_targets(refspec: str, branch: str | None) -> str | None:
     return spec.removeprefix("refs/heads/")
 
 
-def check_push(args: list[str], cwd: str) -> tuple[str, str] | None:
+def check_push(call: GitCall, shell: Shell) -> tuple[str, str] | None:
     """Return (decision, reason) for a git push, or None to allow."""
+    args = call.args
     if not args or args[0] != "push":
         return None
     flags = [a for a in args[1:] if a.startswith("-")]
     positional = [a for a in args[1:] if not a.startswith("-")]
     short = "".join(f[1:] for f in flags if not f.startswith("--"))
     refspecs = positional[1:]
-    branch = current_branch(cwd)
+    branch = shell.branch(call.cwd)
 
     if "--no-verify" in flags:  # for push, -n means --dry-run, so only the long form counts
         return "deny", "Skipping push hooks (--no-verify) is blocked. Fix whatever the hook reports instead."
@@ -179,15 +229,84 @@ def is_secret_path(token: str) -> bool:
     return any(fnmatch.fnmatch(name, p) for p in SECRET_NAME_PATTERNS)
 
 
-def check_secrets(tokens: list[str]) -> str | None:
-    if os.path.basename(tokens[0]) not in READERS:
-        return None
-    for tok in tokens[1:]:
-        for candidate in (tok, tok.split("=", 1)[-1]):  # catches --file=.env
-            if is_secret_path(candidate):
-                return (f"Reading '{candidate}' is blocked: credential files end up in plaintext "
-                        "transcripts. Ask the user for the variable or setting name instead.")
+def files_read(words: tuple[str, ...]) -> Iterator[str]:
+    """Arguments of a reading or copying command that may name a file it reads."""
+    name = os.path.basename(words[0])
+    plain: list[str] = []
+    pattern_given = name not in PATTERN_FIRST
+    into_folder = False
+    args = iter(words[1:])
+    for arg in args:
+        if not arg.startswith("-") or arg == "-":
+            plain.append(arg)
+            continue
+        if "=" in arg:
+            yield arg.split("=", 1)[1]  # --file=.env
+        last = arg[-1] if not arg.startswith("--") else ""
+        if (last and last in PATTERN_OPTION.get(name, "")) or arg == "--regexp":
+            pattern_given = True
+            next(args, None)
+        elif name in PATTERN_FIRST and (last == "f" or arg == "--file"):
+            pattern_given = True
+            yield next(args, "")
+        elif last and last in SKIP_NEXT.get(name, ""):
+            next(args, None)
+        elif name in COPIERS and arg in {"-t", "--target-directory"}:
+            into_folder = True
+            next(args, None)
+    if name in COPIERS and not into_folder:
+        plain = plain[:-1]
+    yield from plain if pattern_given else plain[1:]
+
+
+def check_secrets(command: Command, call: GitCall | None) -> str | None:
+    candidates = list(command.reads)
+    if call and call.args and call.args[0] in {"show", "cat-file"}:
+        candidates += [a.split(":", 1)[1] for a in call.args[1:] if ":" in a]
+    elif command.words and os.path.basename(command.words[0]) in READERS | COPIERS:
+        candidates += files_read(command.words)
+    for candidate in candidates:
+        if is_secret_path(candidate):
+            return (f"Reading '{candidate}' is blocked: credential files end up in plaintext "
+                    "transcripts. Ask the user for the variable or setting name instead.")
     return None
+
+
+def decide(command: str, cwd: str) -> tuple[str, str] | None:
+    """Return (decision, reason), or None to leave the command to the normal permission flow."""
+    try:
+        commands = scan(command)
+    except DepthError as error:
+        return "deny", f"This command has {error}, too deep to check. Split it into simpler commands."
+    except ScanError:
+        commands = rough_scan(command)
+    shells: dict[tuple[int, ...], Shell] = {(): Shell(cwd)}
+
+    def shell_for(scope: tuple[int, ...]) -> Shell:
+        if scope not in shells:  # a subshell starts from its parent's state and never changes it
+            shells[scope] = shell_for(scope[:-1]).copy()
+        return shells[scope]
+
+    ask = None
+    for item in commands:
+        shell = shell_for(item.scope)
+        call = parse_git(item.words, shell.cwd)
+        reason = check_secrets(item, call)
+        if reason:
+            return "deny", reason
+        if item.words and item.words[0] == "cd":
+            change_folder(item.words, shell)
+        if call is None:
+            continue
+        reason = check_hooks_path(call) or check_commit(call, shell)
+        if reason:
+            return "deny", reason
+        push = check_push(call, shell)
+        if push and push[0] == "deny":
+            return push
+        ask = ask or push
+        track_branch(call, shell)
+    return ask
 
 
 def emit(decision: str, reason: str) -> int:
@@ -200,32 +319,14 @@ def emit(decision: str, reason: str) -> int:
 
 
 def main() -> int:
-    event = json.load(sys.stdin)
-    command = (event.get("tool_input") or {}).get("command") or ""
-    cwd = event.get("cwd") or os.getcwd()
-    ask_reason = None
-    for tokens in segments(command):
-        if tokens[0] == "cd" and len(tokens) > 1:  # follow `cd dir && git ...`
-            cwd = os.path.join(cwd, os.path.expanduser(tokens[1]))
-            continue
-        reason = check_secrets(tokens)
-        if reason:
-            return emit("deny", reason)
-        parsed = git_args(tokens, cwd)
-        if parsed is None:
-            continue
-        args, git_cwd = parsed
-        reason = check_commit(args, git_cwd)
-        if reason:
-            return emit("deny", reason)
-        push = check_push(args, git_cwd)
-        if push and push[0] == "deny":
-            return emit(*push)
-        if push:
-            ask_reason = push[1]
-    if ask_reason:
-        return emit("ask", ask_reason)
-    return 0
+    try:
+        event = json.load(sys.stdin)
+        command = (event.get("tool_input") or {}).get("command") or ""
+        found = decide(command, event.get("cwd") or os.getcwd())
+    except Exception as error:  # noqa: BLE001 - a bug here must not block every command, or pass silently
+        return emit("ask", f"bash_guard hit an internal error ({type(error).__name__}: {error}). "
+                           "Check the command yourself before approving.")
+    return emit(*found) if found else 0
 
 
 if __name__ == "__main__":
