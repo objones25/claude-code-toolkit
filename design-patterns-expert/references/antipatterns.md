@@ -12,7 +12,7 @@ Run this against any design that has more than one pattern in it.
 
 **1. Can you name the change each abstraction buys?** Not "flexibility", a specific change: "adding a payment provider", "swapping Postgres for DynamoDB", "running the domain logic in a batch job". An abstraction whose purchase you cannot name is paying carrying cost for nothing.
 
-**2. Has that change ever happened, or is it scheduled?** One implementation of an interface, with no second one planned, is a wrapper. Fowler's four costs of a presumptive feature apply: build, delay, carry, repair. The carry cost is the sneaky one (*"adds some complexity to the software, this complexity makes it harder to modify and debug"*) because it is paid on every future edit by every future reader.
+**2. Has that change ever happened, or is it scheduled?** One implementation of an interface, with no second one planned, is a wrapper. Fowler's four costs of a presumptive feature apply: build, delay (the real feature you didn't ship), carry, and repair, which Fowler ties to a feature that was needed but was built the wrong way because it was written before anyone understood it. The carry cost is the sneaky one (*"adds some complexity to the software, this complexity makes it harder to modify and debug"*) because it is paid on every future edit by every future reader.
 
 **3. How many files must be opened to trace one behavior end to end?** Three is usually fine. Seven is a signal. If you can't trace a request through the system in a reasonable time, the decoupling has cost more than it bought.
 

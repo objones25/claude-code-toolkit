@@ -53,6 +53,13 @@ The jump from "dict of functions" to "Registry" is the one most often made too e
 | Pure rules tangled with I/O, so tests need mocks | **Functional Core, Imperative Shell** | The decision interleaves many reads and writes → Ports & Adapters |
 | `if x is not None` before every use of an optional collaborator | **Null Object** | Absence is an error the caller must handle → raise |
 
+### Construction and parameters
+
+| Symptom | Candidate | Instead of that |
+|---|---|---|
+| A function with 6+ related parameters threaded through layers | **Context Object** (a dataclass), scoped to high-level orchestration only | Parameters don't travel as a group → leave them |
+| Constructor with many optional parameters, or deep nested config dicts | **Builder** | Keyword arguments with defaults already solve it → use those |
+
 ### Boundaries and integration
 
 | Symptom | Candidate | Instead of that |
