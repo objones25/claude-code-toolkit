@@ -1,6 +1,6 @@
 ---
 name: "design-patterns-expert"
-description: "Decide how to structure Python code. Use when choosing a pattern (strategy, registry, singleton, state machine, CQRS, event sourcing), Protocol vs ABC, refactoring a growing if/elif, making a provider swappable, untangling coupling, wiring dependencies, adding retry, circuit breakers or idempotency, designing an HTTP API, or \"what pattern should I use\", \"this class does too much\". Not for edits with no structural decision, async mechanics (async-expert) or runtime checks (negative-space-programming)."
+description: "Decide how to structure Python code. Use when choosing a pattern (strategy, registry, singleton, state machine, CQRS, event sourcing), Protocol vs ABC, refactoring a growing if/elif, making a provider swappable, untangling coupling, wiring dependencies, retry, circuit breakers or idempotency, designing an HTTP API, or \"what pattern should I use\", \"this class does too much\". Not for edits with no structural decision, async mechanics (async-expert) or runtime checks (negative-space-programming)."
 metadata:
   version: 1.0.2
   test-command: "uv run --no-project --with pytest --with mypy --with import-linter python -m pytest tests"
@@ -12,7 +12,7 @@ metadata:
 
 A design pattern is not a thing you add to code. It is an answer to one question: **what do I want to be able to change later without editing this code?** Every pattern buys one specific kind of future change and charges for it in indirection, in lines of code, and in the number of files a reader must open to understand one behavior.
 
-If you cannot name the change being bought, you cannot justify the cost, and the honest recommendation is the plain version. Most requests that arrive phrased as "which pattern should I use here" are better served by naming the axis of change first and discovering that one function, or one dictionary, covers it.
+If you cannot name the change being bought, recommend the plain version. Most requests that arrive phrased as "which pattern should I use here" are better served by naming the axis of change first and discovering that one function, or one dictionary, covers it.
 
 This matters more than pattern knowledge. As Brandon Rhodes puts it after solving one logging problem with Adapter, Bridge and Decorator in turn: *"design principles like Composition Over Inheritance are, in the end, more important than individual patterns like the Adapter or Decorator. Always follow the principle. But don't always feel constrained to choose a pattern from an official list."*
 
@@ -22,7 +22,7 @@ Work in four moves: **gate → diagnose → select → implement**. Selecting me
 
 ## Step 0: The gate, is a pattern warranted?
 
-Answer these before naming any pattern. Answer them out loud in the response, briefly, so the user sees the reasoning and can correct a wrong premise.
+Answer these briefly in the response before naming any pattern, so the user can correct a wrong premise.
 
 **1. What varies?** Name it concretely. "A new payment provider roughly quarterly" is an axis. "Flexibility" is not. If the user has not said, ask: this is one of the few places a clarifying question beats a guess, because picking the wrong axis produces a structure that makes the *actual* change harder.
 
