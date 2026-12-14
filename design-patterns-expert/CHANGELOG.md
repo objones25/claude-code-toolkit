@@ -5,6 +5,7 @@
 ### Changed
 
 - SKILL.md is shorter and reordered: pricing a recommendation and the list of failures now come before the diagnosis, so they survive when a long session is compacted. The heavy-pattern warnings, the Protocol vs ABC facts and most of the symptom table are now only in `references/`, which already held nearly all of them. `selection.md`, `architectural.md` and `antipatterns.md` gained what they lacked.
+- Shorter description (500 characters at most), so that all installed skills fit the listing budget.
 
 ### Added
 

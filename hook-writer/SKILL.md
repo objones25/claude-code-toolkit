@@ -1,6 +1,6 @@
 ---
 name: hook-writer
-description: Design, write, test, and debug Claude Code hooks for a specific project (the "hooks" block in .claude/settings.json, plugin hooks.json, or skill/subagent frontmatter). Use whenever the user wants something to happen automatically every time Claude edits a file, runs a command, finishes a turn, or starts a session; wants to block, guard, or auto-approve an action; asks why a hook isn't firing, isn't blocking, or loops; or mentions hooks, PreToolUse, PostToolUse, Stop hooks, matchers, /hooks, or exit code 2. Fetches the current hooks reference before writing anything, because the schema changes between Claude Code versions.
+description: "Design, write, test and debug Claude Code hooks. Use when the user wants something to happen automatically every time Claude edits a file, runs a command, finishes a turn or starts a session; wants to block, guard or auto-approve an action; asks why a hook isn't firing, isn't blocking or loops; or mentions PreToolUse, PostToolUse, Stop hooks, matchers, /hooks or exit code 2. Not for git hooks or pre-commit, or for other settings (update-config)."
 ---
 
 # Hook writer

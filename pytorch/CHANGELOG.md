@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.4, 2026-12-14
+
+Shorter description (500 characters at most), so that all installed skills fit the listing budget. No change in behavior.
+
 ## 1.2.3, 2026-11-19: fix Pyright diagnostics
 
 Type-checking fixes only; no behaviour change. `pyright pytorch` went from 60 errors to 0.

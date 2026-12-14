@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1, 2026-12-14
+
+Shorter description (500 characters at most), so that all installed skills fit the listing budget. No change in behavior.
+
 ## 0.1.0, 2026-12-14
 
 First version.

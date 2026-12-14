@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.2, 2026-12-14
+
+Shorter description (500 characters at most), so that all installed skills fit the listing budget. No change in behavior.
+
 ## 1.1.1, 2026-11-19
 
 Type-checking fix only; no change in behaviour. `scripts/test_scripts.py` asserts that the module docstring exists before splitting it. `pyright documentation-expert` still reports the unresolved `widgetkit` import in `evals/files/readme_draft/tests/test_cli.py`, which is eval test data and was left unchanged.

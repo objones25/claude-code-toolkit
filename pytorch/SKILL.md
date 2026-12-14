@@ -1,11 +1,11 @@
 ---
 name: pytorch
-description: PyTorch 2.15 engineering reference with signatures verified against the installed library, runnable patterns, a symptom-indexed debugging guide, and scripts that lint training code, triage a model that will not learn or goes NaN, and size memory for DDP or FSDP2. Use when writing, reviewing, testing, or debugging PyTorch code - training loops, nn.Module models, Dataset/DataLoader, losses and optimizers (AdamW, Muon), AMP and device placement, torchvision transforms.v2, fine-tuning and LoRA, attention/SDPA/FlexAttention, custom autograd and custom ops, torch.compile and torch.export, DDP/FSDP2, profiling, quantization via torchao, or upgrading between torch versions. Triggers on torch.* or nn.* API questions, .pt/.pth/.safetensors checkpoints, shape/device/dtype errors, NaN loss, CUDA OOM, "my model won't learn", and "review my training script". Not for general ML theory with no PyTorch code.
+description: "PyTorch engineering reference and debugging guide. Use when writing, reviewing or debugging PyTorch code: training loops, nn.Module, DataLoader, optimizers, AMP, fine-tuning and LoRA, torch.compile, DDP or FSDP2, quantization, or upgrading torch. Triggers: torch.* questions, .pt or .safetensors checkpoints, shape, device or dtype errors, NaN loss, CUDA OOM, \"my model won't learn\", \"review my training script\". Not for ML theory with no PyTorch code, or sizing an LLM (transformer-architecture)."
 license: MIT
 compatibility: Scripts need Python 3.11+ (torch 2.15 dropped 3.10) and torch; lint_pytorch.py needs only the standard library. References are verified against torch 2.15.0 / torchvision 0.29.2 / torchao 0.18.0 and re-checked on torch 2.14.1 / torchvision 0.29.1 (CPU builds). Run pytest from the skill root to re-check every walkthrough, script and claim. No network access required.
 metadata:
   author: owenbeckettjones
-  version: 1.2.3
+  version: 1.2.4
   verified-against: "torch 2.15.0, 2.14.1"
   pytorch-version: "2.15.0"
   torchvision-version: "0.29.2"

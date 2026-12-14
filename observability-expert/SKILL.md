@@ -1,6 +1,6 @@
 ---
 name: observability-expert
-description: Observability for Python code - stdlib logging setup, structured JSON logs, request/correlation IDs, and Weights & Biases experiment tracking. Use when the user asks to add or configure logging, replace prints, emit JSON logs, tag records with a request or run id, debug missing or duplicated log output, instrument a training loop, or use W&B (wandb.init, run.log, config, summary, artifacts, sweeps, offline or resumed runs). Also use it proactively when writing a training script, a service entry point, or any code whose failures will need diagnosing later. Ships a 17-check audit script (exit 1 on any finding) and drop-in logging + W&B modules.
+description: "Logging and experiment tracking for Python: stdlib logging, JSON logs, request and run ids, Weights & Biases. Use when the user asks to add or configure logging, replace prints, tag records with an id, fix missing or duplicated log output, instrument a training loop, or use wandb (init, log, sweeps, artifacts, resumed runs). Also use when writing a training script or service whose failures will need diagnosing. Not for diagnosing why a model won't learn (pytorch)."
 ---
 
 # Observability Expert

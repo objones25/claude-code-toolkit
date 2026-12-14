@@ -2,6 +2,7 @@
 
 ## 1.2.1, 2026-12-14
 
+- Shorter description (500 characters at most), so that all installed skills fit the listing budget.
 - `references/tools.md`: the advice on documenting tools now also says to brief the model like a new teammate, use strict schemas, and annotate destructive or open-world tools.
 
 ## 1.2, 2026-12-04: fixes from the 2026-12-04 reading-list audit

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-14, v1.1.1
+
+Shorter description (500 characters at most), so that all installed skills fit the listing budget. No change in behavior.
+
 ## 2026-11-24, v1.1.0: gymnax 1.x, paper corpus, review fixes
 
 Broken behaviour
