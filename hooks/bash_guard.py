@@ -23,6 +23,7 @@ from __future__ import annotations
 import fnmatch
 import json
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Iterator
@@ -47,9 +48,16 @@ READERS = {
 COPIERS = {"cp", "scp", "rsync"}  # read every path but the last
 GREPS = {"grep", "egrep", "fgrep", "rg"}
 PATTERN_FIRST = GREPS | {"ag", "sed", "awk", "gawk", "jq", "yq"}  # first plain argument is not a file
-# Short options whose next word is neither a file to read nor the pattern.
-SKIP_NEXT = {**dict.fromkeys(GREPS, "ABCm"), "scp": "iPoFcJlS"}
 PATTERN_OPTION = {**dict.fromkeys(GREPS, "e"), "sed": "e", "gawk": "e"}
+# Options with a value that is neither the pattern nor a file to read: short, then long.
+SKIP_VALUE = {**dict.fromkeys(GREPS, "ABCm"), "rg": "ABCmtT", "scp": "iPoFcJlS", "rsync": "ef"}
+SKIP_VALUE_LONG = {"--exclude", "--exclude-dir", "--exclude-from", "--include-from", "--filter", "--rsh",
+                   "--type", "--type-not", "--max-count", "--context", "--after-context", "--before-context"}
+# Options that choose which files are read.
+FILE_VALUE = {"rg": "g"}
+FILE_VALUE_LONG = {"--include", "--glob", "--iglob"}
+JQ_VARIABLES = {"--arg": False, "--argjson": False, "--slurpfile": True, "--rawfile": True}  # True: value is a file
+SUBCOMMANDS = {"yq": {"eval", "e", "eval-all", "ea"}}
 
 SECRET_NAME_PATTERNS = [".env", ".env.*", "*.pem", "*.key", "id_rsa*", "id_ed25519*",
                         "id_ecdsa*", ".netrc", ".pypirc", "credentials", ".npmrc"]
@@ -58,18 +66,29 @@ SECRET_DIRS = ["~/.ssh/", "~/.aws/", "~/.gnupg/", "~/.config/gcloud/", "~/.kube/
                "~/.docker/config.json", "~/.azure/"]
 
 
+def repo_key(cwd: str) -> str:
+    """The same key for every folder in one checkout."""
+    return run_git(cwd, "rev-parse", "--show-toplevel") or os.path.realpath(cwd)
+
+
+def use_tilde(path: str) -> str:
+    """Write a leading $HOME or ${HOME} as ~."""
+    return re.sub(r"^\$(HOME|\{HOME\})(?=/|$)", "~", path)
+
+
 @dataclass
 class Shell:
     """What earlier commands in the line changed, for one (sub)shell."""
     cwd: str
-    branches: dict[str, str] = field(default_factory=dict)  # real folder -> branch switched to
+    branches: dict[str, str] = field(default_factory=dict)  # repo_key() -> branch switched to
     created: set[str] = field(default_factory=set)
 
     def copy(self) -> Shell:
         return Shell(self.cwd, dict(self.branches), set(self.created))
 
     def branch(self, cwd: str) -> str | None:
-        return self.branches.get(os.path.realpath(cwd)) or run_git(cwd, "symbolic-ref", "--short", "-q", "HEAD")
+        switched = self.branches.get(repo_key(cwd)) if self.branches else None
+        return switched or run_git(cwd, "symbolic-ref", "--short", "-q", "HEAD")
 
 
 @dataclass(frozen=True)
@@ -87,7 +106,7 @@ def parse_git(words: tuple[str, ...], cwd: str) -> GitCall | None:
     while i < len(rest) and rest[i].startswith("-"):
         if rest[i] in {"-C", "-c", "--git-dir", "--work-tree"} and i + 1 < len(rest):
             if rest[i] == "-C":
-                cwd = os.path.join(cwd, os.path.expanduser(rest[i + 1]))
+                cwd = os.path.join(cwd, os.path.expanduser(use_tilde(rest[i + 1])))
             elif rest[i] == "-c":
                 config.append(rest[i + 1])
             i += 1
@@ -109,7 +128,7 @@ def change_folder(words: tuple[str, ...], shell: Shell) -> None:
     target = targets[0] if targets else "~"
     if "-" in words[1:] or "git rev-parse" in target:
         return  # `cd -` is unknown, and `cd $(git rev-parse --show-toplevel)` stays in the repo
-    shell.cwd = os.path.join(shell.cwd, os.path.expanduser(target))
+    shell.cwd = os.path.join(shell.cwd, os.path.expanduser(use_tilde(target)))
 
 
 def track_branch(call: GitCall, shell: Shell) -> None:
@@ -132,7 +151,7 @@ def track_branch(call: GitCall, shell: Shell) -> None:
     elif call.args[0] == "checkout" and (len(plain) > 1 or not (
             name in shell.created or run_git(call.cwd, "show-ref", "--verify", f"refs/heads/{name}"))):
         return  # names a file, or something that isn't a local branch
-    shell.branches[os.path.realpath(call.cwd)] = name
+    shell.branches[repo_key(call.cwd)] = name
 
 
 def skips_commit_hooks(args: list[str]) -> bool:
@@ -220,12 +239,14 @@ def check_push(call: GitCall, shell: Shell) -> tuple[str, str] | None:
 
 
 def is_secret_path(token: str) -> bool:
-    expanded = token.replace(os.path.expanduser("~"), "~", 1)
+    expanded = use_tilde(token).replace(os.path.expanduser("~"), "~", 1)
     if any(expanded.startswith(d) or expanded == d.rstrip("/") for d in SECRET_DIRS):
         return True
     name = os.path.basename(token.rstrip("/"))
     if name in SECRET_NAME_ALLOWED:
         return False
+    if name.startswith(".") and fnmatch.fnmatch(".env", name):
+        return True  # a glob such as .env*
     return any(fnmatch.fnmatch(name, p) for p in SECRET_NAME_PATTERNS)
 
 
@@ -240,20 +261,32 @@ def files_read(words: tuple[str, ...]) -> Iterator[str]:
         if not arg.startswith("-") or arg == "-":
             plain.append(arg)
             continue
-        if "=" in arg:
-            yield arg.split("=", 1)[1]  # --file=.env
-        last = arg[-1] if not arg.startswith("--") else ""
-        if (last and last in PATTERN_OPTION.get(name, "")) or arg == "--regexp":
+        if arg.startswith("--") and "=" in arg:
+            option, value = arg.split("=", 1)
+            if option not in SKIP_VALUE_LONG:
+                yield value  # --file=.env
+            continue
+        last = "" if arg.startswith("--") else arg[-1]
+        if name == "jq" and arg in JQ_VARIABLES:
+            next(args, None)
+            value = next(args, "")
+            if JQ_VARIABLES[arg]:
+                yield value
+        elif (last and last in PATTERN_OPTION.get(name, "")) or arg == "--regexp":
             pattern_given = True
             next(args, None)
         elif name in PATTERN_FIRST and (last == "f" or arg == "--file"):
             pattern_given = True
             yield next(args, "")
-        elif last and last in SKIP_NEXT.get(name, ""):
+        elif (last and last in SKIP_VALUE.get(name, "")) or arg in SKIP_VALUE_LONG:
             next(args, None)
+        elif (last and last in FILE_VALUE.get(name, "")) or arg in FILE_VALUE_LONG:
+            yield next(args, "")
         elif name in COPIERS and arg in {"-t", "--target-directory"}:
             into_folder = True
             next(args, None)
+    if plain and plain[0] in SUBCOMMANDS.get(name, ()):
+        plain = plain[1:]
     if name in COPIERS and not into_folder:
         plain = plain[:-1]
     yield from plain if pattern_given else plain[1:]
