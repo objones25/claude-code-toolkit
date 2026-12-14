@@ -37,7 +37,7 @@ Date: 2026-11-25. Reviewer: a fresh general-purpose subagent that wrote none of 
 
 ## Not verified
 
-- Output evals and trigger evals have not been run, with or without the skill.
+- Output evals have not been run, with or without the skill. Trigger evals were removed on 2026-12-14 without being run, because only the user can start the skill now.
 - The auto memory folder naming (repo path with non-alphanumerics as `-`) is observed on one macOS machine, not documented; `CLAUDE_CODE_PROJECT_DIR_NAME` and `autoMemoryDirectory` relocate it and the inventory does not follow them.
 - `inventory.py` ignores managed settings, `--settings` and `--setting-sources`, nested `.claude/skills` in subdirectories, `when_to_use` text that counts toward the 1,536-character cap, and `Skill(...)` deny rules.
 - `check_setup.py` does not validate permission rule syntax, CLAUDE.md `@path\ with\ spaces` escapes, or imports without a `.` or `/` (such as `@README`), which it skips to avoid flagging @-mentions.

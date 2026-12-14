@@ -53,6 +53,5 @@ def test_evals_are_well_formed():
     assert all(case["prompt"] and case["expectations"] for case in data["evals"])
 
 
-def test_trigger_evals_have_both_kinds():
-    cases = json.loads((ROOT / "evals" / "trigger_evals.json").read_text(encoding="utf-8"))
-    assert {case["should_trigger"] for case in cases} == {True, False}
+def test_only_the_user_can_start_it():
+    assert re.search(r"^disable-model-invocation: true$", SKILL, re.MULTILINE)

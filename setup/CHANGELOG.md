@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1, 2026-12-14
+
+- Only the user can start this skill now (`disable-model-invocation: true`). It writes project files, and its description no longer takes space in Claude's context.
+- `evals/trigger_evals.json` is gone: Claude can't trigger the skill, so there is nothing for it to measure. The structure test now checks the setting instead.
+- Shorter description, written for a person reading the `/` menu.
+
 ## 0.1.0, 2026-11-25
 
 First version.
