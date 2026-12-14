@@ -18,9 +18,9 @@ def test_paths_in_skill_md_exist():
 
 
 def test_description_is_within_the_limit():
-    block = re.search(r"^description:(.*?)^(?=[A-Za-z_-]+:|---)", SKILL, re.M | re.S)
+    block = re.search(r"^description:(.*?)^(?=[A-Za-z_-]+:|---)", SKILL, re.MULTILINE | re.DOTALL)
     assert block is not None
-    text = re.sub(r"^\s*[>|][+-]?\s*$", "", block.group(1).strip(), count=1, flags=re.M).strip()
+    text = re.sub(r"^\s*[>|][+-]?\s*$", "", block.group(1).strip(), count=1, flags=re.MULTILINE).strip()
     assert text and len(text) <= 1024 and "<" not in text and ">" not in text
 
 

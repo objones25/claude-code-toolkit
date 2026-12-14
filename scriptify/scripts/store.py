@@ -14,11 +14,12 @@ from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 
+from contract import ExitCode
+
 SLUG_RE = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 DEFAULT_TIMEOUT_S = 600
 RESIDUE_WINDOW_RUNS = 3
-DRIFT_EXIT = 3
-FINISHED_EXITS = (0, 4)  # complete, partial
+FINISHED_EXITS = (ExitCode.OK, ExitCode.PARTIAL)
 INDEX_HEADER = (
     "# Script registry\n\nGenerated from registry.json and the run logs. Edits here are overwritten.\n\n"
     "| slug | task | triggers | status | side effects | last run | last residue | drifts in a row |\n"
@@ -169,7 +170,7 @@ def compute_stats(events: Sequence[Event]) -> Stats:
 
     drifts = 0
     for event in current:
-        if event.exit_code == DRIFT_EXIT and event.kind in (EventKind.RUN, EventKind.DRY_RUN):
+        if event.exit_code == ExitCode.DRIFT and event.kind in (EventKind.RUN, EventKind.DRY_RUN):
             drifts += 1
         elif event.kind is EventKind.RUN:
             drifts = 0

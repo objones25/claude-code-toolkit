@@ -5,7 +5,15 @@ from pathlib import Path
 
 import pytest
 import store
-from store import Entry, Event, EventKind, RegistryError, Status, check_slug, compute_stats
+from store import (
+    Entry,
+    Event,
+    EventKind,
+    RegistryError,
+    Status,
+    check_slug,
+    compute_stats,
+)
 
 RUN, DRY_RUN, SAVED = EventKind.RUN, EventKind.DRY_RUN, EventKind.SAVED
 
