@@ -43,6 +43,7 @@ The patterns these skills share, a proposed standard, and what each skill still 
 | --- | --- |
 | [annotate-research-paper](annotate-research-paper/) | Writes expert margin notes, highlights and critique onto a paper's PDF through a build-gated pipeline that splits the work across subagents. |
 | [skill-builder](skill-builder/) | Creates new skills and brings existing ones up to standard, with a conformance checker, templates and a packaging check that tests the unpacked zip. |
+| [scriptify](scriptify/) | Turns repeated tasks into tested scripts behind one runner with dry runs, drift checks and a registry, plus a session-start hook that lists them. |
 | [building-effective-agents](building-effective-agents/) | Diagnoses and designs LLM agents and their harnesses, routing each symptom to a starting reference, with mostly stdlib scripts and an A/B eval set. |
 
 ## Using a skill

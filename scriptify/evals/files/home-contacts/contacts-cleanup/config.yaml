@@ -1,0 +1,5 @@
+phone_column: phone
+# Each pattern must capture the ten digits in its groups.
+phone_patterns:
+  - '\((\d{3})\) (\d{3})-(\d{4})'
+  - '(\d{3})-(\d{3})-(\d{4})'
