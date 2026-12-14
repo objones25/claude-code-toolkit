@@ -71,7 +71,7 @@ def test_register_commits_script_lockfile_and_registry(home):
     write_script(home)
     register(home)
     assert git(home, "ls-files").split() == [
-        ".gitignore", "demo/run.py", "demo/run.py.lock", "demo/tests/test_run.py", "registry.json"]
+        "demo/run.py", "demo/run.py.lock", "demo/tests/test_run.py", "registry.json"]
     assert git(home, "status", "--porcelain") == ""
 
 
@@ -92,7 +92,7 @@ def test_register_refuses_failing_tests(home):
     with pytest.raises(PublishError, match="test_bad"):
         register(home)
     assert store.load(home)["demo"].status is Status.CANDIDATE
-    assert not (home / ".git").exists()
+    assert git(home, "ls-files").split() == ["registry.json"]
 
 
 @pytest.mark.parametrize("tests", ["", "import pytest\n@pytest.mark.skip\ndef test_skipped():\n    pass\n"])
@@ -229,3 +229,119 @@ def test_retire_keeps_the_entry(home):
 def test_retire_unknown_script_is_an_error(home):
     with pytest.raises(PublishError, match="nope"):
         publish.retire(home, "nope")
+
+
+def test_run_data_stays_out_of_git_when_a_gitignore_already_exists(home):
+    folder = write_script(home)
+    (home / ".gitignore").write_text("*.pyc\n", encoding="utf-8")
+    register(home)
+    for name in ("last_result.json", ".run.lock", ".input.json"):
+        (folder / name).write_text("private", encoding="utf-8")
+    patch(folder)
+    publish.save(home, "demo", "fix: x")
+    assert set(git(home, "ls-files").split()) == {"demo/run.py", "demo/run.py.lock", "demo/tests/test_run.py",
+                                                  "demo/tests/test_new_case.py", "registry.json"}
+    assert (home / ".gitignore").read_text(encoding="utf-8") == "*.pyc\n"
+
+
+def test_register_refuses_stray_data_in_the_script_folder(home):
+    folder = write_script(home)
+    (folder / "out.csv").write_text("a real person\n", encoding="utf-8")
+    with pytest.raises(PublishError, match=r"out\.csv"):
+        register(home)
+    assert store.load(home) == {}
+
+
+def test_save_refuses_stray_data_in_the_script_folder(home):
+    folder = write_script(home)
+    register(home)
+    patch(folder)
+    (folder / "sent.jsonl").write_text("a real person\n", encoding="utf-8")
+    with pytest.raises(PublishError, match=r"sent\.jsonl"):
+        publish.save(home, "demo", "fix: x")
+
+
+def test_helper_modules_and_config_are_allowed(home):
+    folder = write_script(home)
+    (folder / "helpers").mkdir()
+    (folder / "helpers" / "dates.py").write_text("", encoding="utf-8")
+    (folder / "config.yaml").write_text("a: 1\n", encoding="utf-8")
+    register(home)
+    assert "demo/helpers/dates.py" in git(home, "ls-files")
+
+
+@pytest.fixture
+def failing_commits(home):
+    def install():
+        hook = home / ".git" / "hooks" / "pre-commit"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+        hook.chmod(0o755)
+    return install
+
+
+def test_failed_commit_leaves_register_undone(home, failing_commits):
+    publish.candidate(home, "demo", "x", ())
+    failing_commits()
+    write_script(home)
+    with pytest.raises(PublishError, match="commit"):
+        register(home)
+    assert store.load(home)["demo"].status is Status.CANDIDATE
+    assert git(home, "diff", "--cached", "--name-only") == ""
+
+
+def test_failed_first_commit_leaves_no_entry(home, failing_commits):
+    write_script(home)
+    publish.ensure_repo(home)
+    failing_commits()
+    with pytest.raises(PublishError, match="commit"):
+        register(home)
+    assert store.load(home) == {}
+    assert git(home, "ls-files") == ""
+
+
+def test_failed_commit_leaves_save_unstaged(home, failing_commits):
+    folder = write_script(home)
+    register(home)
+    failing_commits()
+    patch(folder)
+    with pytest.raises(PublishError, match="commit"):
+        publish.save(home, "demo", "fix: x")
+    assert git(home, "diff", "--cached", "--name-only") == ""
+    assert "VALUE = 2" in (folder / "run.py").read_text(encoding="utf-8")
+
+
+def test_candidate_and_retire_are_committed(home):
+    publish.candidate(home, "demo", "x", ())
+    publish.retire(home, "demo")
+    assert git(home, "status", "--porcelain") == ""
+    assert git(home, "log", "--format=%s").splitlines() == ["retire demo", "record candidate demo"]
+
+
+def test_save_works_when_the_folder_was_not_a_repository_yet(home):
+    folder = write_script(home)
+    with store.edit(home) as entries:
+        entries["demo"] = store.Entry("demo", "x", (), Status.ACTIVE)
+    patch(folder)
+    publish.save(home, "demo", "fix: x")
+    assert "demo/run.py" in git(home, "ls-files")
+
+
+def test_text_that_cannot_be_written_is_refused(home):
+    with pytest.raises(PublishError, match="UTF-8"):
+        publish.candidate(home, "demo", "caf\udce9", ())
+    assert store.load(home) == {}
+
+
+def test_stale_hint_is_a_complete_command(home):
+    write_script(home)
+    register(home)
+    publish.retire(home, "demo")
+    with pytest.raises(PublishError, match="--no-side-effects"):
+        publish.save(home, "demo", "fix: x")
+
+
+def test_script_tests_run_without_the_active_environment(home):
+    tests = "import sys\ndef test_clean():\n    assert 'yaml' not in sys.modules\n    import importlib.util\n"
+    write_script(home, tests=f"{tests}    assert importlib.util.find_spec('yaml') is None\n")
+    register(home)

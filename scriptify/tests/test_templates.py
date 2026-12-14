@@ -62,3 +62,12 @@ def test_template_drifts_when_the_target_is_not_recognised(home, script, target)
 @pytest.mark.parametrize("data", [{}, {"target": "x"}, {"target": "x", "lines": "Ada"}, {"target": "x", "lines": [1]}])
 def test_template_rejects_bad_input(home, script, data):
     assert run(home, script, data, dry_run=True).code is ExitCode.BAD_INPUT
+
+
+def test_template_handles_a_target_without_a_final_newline(home, script, target):
+    target.write_text(f"{HEADER}\nAda", encoding="utf-8")
+    data = {"target": str(target), "lines": ["Grace"]}
+    for _ in range(2):
+        run(home, script, data, dry_run=True)
+        run(home, script, data, dry_run=False)
+    assert target.read_text(encoding="utf-8") == f"{HEADER}\nAda\nGrace\n"

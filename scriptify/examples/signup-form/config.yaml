@@ -4,6 +4,7 @@ base_url: http://127.0.0.1:8765
 form_path: /signup
 done_path: /signups                # page listing people who are already signed up
 done_item: "#signups .signup"
+done_empty: "#no-signups"          # shown instead of the list when nobody is signed up
 signed_out: "#sign-in"             # present only when the user is signed out
 form: "#signup"
 submit: "#signup button[type=submit]"

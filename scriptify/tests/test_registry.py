@@ -108,9 +108,9 @@ def test_refusal_exits_5_with_the_reason(cli):
 def test_unreadable_registry_stops_every_command(cli, home):
     home.mkdir()
     (home / "registry.json").write_text("{", encoding="utf-8")
-    for args in (["find", "x"], ["retire", "x"], ["run", "x", "--input", "-"]):
+    for args, code in ((["find", "x"], 2), (["retire", "x"], 2), (["run", "x", "--input", "-"], 5)):
         done = cli(*args, stdin="{}")
-        assert (done.returncode, "Traceback" in done.stderr) == (2, False)
+        assert (done.returncode, "Traceback" in done.stderr) == (code, False)
 
 
 def test_register_demands_a_side_effect_declaration(cli):

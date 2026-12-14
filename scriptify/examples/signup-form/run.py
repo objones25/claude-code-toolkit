@@ -18,6 +18,7 @@ from pathlib import Path
 
 import yaml
 from playwright.sync_api import Locator, Page, sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 CONFIG = Path(__file__).with_name("config.yaml")
 ACTION_TIMEOUT_MS = 10_000
@@ -64,8 +65,14 @@ def open_page(page: Page, config: dict, path: str) -> None:
 
 
 def is_signed_up(page: Page, config: dict, email: str) -> bool:
+    """Look the person up in the list of signups. A list that cannot be read is drift, never 'not signed up'."""
     open_page(page, config, config["done_path"])
-    return email in page.locator(config["done_item"]).all_inner_texts()
+    items, empty = page.locator(config["done_item"]), page.locator(config["done_empty"])
+    try:
+        items.or_(empty).first.wait_for()
+    except PlaywrightTimeout:
+        raise Drift("done_list", "a list of signups, or the message that there are none", "neither") from None
+    return email.strip().casefold() in {text.strip().casefold() for text in items.all_inner_texts()}
 
 
 def field_named(form: Locator, name: str) -> Locator:
@@ -86,10 +93,10 @@ def check_form(page: Page, config: dict) -> Locator:
 def find_questions(form: Locator, values: dict[str, str]) -> list[dict]:
     """Required questions with no value, or of a type this script cannot fill."""
     residue = {}
-    for question in form.locator("[required]").all():
-        name = question.get_attribute("name") or ""
+    for number, question in enumerate(form.locator("[required]").all(), start=1):
+        name = question.get_attribute("name") or f"unnamed-{number}"
         kind = question.evaluate("node => node.tagName === 'INPUT' ? node.type : node.tagName.toLowerCase()")
-        fillable = kind in TEXT_TYPES or kind == "select"
+        fillable = bool(question.get_attribute("name")) and (kind in TEXT_TYPES or kind == "select")
         if fillable and values.get(name):
             continue
         label = question.evaluate("node => node.labels && node.labels.length ? node.labels[0].innerText : ''")
@@ -97,7 +104,7 @@ def find_questions(form: Locator, values: dict[str, str]) -> list[dict]:
             "id": name,
             "kind": "unanswered_required_question" if fillable else "unsupported_field_type",
             "step": f"fill_{name}",
-            "reason": "required, and neither the input nor config.yaml covers it" if fillable else f"cannot fill type {kind}",
+            "reason": "required, and neither the input nor config.yaml covers it" if fillable else f"this script cannot fill it (type {kind})",
             "context": {"label": label, "type": kind,
                         "html_snippet": question.evaluate("node => node.outerHTML")[:HTML_LENGTH_MAX]},
         }

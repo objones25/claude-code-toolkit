@@ -167,3 +167,29 @@ def test_run_with_no_steps_has_no_residue_share():
 def test_kind_repeated_within_one_run_is_not_a_repeat():
     assert compute_stats([ev(RUN, 4, 1, ["k", "k"])]).repeated_kinds == ()
     assert compute_stats([ev(RUN, 4, 1, ["k"])] * 2).repeated_kinds == ("k",)
+
+
+def test_append_after_a_torn_line_keeps_the_log_readable(home):
+    store.append_event(home, "a", ev(RUN, 0))
+    with (home / "a" / "runs.log").open("a", encoding="utf-8") as log:
+        log.write('{"ts": 1')
+    store.append_event(home, "a", ev(RUN, 3))
+    assert store.read_events(home, "a") == [ev(RUN, 0), ev(RUN, 3)]
+
+
+def dry(input_hash, *kinds):
+    return Event(ts=0.0, kind=DRY_RUN, input_hash=input_hash, exit_code=0,
+                 residue_count=len(kinds), residue_kinds=kinds)
+
+
+def test_kinds_seen_in_dry_runs_of_different_inputs_repeat():
+    assert compute_stats([dry("a", "k"), dry("b", "k")]).repeated_kinds == ("k",)
+
+
+def test_repeating_one_dry_run_is_not_a_repeat():
+    assert compute_stats([dry("a", "k"), dry("a", "k")]).repeated_kinds == ()
+
+
+def test_dry_run_and_its_real_run_count_once():
+    real = Event(ts=0.0, kind=RUN, input_hash="a", exit_code=4, residue_count=1, residue_kinds=("k",))
+    assert compute_stats([dry("a", "k"), real]).repeated_kinds == ()

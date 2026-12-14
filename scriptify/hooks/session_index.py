@@ -5,6 +5,7 @@ says so on stdout and exits 0, because stderr from this event does not reach Cla
 """
 from __future__ import annotations
 
+import io
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -17,12 +18,13 @@ from store import Entry, RegistryError, Status
 ACTIVE_MAX = 30
 CANDIDATES_MAX = 10
 LINE_LENGTH_MAX = 120
+ERROR_LENGTH_MAX = 250
 
 
 def _last_used(home: Path, entry: Entry) -> float:
     try:
         return (home / entry.slug / "runs.log").stat().st_mtime
-    except FileNotFoundError:
+    except OSError:  # never run, or the folder is odd; the order is a convenience and must not stop the list
         return 0.0
 
 
@@ -61,10 +63,12 @@ def render(home: Path) -> str:
 
 
 def main() -> int:
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(errors="replace")  # a task may hold characters the locale cannot print
     try:
         print(render(store.home()))
     except RegistryError as error:
-        print(f"The scriptify registry cannot be read, so no scripts are listed. Tell the user: {' '.join(str(error).split())}")
+        print(f"The scriptify registry cannot be read, so no scripts are listed. Tell the user: {_shorten(' '.join(str(error).split()), ERROR_LENGTH_MAX)}")
     return 0
 
 

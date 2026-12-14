@@ -136,11 +136,13 @@ def append_event(home: Path, slug: str, event: Event) -> None:
     folder = home / check_slug(slug)
     folder.mkdir(parents=True, exist_ok=True)
     line = (json.dumps(asdict(event)) + "\n").encode()
-    descriptor = os.open(folder / "runs.log", os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
-    try:
-        os.write(descriptor, line)  # one write, so lines from two sessions cannot interleave
-    finally:
-        os.close(descriptor)
+    descriptor = os.open(folder / "runs.log", os.O_RDWR | os.O_CREAT, 0o600)
+    with os.fdopen(descriptor, "r+b") as log:
+        fcntl.flock(log, fcntl.LOCK_EX)
+        complete = log.read().rfind(b"\n") + 1
+        log.seek(complete)
+        log.truncate()  # drop a line that a crash cut short, or it would corrupt this one
+        log.write(line)
 
 
 def read_events(home: Path, slug: str) -> list[Event]:
@@ -163,6 +165,21 @@ def read_events(home: Path, slug: str) -> list[Event]:
     return events
 
 
+def _distinct_occasions(events: Sequence[Event]) -> list[Event]:
+    """Finished real runs, plus the first dry run of each input that had no such run with residue.
+
+    Questions answered at the dry run never reach a real run, so counting only real runs would hide them.
+    """
+    real = [event for event in events if event.kind is EventKind.RUN and event.exit_code in FINISHED_EXITS]
+    seen = {event.input_hash for event in real if event.residue_kinds}
+    occasions = list(real)
+    for event in events:
+        if event.kind is EventKind.DRY_RUN and event.residue_kinds and event.input_hash not in seen:
+            seen.add(event.input_hash)
+            occasions.append(event)
+    return occasions
+
+
 def compute_stats(events: Sequence[Event]) -> Stats:
     runs = [event for event in events if event.kind is EventKind.RUN]
     last_saved = max((i for i, event in enumerate(events) if event.kind is EventKind.SAVED), default=-1)
@@ -182,7 +199,7 @@ def compute_stats(events: Sequence[Event]) -> Stats:
                   for event in finished[-RESIDUE_WINDOW_RUNS:]]
         share = sum(shares) / len(shares)
 
-    runs_per_kind = Counter(kind for event in finished for kind in set(event.residue_kinds))
+    runs_per_kind = Counter(kind for event in _distinct_occasions(current) for kind in set(event.residue_kinds))
     return Stats(
         last_run=runs[-1].ts if runs else None,
         last_residue_count=runs[-1].residue_count if runs else None,

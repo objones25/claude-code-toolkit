@@ -90,6 +90,13 @@ def _check_consistent(code: ExitCode, result: Result, *, dry_run: bool) -> None:
         raise ContractError("a drift exit must list the failed checks in 'drift'")
     if result.done and (dry_run or code is ExitCode.DRIFT):
         raise ContractError("'done' must be empty after a dry run or drift, because neither may act")
+    if result.done and code is ExitCode.BAD_INPUT:
+        raise ContractError("'done' must be empty after bad input: check the input before acting, or exit 1")
+    if code in (ExitCode.OK, ExitCode.PARTIAL):
+        leftovers = {"drift": result.drift, "error": result.error, "planned": None if dry_run else result.planned}
+        for name, value in leftovers.items():
+            if value:
+                raise ContractError(f"status {result.status!r} must not come with {name!r}: {value}")
 
 
 def _tail(text: str) -> str:
@@ -101,12 +108,13 @@ def interpret(*, stdout: str, stderr: str, returncode: int, dry_run: bool) -> tu
     if returncode not in (0, 1, 2, 3, 4):
         return ExitCode.ERROR, Result("error", error=f"script exited with unlisted code {returncode}\n{_tail(stderr)}")
     code = ExitCode(returncode)
-    crashed = code in (ExitCode.ERROR, ExitCode.BAD_INPUT) and not stdout.strip()
-    if crashed:
-        return code, Result("error", error=_tail(stderr) or f"script exited {returncode} and printed nothing")
+    if code in (ExitCode.ERROR, ExitCode.BAD_INPUT) and not stdout.strip():
+        # Exit 2 without JSON is argparse or uv failing, so the script is broken and the input is not to blame.
+        return ExitCode.ERROR, Result("error", error=_tail(stderr) or f"script exited {returncode} and printed nothing")
     try:
         result = _parse(stdout)
         _check_consistent(code, result, dry_run=dry_run)
     except ContractError as error:
-        return ExitCode.ERROR, Result("error", error=f"contract broken: {error}\n{_tail(stderr)}".strip())
+        details = "\n".join(filter(None, [f"contract broken: {error}", _tail(stderr), f"stdout was:\n{_tail(stdout)}"]))
+        return ExitCode.ERROR, Result("error", error=details)
     return code, result

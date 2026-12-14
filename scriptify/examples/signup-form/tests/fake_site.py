@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import contextlib
 import html
+import json
 import sys
 import threading
 from collections.abc import Iterator
@@ -24,6 +25,10 @@ class FakeSite(ThreadingHTTPServer):
         self.submissions: list[dict[str, str]] = []
         self.signed_in = True
         self.email_field = "email"
+        self.item_class = "signup"
+        self.lowercases_emails = False
+        self.list_delay_ms = 0
+        self.extra_fields = ""
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -36,10 +41,10 @@ class _Handler(BaseHTTPRequestHandler):
         if not self.site.signed_in:
             self._send(SIGN_IN)
         elif self.path == "/signup":
-            self._send(FORM.read_text(encoding="utf-8").replace("EMAIL_FIELD", self.site.email_field))
+            self._send(FORM.read_text(encoding="utf-8").replace("EMAIL_FIELD", self.site.email_field)
+                       .replace("<button", f"{self.site.extra_fields}<button"))
         elif self.path == "/signups":
-            rows = "".join(f"<li class='signup'>{html.escape(item['email'])}</li>" for item in self.site.submissions)
-            self._send(f"<!doctype html><title>Signups</title><ul id='signups'>{rows}</ul>")
+            self._send(f"<!doctype html><title>Signups</title>{self._signups()}")
         else:
             self._send("not found", 404)
 
@@ -47,6 +52,15 @@ class _Handler(BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers["Content-Length"])).decode()
         self.site.submissions.append({key: values[0] for key, values in parse_qs(body).items()})
         self._send("<!doctype html><title>Done</title><p id='confirmation'>You are signed up</p>")
+
+    def _signups(self) -> str:
+        emails = [item["email"].lower() if self.site.lowercases_emails else item["email"] for item in self.site.submissions]
+        rows = "".join(f"<li class='{self.site.item_class}'>{html.escape(email)}</li>" for email in emails)
+        content = f"<ul id='signups'>{rows}</ul>" if rows else "<p id='no-signups'>No signups yet</p>"
+        if not self.site.list_delay_ms:
+            return content
+        return (f"<div id='list'></div><script>setTimeout(() => {{ document.getElementById('list').innerHTML = "
+                f"{json.dumps(content)} }}, {self.site.list_delay_ms})</script>")
 
     def _send(self, body: str, status: int = 200) -> None:
         self.send_response(status)

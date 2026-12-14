@@ -10,6 +10,7 @@ What this skill's facts rest on, and how each was checked. All on 2026-12-14, ma
 | pytest exits 5 when it collects no tests | pytest under uv | Run |
 | Without `--isolated`, `uv run --no-project` picked up packages from an active virtual environment | uv 0.13.7 | Run |
 | Closing a persistent context closes its browser, and automating Chrome's default profile is not supported | Docstring of `launch_persistent_context`, https://github.com/microsoft/playwright-python/blob/main/playwright/sync_api/_generated.py | Read through Context7, as excerpts |
+| `playwright install --no-remove` does not remove unused browsers | `playwright install --help`, 1.65.2 | Run |
 | Playwright 1.65.2 with Chromium build 1255 runs the example | `examples/signup-form/` | Run |
 
 ## Judgment calls, not sourced

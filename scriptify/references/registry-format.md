@@ -7,9 +7,12 @@ Everything lives in `~/.claude/scripts/`, or in the folder named by the `SCRIPTI
 | `registry.json` | Slug, task, triggers, status, side effects and timeout for each entry | yes |
 | `INDEX.md` | The same as a table, with run history. Generated, so edits are lost | no |
 | `<slug>/runs.log` | One JSON line per event | no |
+| `<slug>/.input.json` | The input, only while a script runs. One left by a killed runner is replaced by the next run | no |
 | `<slug>/last_result.json` | Full output of the last run, readable only by the user. It can hold personal data | no |
 
-Change the registry with `registry.py`, never by hand: it takes a lock and writes atomically, because several sessions can run at once.
+The files marked "no" are listed in the repository's `.git/info/exclude`, so a `.gitignore` you already have is left alone.
+
+Change the registry with `registry.py`, never by hand: it takes a lock and writes atomically, because several sessions can run at once. `candidate`, `register`, `save` and `retire` each make one commit. If the commit fails, the registry entry goes back to what it was. The runner marks scripts stale without committing, so `registry.json` can show as modified until the next of those commands.
 
 ## Statuses
 
@@ -37,6 +40,10 @@ Each line has `ts`, `kind`, `input_hash`, `script_hash`, `exit_code`, `done_coun
 | `saved` | After `register` or `save`. Drift and residue counts start again from here |
 
 A `start` with no `run` after it means the runner was killed. Actions may have happened.
+
+`patch_candidates` lists the residue kinds seen on at least two occasions since the last `saved`. An occasion is a finished real run, or the first dry run of an input whose real run left no residue. Repeating a dry run of the same input does not count again.
+
+If the last line was cut short by a crash, the next event replaces it. The runner refuses to start a script while any other line is unreadable: move `runs.log` aside, which also clears its permits and counts.
 
 Last run, last residue count and drifts in a row are computed from the log and stored nowhere else.
 

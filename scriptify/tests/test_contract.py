@@ -54,6 +54,12 @@ def test_dry_run_may_report_residue():
     (0, {"status": "partial", "residue": [ITEM]}, False, "partial"),
     (1, {"status": "complete"}, False, "complete"),
     (0, {"status": "great"}, False, "great"),
+    (0, {"status": "complete", "planned": [STEP]}, False, "planned"),
+    (0, {"status": "complete", "drift": DRIFT}, False, "drift"),
+    (0, {"status": "complete", "error": "could not submit row 7"}, False, "row 7"),
+    (0, {"status": "planned", "error": "login failed"}, True, "login failed"),
+    (4, {"status": "partial", "residue": [ITEM], "error": "row 7"}, False, "row 7"),
+    (2, {"status": "error", "done": [STEP], "error": "x"}, False, "done"),
 ])
 def test_contradictory_output_is_an_error(code, overrides, dry_run, reason):
     actual, result = check(out(**overrides), code, dry_run=dry_run)
@@ -118,10 +124,15 @@ def test_crash_without_json_uses_the_end_of_stderr():
     assert "line 29" not in str(result.error)
 
 
-def test_argparse_failure_is_bad_input():
+def test_exit_2_without_json_is_a_broken_script_not_bad_input():
     code, result = check("", 2, stderr="run.py: error: the following arguments are required: --input")
-    assert code is ExitCode.BAD_INPUT
+    assert code is ExitCode.ERROR
     assert "--input" in str(result.error)
+
+
+def test_unparsable_output_is_kept_for_the_agent():
+    _, result = check("loading...\n" + out(done=[STEP]))
+    assert "fill_name" in str(result.error)
 
 
 @pytest.mark.parametrize("returncode", [5, 6, -9, 127])

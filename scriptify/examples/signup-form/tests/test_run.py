@@ -28,6 +28,7 @@ def call(site, tmp_path, monkeypatch, capsys):
     local = tmp_path / "config.yaml"
     local.write_text(yaml.safe_dump({**config, "base_url": site.url}, sort_keys=False), encoding="utf-8")
     monkeypatch.setattr(run, "CONFIG", local)
+    monkeypatch.setattr(run, "ACTION_TIMEOUT_MS", 2_000)
     monkeypatch.setenv("SCRIPTIFY_PROFILES", str(tmp_path / "profiles"))
 
     def invoke(data, *flags):
@@ -93,3 +94,30 @@ def test_answer_to_a_question_that_is_not_on_the_form_is_bad_input(call, site):
     code, output = call({**PERSON, "answers": {"q1": "A friend", "q9": "typo"}})
     assert (code, site.submissions) == (2, [])
     assert "q9" in output["error"]
+
+
+def test_signup_list_that_cannot_be_read_is_drift(call, site):
+    assert call(ANSWERED)[0] == 0
+    site.item_class = "entry"
+    code, output = call(ANSWERED)
+    assert (code, output["drift"][0]["check"]) == (3, "done_list")
+    assert len(site.submissions) == 1
+
+
+def test_signup_is_recognised_in_another_letter_case(call, site):
+    site.lowercases_emails = True
+    person = {**ANSWERED, "email": "Robin@Example.org"}
+    assert [call(person)[0], call(person)[0]] == [0, 0]
+    assert len(site.submissions) == 1
+
+
+def test_signup_list_that_loads_late_is_waited_for(call, site):
+    site.list_delay_ms = 300
+    assert [call(ANSWERED)[0], call(ANSWERED)[0]] == [0, 0]
+    assert len(site.submissions) == 1
+
+
+def test_unnamed_required_questions_stay_separate(call, site):
+    site.extra_fields = "<input required aria-label='First'><input required aria-label='Second'>"
+    code, output = call(ANSWERED)
+    assert (code, len(output["residue"])) == (4, 2)

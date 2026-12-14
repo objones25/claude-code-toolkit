@@ -62,8 +62,9 @@ def find_work(target: Path, lines: list[str | None]) -> tuple[list[str], list[di
 
 def act(target: Path, line: str) -> None:
     """REPLACE: do one step for real."""
-    with target.open("a", encoding="utf-8") as handle:
-        handle.write(f"{line}\n")
+    text = target.read_text(encoding="utf-8")
+    separator = "" if text.endswith("\n") else "\n"
+    target.write_text(f"{text}{separator}{line}\n", encoding="utf-8")
 
 
 def emit(status: str, code: int, **fields) -> int:

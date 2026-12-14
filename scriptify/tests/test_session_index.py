@@ -115,3 +115,28 @@ def test_200_entries_render_quickly(home, add):
     started = time.monotonic()
     assert hook().returncode == 0
     assert time.monotonic() - started < 1
+
+
+def test_non_ascii_task_prints_under_an_ascii_locale(home, add):
+    add(active("demo", "caf\u00e9 list"))
+    done = subprocess.run([sys.executable, str(HOOK)], input="{}", capture_output=True, text=True, timeout=30, check=False,
+                          env={**os.environ, "PYTHONIOENCODING": "ascii"})
+    assert (done.returncode, done.stderr) == (0, "")
+    assert "demo: caf" in done.stdout
+
+
+def test_odd_script_folders_do_not_stop_the_list(home, add):
+    add(active("a-file"), active("locked"))
+    (home / "a-file").write_text("", encoding="utf-8")
+    (home / "locked").mkdir(mode=0o000)
+    try:
+        assert len(render(home).splitlines()) == 3
+    finally:
+        (home / "locked").chmod(0o700)
+
+
+def test_registry_error_line_is_short(home):
+    home.mkdir()
+    (home / "registry.json").write_text('{"a": {"task": "t", "triggers": [], "side_effects": [], "timeout_s": 1, "status": "'
+                                        + "x" * 5000 + '"}}', encoding="utf-8")
+    assert len(hook().stdout) < 400

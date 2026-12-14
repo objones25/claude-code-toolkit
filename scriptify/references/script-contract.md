@@ -20,19 +20,21 @@
 | `tests/` | `test_run.py`, plus `fixtures/` for samples longer than a line |
 | `run.py.lock` | Written by `register` and `save`. Do not edit it |
 
+Nothing else belongs there. `register` and `save` refuse other files, because everything in the folder is committed, and output or a record of what was sent usually holds personal data. Keep such records under `~/.local/state/scriptify/`.
+
 The template is a working script for a sample task. Its functions marked `REPLACE` are the only parts that need to change.
 
 ## What a script must do
 
-1. Take `--input FILE`, a JSON object, and never prompt. The runner provides the file and deletes it afterward.
+1. Take `--input FILE`, a JSON object, and never prompt. The runner provides the file and deletes it afterward. The working directory is the caller's, so find your own files with `Path(__file__).parent`.
 2. Accept `--dry-run`, which reports the plan and changes nothing.
 3. Check its preconditions before acting. If one fails, exit 3 with nothing done.
-4. Before each side effect, check whether it already happened, so a retry cannot submit twice.
+4. Before each side effect, check whether it already happened, so a retry cannot submit twice. If that check cannot be read, report drift. Never treat "could not tell" as "not done yet".
 5. Print exactly one JSON object to stdout. Progress and debug output go to stderr.
 6. Read `config.yaml` with `yaml.safe_load`.
 7. Never store or print credentials.
 
-The runner stops a script after 600 seconds. Set another limit with `registry.py register <slug> --timeout-s 1200`.
+The runner stops a script after 600 seconds. Set another limit with `registry.py register <slug> --timeout-s 1200 --side-effect "submits form"`.
 
 ## Output
 
@@ -70,12 +72,12 @@ Answers come back in the input as `"answers": {"q1": "A friend"}`.
 |---|---|---|
 | 0 | `complete` or `planned` | A real run with no residue, or a dry run, with or without residue |
 | 1 | `error` | Crash, timeout or output that breaks this contract |
-| 2 | `error` | Bad input |
+| 2 | `error` | Bad input, found before anything was done |
 | 3 | `drift` | A precondition failed and nothing was done |
 | 4 | `partial` | A real run that left residue |
 | 5 | none | Only the runner returns this: it refused to start the script |
 
-The runner turns any mismatch into code 1: an unlisted exit code, a status that does not fit the code, a missing field, or `done` steps after drift. A script that crashes does not need to print JSON. The runner reports the end of its stderr.
+The runner turns any mismatch into code 1: an unlisted exit code, a status that does not fit the code, a missing field, `done` steps after drift or bad input, or a finished run that still lists `planned`, `drift` or an `error`. A script that crashes does not need to print JSON. The runner reports the end of its stderr, and the end of any stdout it could not read.
 
 ## Side effects and dry runs
 
@@ -86,6 +88,7 @@ For a script with side effects, a successful dry run permits one real run:
 - with the same input (key order does not matter) and unchanged script files, tests excepted
 - within 60 minutes
 - once, even if that run crashes
+- only if it is the latest dry run for that input. A later one that fails cancels it
 
 A dry run should look as far ahead as it can without changing anything, and list the residue it can already see. Questions can then be answered before the first real run.
 

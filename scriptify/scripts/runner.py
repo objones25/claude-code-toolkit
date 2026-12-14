@@ -10,6 +10,7 @@ import shutil
 import signal
 import subprocess
 import tempfile
+import threading
 import time
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, replace
@@ -17,16 +18,21 @@ from pathlib import Path
 
 import store
 from contract import ExitCode, Result, interpret
-from store import Entry, Event, EventKind, Status
+from store import Entry, Event, EventKind, RegistryError, Status
 
 PERMIT_VALID_S = 3600
 DRIFTS_MAX = 3
 RESIDUE_SHARE_MAX = 0.5
-RUN_DATA = {"runs.log", "last_result.json", ".run.lock"}
+RUN_DATA = {"runs.log", "last_result.json", ".run.lock", ".input.json"}
+STOP_SIGNALS = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)
 
 
 class Refused(Exception):
     """The runner did not start the script."""
+
+
+class _Stopped(Exception):
+    """Something asked the runner to stop while the script was running."""
 
 
 @dataclass(frozen=True)
@@ -61,11 +67,16 @@ def script_hash(folder: Path) -> str:
 
 
 def _require_active(home: Path, slug: str) -> Entry:
-    entry = store.load(home).get(slug)
+    try:
+        entry = store.load(home).get(slug)
+    except RegistryError as error:
+        raise Refused(str(error)) from error
     if entry is None:
         raise Refused(f"no script named {slug!r}; look it up with: registry.py find \"<task>\"")
     if entry.status is not Status.ACTIVE:
         raise Refused(f"{slug} is {entry.status.value}, not active; do the task directly, or fix the script and register it")
+    if not (home / slug / "run.py").is_file():
+        raise Refused(f"{home / slug / 'run.py'} is missing; restore it from git in {home}")
     if shutil.which("uv") is None:
         raise Refused("uv is not on PATH; scripts are started with uv")
     return entry
@@ -87,7 +98,11 @@ def _check_permit(events: Sequence[Event], this_input: str, this_script: str, no
             continue
         if event.kind is EventKind.START:
             raise Refused("the dry run for this input was already used by a real run; do another dry run first")
-        if event.kind is EventKind.DRY_RUN and event.exit_code == ExitCode.OK:
+        if event.kind is EventKind.DRY_RUN:
+            if event.exit_code != ExitCode.OK:
+                raise Refused("the latest dry run for this input did not succeed; fix that and do another dry run first")
+            if now < event.ts:
+                raise Refused("the dry run is dated in the future, so the clock changed; do another dry run first")
             if now - event.ts > PERMIT_VALID_S:
                 raise Refused(f"the dry run for this input expired after {PERMIT_VALID_S // 60} minutes; do another dry run first")
             return
@@ -95,49 +110,74 @@ def _check_permit(events: Sequence[Event], this_input: str, this_script: str, no
 
 
 @contextlib.contextmanager
-def _private_input_file(data: dict) -> Iterator[Path]:
-    descriptor, name = tempfile.mkstemp(prefix="scriptify-", suffix=".json")  # mkstemp creates it with mode 0600
+def _private_input_file(folder: Path, data: dict) -> Iterator[Path]:
+    """A fixed name, so that if this process is killed outright the next run replaces the file."""
+    path = folder / ".input.json"
+    _write_private(path, data)
     try:
-        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-            json.dump(data, handle)
-        yield Path(name)
+        yield path
     finally:
-        Path(name).unlink(missing_ok=True)
+        path.unlink(missing_ok=True)
+
+
+@contextlib.contextmanager
+def _raise_on_stop_signals() -> Iterator[None]:
+    """Let a stopped runner still stop the script, delete the input and report. Signals only work in the main thread."""
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+
+    def stop(number: int, _frame: object) -> None:
+        raise _Stopped(signal.Signals(number).name)
+
+    previous = {number: signal.signal(number, stop) for number in STOP_SIGNALS}
+    try:
+        yield
+    finally:
+        for number, handler in previous.items():
+            signal.signal(number, handler)
 
 
 def _execute(entry: Entry, folder: Path, data: dict, *, dry_run: bool, lock_fd: int) -> tuple[ExitCode, Result]:
     environment = {key: value for key, value in os.environ.items() if key != "VIRTUAL_ENV"}
-    with _private_input_file(data) as input_file:
+    # Output goes to files: with pipes, a child process the script leaves behind would keep the runner waiting.
+    with (_private_input_file(folder, data) as input_file, tempfile.TemporaryFile() as stdout,
+          tempfile.TemporaryFile() as stderr):
         command = ["uv", "run", "--script", str(folder / "run.py"), "--input", str(input_file)]
-        process = subprocess.Popen(
-            [*command, "--dry-run"] if dry_run else command,
-            cwd=folder, env=environment, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            text=True, encoding="utf-8", errors="replace", start_new_session=True,
-            pass_fds=(lock_fd,),  # the script holds the lock too, so it still blocks a second run if this process is killed
-        )
         try:
-            stdout, stderr = process.communicate(timeout=entry.timeout_s)
+            with _raise_on_stop_signals():
+                returncode = _run_process([*command, "--dry-run"] if dry_run else command, entry.timeout_s,
+                                          env=environment, stdout=stdout, stderr=stderr, pass_fds=(lock_fd,))
         except subprocess.TimeoutExpired:
-            _kill_group(process)
             return ExitCode.ERROR, Result("error", error=f"timed out after {entry.timeout_s} s and was stopped")
-        except BaseException:
-            _kill_group(process)
-            raise
-    return interpret(stdout=stdout, stderr=stderr, returncode=process.returncode, dry_run=dry_run)
+        except _Stopped as signal_name:
+            return ExitCode.ERROR, Result("error", error=f"the runner received {signal_name} and stopped the script")
+        texts = []
+        for stream in (stdout, stderr):
+            stream.seek(0)
+            texts.append(stream.read().decode("utf-8", errors="replace"))
+    return interpret(stdout=texts[0], stderr=texts[1], returncode=returncode, dry_run=dry_run)
 
 
-def _kill_group(process: subprocess.Popen) -> None:
-    with contextlib.suppress(ProcessLookupError):  # it can exit between the timeout and the kill
-        os.killpg(process.pid, signal.SIGKILL)
-    process.communicate()
+def _run_process(command: list[str], timeout_s: int, **options) -> int:
+    """Run in its own process group and always end the whole group.
+
+    The script inherits the run lock through pass_fds, so it still blocks a second run if this process is killed.
+    """
+    process = subprocess.Popen(command, stdin=subprocess.DEVNULL, start_new_session=True, **options)
+    try:
+        return process.wait(timeout=timeout_s)
+    finally:
+        with contextlib.suppress(ProcessLookupError, PermissionError):  # the group is already gone; macOS says EPERM
+            os.killpg(process.pid, signal.SIGKILL)
+        process.wait()
 
 
-def _save_result(folder: Path, result: Result) -> None:
-    path = folder / "last_result.json"
+def _write_private(path: Path, data: dict) -> None:
     path.unlink(missing_ok=True)
     descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-        json.dump(result.to_dict(), handle, indent=2)
+        json.dump(data, handle, indent=2)
 
 
 def _stale_reason(stats: store.Stats) -> str | None:
@@ -153,32 +193,43 @@ def _mark_stale(home: Path, slug: str) -> None:
         entries[slug] = replace(entries[slug], status=Status.STALE)
 
 
+def _record(home: Path, slug: str, event: Event, result: Result) -> tuple[tuple[str, ...], list[str]]:
+    """Log a finished run. Returns the patch candidates and any notes for the agent."""
+    store.append_event(home, slug, event)
+    _write_private(home / slug / "last_result.json", result.to_dict())
+    stats = store.compute_stats(store.read_events(home, slug))
+    reason = _stale_reason(stats)
+    if reason is None:
+        store.write_index(home)
+        return stats.repeated_kinds, []
+    _mark_stale(home, slug)
+    return stats.repeated_kinds, [f"marked stale because {reason}; fix the script and register it again before the next run"]
+
+
 def run(home: Path, slug: str, data: dict, *, dry_run: bool, clock: Callable[[], float] = time.time) -> Outcome:
-    """Run a script once. Raises Refused if it was not started."""
+    """Run a script once. Raises Refused if it was not started. Once it was, always returns what it reported."""
     entry = _require_active(home, slug)
     folder = home / slug
     with _run_lock(folder) as lock_fd:
         this_input, this_script = input_hash(data), script_hash(folder)
-        if not dry_run:
-            if entry.side_effects:
-                _check_permit(store.read_events(home, slug), this_input, this_script, clock())
-            store.append_event(home, slug, Event(clock(), EventKind.START, this_input, this_script))
+        try:
+            events = store.read_events(home, slug)
+            if not dry_run:
+                if entry.side_effects:
+                    _check_permit(events, this_input, this_script, clock())
+                store.append_event(home, slug, Event(clock(), EventKind.START, this_input, this_script))
+        except (OSError, RegistryError) as error:
+            raise Refused(f"{error}; move the log aside if it cannot be repaired") from error
 
         code, result = _execute(entry, folder, data, dry_run=dry_run, lock_fd=lock_fd)
-        store.append_event(home, slug, Event(
-            clock(), EventKind.DRY_RUN if dry_run else EventKind.RUN, this_input, this_script, exit_code=int(code),
-            done_count=len(result.done), residue_count=len(result.residue),
-            residue_kinds=tuple(item["kind"] for item in result.residue)))
-        _save_result(folder, result)
-
         notes = []
-        if code is ExitCode.ERROR and entry.side_effects and not dry_run:
+        if entry.side_effects and not dry_run and code not in (ExitCode.OK, ExitCode.DRIFT, ExitCode.PARTIAL):
             notes.append("actions may already have happened; a new dry run shows what is left")
-        stats = store.compute_stats(store.read_events(home, slug))
-        reason = _stale_reason(stats)
-        if reason:
-            _mark_stale(home, slug)
-            notes.append(f"marked stale because {reason}; fix the script and register it again before the next run")
-        else:
-            store.write_index(home)
-    return Outcome(code, result, stats.repeated_kinds, tuple(notes))
+        event = Event(clock(), EventKind.DRY_RUN if dry_run else EventKind.RUN, this_input, this_script, exit_code=int(code),
+                      done_count=len(result.done), residue_count=len(result.residue),
+                      residue_kinds=tuple(item["kind"] for item in result.residue))
+        try:
+            patch_candidates, more = _record(home, slug, event, result)
+        except (OSError, RegistryError) as error:
+            patch_candidates, more = (), [f"the script ran, but the run could not be recorded: {error}"]
+    return Outcome(code, result, patch_candidates, (*notes, *more))

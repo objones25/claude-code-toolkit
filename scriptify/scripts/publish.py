@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -15,7 +16,9 @@ from store import Entry, Event, EventKind, Status, check_slug
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "assets" / "templates"
 REQUIRED_TESTS = ("test_dry_run_changes_nothing", "test_second_run_changes_nothing", "test_drift_stops_before_any_action")
-IGNORED = ("INDEX.md", "runs.log", "last_result.json", ".run.lock", ".registry.lock", "__pycache__/", ".pytest_cache/")
+NEVER_COMMITTED = ("/INDEX.md", "/.registry.lock", "/*/runs.log", "/*/last_result.json", "/*/.run.lock", "/*/.input.json",
+                   "__pycache__/", ".pytest_cache/")
+SCRIPT_FILES = ("run.py.lock", "config.yaml")  # beside these, only Python files and tests/ belong in a script's folder
 TESTS_TIMEOUT_S = 300
 COMMAND_TIMEOUT_S = 60
 OUTPUT_LINES_MAX = 40
@@ -45,6 +48,10 @@ def _checked(arguments: list[str], cwd: Path) -> str:
 
 
 def _one_line(text: str) -> str:
+    try:
+        text.encode()
+    except UnicodeEncodeError as error:
+        raise PublishError(f"{text!r} is not valid UTF-8 text") from error
     return " ".join(text.split())
 
 
@@ -77,17 +84,53 @@ def ensure_repo(home: Path) -> None:
     home.mkdir(parents=True, exist_ok=True)
     if not (home / ".git").exists():
         _checked(["git", "init", "-q", "-b", "main"], home)
-    ignore = home / ".gitignore"
-    if not ignore.exists():
-        ignore.write_text("".join(f"{pattern}\n" for pattern in IGNORED), encoding="utf-8")
+    # Kept in git's own exclude file, because a .gitignore may already exist and belong to the user.
+    exclude = home / ".git" / "info" / "exclude"
+    exclude.parent.mkdir(exist_ok=True)
+    present = exclude.read_text(encoding="utf-8") if exclude.exists() else ""
+    missing = [pattern for pattern in NEVER_COMMITTED if pattern not in present.splitlines()]
+    if missing:
+        exclude.write_text("\n".join(filter(None, [present.rstrip("\n"), *missing])) + "\n", encoding="utf-8")
 
 
 def _commit(home: Path, message: str, paths: list[str]) -> str:
     """Commit only these paths, leaving anything else in the repository as it was."""
     _checked(["git", "add", "--", *paths], home)
-    if _checked(["git", "status", "--porcelain", "--", *paths], home):
-        _checked(["git", "commit", "-q", "--only", "-m", message, "--", *paths], home)
+    try:
+        if _checked(["git", "status", "--porcelain", "--", *paths], home):
+            _checked(["git", "commit", "-q", "--only", "-m", message, "--", *paths], home)
+    except PublishError:
+        _checked(["git", "reset", "-q", "--", *paths], home)
+        raise
     return _checked(["git", "rev-parse", "HEAD"], home).strip()
+
+
+def _changed_files(home: Path, slug: str) -> list[str]:
+    """Changed paths inside the script's folder. Refuses files that are not part of a script."""
+    listing = _checked(["git", "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--", slug], home)
+    changed = [item[3:].removeprefix(f"{slug}/") for item in listing.split("\0") if item]
+    stray = [path for path in changed if (home / slug / path).exists()
+             and not (path.startswith("tests/") or path.endswith(".py") or path in SCRIPT_FILES)]
+    if stray:
+        raise PublishError(f"these files in {home / slug} would be committed but are not part of the script: "
+                           f"{', '.join(stray)}; move them elsewhere, or under tests/fixtures/ if they are made-up samples")
+    return changed
+
+
+def _set_entry(home: Path, entry: Entry, message: str, *paths: str) -> None:
+    """Change one registry entry and commit it. If the commit fails, the entry goes back to what it was."""
+    with store.edit(home) as entries:
+        previous = entries.get(entry.slug)
+        entries[entry.slug] = entry
+    try:
+        _commit(home, message, [*paths, "registry.json"])
+    except PublishError:
+        with store.edit(home) as entries:
+            if previous is None:
+                del entries[entry.slug]
+            else:
+                entries[entry.slug] = previous
+        raise
 
 
 def new(home: Path, slug: str) -> Path:
@@ -103,11 +146,12 @@ def new(home: Path, slug: str) -> Path:
 def candidate(home: Path, slug: str, task: str, triggers: tuple[str, ...]) -> Entry:
     """Record a task that was done once by hand."""
     entry = Entry(check_slug(slug), _one_line(task), tuple(map(_one_line, triggers)), Status.CANDIDATE)
-    with store.edit(home) as entries:
-        if slug in entries:
-            raise PublishError(f"{slug} is already registered as {entries[slug].status.value}, so this task was done before"
-                               " and is worth a script")
-        entries[slug] = entry
+    previous = store.load(home).get(slug)
+    if previous is not None:
+        raise PublishError(f"{slug} is already registered as {previous.status.value}, so this task was done before"
+                           " and is worth a script")
+    ensure_repo(home)
+    _set_entry(home, entry, f"record candidate {slug}")
     return entry
 
 
@@ -133,25 +177,29 @@ def register(home: Path, slug: str, *, task: str | None, triggers: tuple[str, ..
     _checked(["uv", "lock", "-q", "--script", "run.py"], folder)
     _run_tests(folder, has_side_effects=bool(entry.side_effects))
     ensure_repo(home)
-    with store.edit(home) as entries:
-        entries[slug] = entry
-    _commit(home, f"register {slug}: {entry.task}", [slug, "registry.json", ".gitignore"])
+    _changed_files(home, slug)
+    _set_entry(home, entry, f"register {slug}: {entry.task}", slug)
     store.append_event(home, slug, Event(ts=time.time(), kind=EventKind.SAVED))
     return entry
+
+
+def _register_command(entry: Entry) -> str:
+    effects = " ".join(f"--side-effect {shlex.quote(effect)}" for effect in entry.side_effects) or "--no-side-effects"
+    return f"registry.py register {entry.slug} {effects}"
 
 
 def save(home: Path, slug: str, message: str) -> str:
     """Test and commit one patch to an active script. Returns the commit hash."""
     entry = _existing(home, slug)
     if entry.status is not Status.ACTIVE:
-        raise PublishError(f"{slug} is {entry.status.value}; bring it back with: registry.py register {slug}")
+        raise PublishError(f"{slug} is {entry.status.value}; bring it back with: {_register_command(entry)}")
     folder = home / slug
     _checked(["uv", "lock", "-q", "--script", "run.py"], folder)
-    listing = _checked(["git", "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--", slug], home)
-    changed = [item[3:] for item in listing.split("\0") if item]
+    ensure_repo(home)
+    changed = _changed_files(home, slug)
     if not changed:
         raise PublishError(f"nothing to save: {slug} has no changes")
-    if not any(path.startswith(f"{slug}/tests/") for path in changed):
+    if not any(path.startswith("tests/") for path in changed):
         raise PublishError("the script changed but nothing under tests/ did; add a fixture or test for the new case first")
     _run_tests(folder, has_side_effects=bool(entry.side_effects))
     commit = _commit(home, message, [slug])
@@ -160,7 +208,7 @@ def save(home: Path, slug: str, message: str) -> str:
 
 
 def retire(home: Path, slug: str) -> Entry:
-    _existing(home, slug)
-    with store.edit(home) as entries:
-        entries[slug] = replace(entries[slug], status=Status.RETIRED)
-        return entries[slug]
+    entry = replace(_existing(home, slug), status=Status.RETIRED)
+    ensure_repo(home)
+    _set_entry(home, entry, f"retire {slug}")
+    return entry

@@ -30,14 +30,14 @@ This is the one case where `run.py` is started directly. A signed-out page is dr
 Use the Playwright version pinned in `run.py`:
 
 ```bash
-PLAYWRIGHT_SKIP_BROWSER_GC=1 uvx --from playwright==1.65.2 playwright install chromium
+uvx --from playwright==1.65.2 playwright install --no-remove chromium
 ```
 
-The variable keeps browser builds that other Playwright versions installed.
+`--no-remove` keeps browser builds that other Playwright versions installed.
 
 ## Detecting what matters
 
-- **Already done:** check a page that lists past submissions before opening the form. If the site has none, keep a record of what was sent, and tell the user that it cannot see submissions made elsewhere.
+- **Already done:** check a page that lists past submissions before opening the form. Wait for the list, or for the site's "nothing here yet" message. If neither appears, that is drift: an empty result from a renamed or slow list would submit twice. Compare values the way the site stores them, for example ignoring letter case in emails. If the site has no such page, keep a record of what was sent under `~/.local/state/scriptify/`, never in the script's folder, and tell the user that it cannot see submissions made elsewhere.
 - **Drift:** check that every selector in `config.yaml` matches exactly one element, before filling anything.
 - **Unknown questions:** look for `[required]` fields that neither the config nor the answers cover. Sites that mark required fields another way need their own check.
 - **Success:** wait for the confirmation element. If it does not appear, exit 1, since the form may have been submitted.

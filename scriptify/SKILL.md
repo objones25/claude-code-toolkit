@@ -36,12 +36,14 @@ Do the task directly when it is one-off, mostly judgment, aimed at something tha
    | `stale` | Do the task directly, then repair the script with step 5 if it is still worth one |
    | no match | Do the task directly. Then step 5 if it is worth a script, or `registry.py candidate <slug> --task "..."` if unsure |
 
-2. **Run it.** Do not read `run.py` first; the result says what happened. Pass the input as a JSON object on stdin, which keeps personal data out of files and the process list:
+2. **Run it.** Do not read `run.py` first; the result says what happened. Pass the input as a JSON object on stdin, which keeps personal data out of the process list:
    ```bash
    registry.py run <slug> --input - <<'JSON'
    {"name": "..."}
    JSON
    ```
+   Relative paths in the input are read from the folder you run the command in. Use absolute paths, and never point output into the script's own folder. A script can run for up to 10 minutes by default, so start one that may be slow as a background command, or a tool timeout will stop it halfway.
+
    A script with side effects needs `--dry-run` first. Answer any residue the dry run lists, show the user the plan with the actual values, and ask before the real run. The input must be identical both times.
    *Done when:* you have an exit code from a real run, or the user declined the plan.
 
@@ -51,13 +53,13 @@ Do the task directly when it is one-off, mostly judgment, aimed at something tha
    |---|---|---|
    | 0 | complete or planned | Report the result |
    | 1 | error | Read `error`, fix the script or input, retry once. If it fails again, do the task directly |
-   | 2 | bad input | Fix the input. An error from `registry.py` itself also exits 2, with the reason on stderr |
+   | 2 | bad input, nothing was done | Fix the input. An error from `registry.py` itself also exits 2, with the reason on stderr |
    | 3 | drift, nothing was done | Tell the user what changed. Fix the script (step 4) or do the task directly. Never guess past it |
    | 4 | partial | Finish only the items in `residue`, from their `context` |
    | 5 | refused, not started | Follow the reason on stderr |
 
    To finish residue, prefer to answer: run again with `"answers": {"<residue id>": "<value>"}` added to the input. Do an item directly only when a value cannot express it. Ask the user for any answer you would have to invent.
-   After an error in a script with side effects, some actions may already have happened. Do another dry run to see what is left.
+   Read `notes` every time. After an error in a script with side effects, some actions may already have happened. Do another dry run to see what is left, and check the target yourself if the plan looks like it would repeat something.
    *Done when:* every residue item is finished, or reported as unfinished.
 
 4. **Decide whether to patch.** Patch when the result lists `patch_candidates`, when the fix covers a general case such as a field type or page pattern, or when drift came from a change that will last. Otherwise leave it as residue. To patch, change `config.yaml` before `run.py`, add a test or fixture that reproduces the case, read your own diff, then:
