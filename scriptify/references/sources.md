@@ -15,4 +15,4 @@ What this skill's facts rest on, and how each was checked. All on 2026-12-14, ma
 
 ## Judgment calls, not sourced
 
-These numbers are the owner's or this skill's own choices, with no measurement behind them: the 70% fixed-steps threshold, 3 drifts, half residue over 3 runs, the 60 minute permit, the 600 second timeout, and the caps on the session-start list.
+These numbers are the owner's or this skill's own choices, with no measurement behind them: the 70% fixed-steps threshold, 3 drifts, half residue over 3 runs, the 60 minute permit, the 600 second timeout, and the caps on the session-start list. The only measurement of token use is in `CHANGELOG.md`, and it found no saving on a very small task.

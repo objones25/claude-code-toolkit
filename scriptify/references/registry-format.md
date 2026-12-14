@@ -5,7 +5,7 @@ Everything lives in `~/.claude/scripts/`, or in the folder named by the `SCRIPTI
 | File | Holds | In git |
 |---|---|---|
 | `registry.json` | Slug, task, triggers, status, input names, side effects and timeout for each entry | yes |
-| `INDEX.md` | The same as a table, with run history. Generated, so edits are lost | no |
+| `~/.claude/scripts/INDEX.md` | The same as a table, with run history. Generated, so edits are lost | no |
 | `<slug>/runs.log` | One JSON line per event | no |
 | `<slug>/.input.json` | The input, only while a script runs. One left by a killed runner is replaced by the next run | no |
 | `<slug>/last_result.json` | Full output of the last run, readable only by the user. It can hold personal data | no |
