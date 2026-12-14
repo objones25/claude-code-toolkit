@@ -41,7 +41,7 @@ Each line has `ts`, `kind`, `input_hash`, `script_hash`, `exit_code`, `done_coun
 
 A `start` with no `run` after it means the runner was killed. Actions may have happened.
 
-`patch_candidates` lists the residue kinds seen on at least two occasions since the last `saved`. An occasion is a finished real run, or the first dry run of an input whose real run left no residue. Repeating a dry run of the same input does not count again.
+`patch_candidates` lists the residue kinds seen on at least two occasions since the last `saved`. An occasion is a finished real run, or the first dry run of an input whose real run left no residue. Repeating a dry run of the same input does not count again. The list also holds `rejected_input` when two different inputs ended in exit 2.
 
 If the last line was cut short by a crash, the next event replaces it. The runner refuses to start a script while any other line is unreadable: move `runs.log` aside, which also clears its permits and counts.
 

@@ -30,7 +30,7 @@ The template is a working script for a sample task. Its functions marked `REPLAC
 2. Accept `--dry-run`, which reports the plan and changes nothing.
 3. Check its preconditions before acting. If one fails, exit 3 with nothing done.
 4. Before each side effect, check whether it already happened, so a retry cannot submit twice. If that check cannot be read, report drift. Never treat "could not tell" as "not done yet".
-5. Read only the input names declared with `register --input-name`. The runner refuses others with exit 5, except `answers`, which is always allowed. A new name needs another `register`.
+5. Read only the input names declared with `register --input-name`. The runner refuses others with exit 5, except `answers`, which is always allowed. A new name needs another `register`. Accept the values an agent would naturally send, such as `true` as well as `"yes"`, or "beginner" in any letter case. When you do reject a value, name the accepted ones in `error`.
 6. Print exactly one JSON object to stdout. Progress and debug output go to stderr.
 7. Read `config.yaml` with `yaml.safe_load`.
 8. Never store or print credentials.

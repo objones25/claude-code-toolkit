@@ -64,7 +64,7 @@ Do the task directly when it is one-off, mostly judgment, aimed at something tha
    Read `notes` every time. After an error in a script with side effects, some actions may already have happened. Do another dry run to see what is left, and check the target yourself if the plan looks like it would repeat something.
    *Done when:* every residue item is finished, or reported as unfinished.
 
-4. **Decide whether to patch.** Patch when the result lists `patch_candidates`, when the fix covers a general case such as a field type or page pattern, or when drift came from a change that will last. Otherwise leave it as residue. To patch, change `config.yaml` before `run.py`, add a test or fixture that reproduces the case, read your own diff, then:
+4. **Decide whether to patch.** Patch when the result lists `patch_candidates`, when the fix covers a general case such as a field type or page pattern, or when drift came from a change that will last. Otherwise leave it as residue. `rejected_input` in that list means the script keeps refusing what people naturally send, such as `true` where it wants `"yes"`: make it accept both. Patch after the task is done, so the user is not kept waiting. To patch, change `config.yaml` before `run.py`, add a test or fixture that reproduces the case, read your own diff, then:
    ```bash
    registry.py save <slug> -m "fix: accept dotted phone numbers"
    ```

@@ -193,3 +193,19 @@ def test_repeating_one_dry_run_is_not_a_repeat():
 def test_dry_run_and_its_real_run_count_once():
     real = Event(ts=0.0, kind=RUN, input_hash="a", exit_code=4, residue_count=1, residue_kinds=("k",))
     assert compute_stats([dry("a", "k"), real]).repeated_kinds == ()
+
+
+def rejected(input_hash, kind=DRY_RUN):
+    return Event(ts=0.0, kind=kind, input_hash=input_hash, exit_code=2)
+
+
+def test_input_rejected_for_two_different_requests_is_worth_a_patch():
+    assert compute_stats([rejected("a"), rejected("b", RUN)]).repeated_kinds == ("rejected_input",)
+
+
+def test_one_input_rejected_twice_is_not_a_repeat():
+    assert compute_stats([rejected("a"), rejected("a")]).repeated_kinds == ()
+
+
+def test_saving_a_patch_clears_rejections():
+    assert compute_stats([rejected("a"), rejected("b"), ev(SAVED), rejected("c")]).repeated_kinds == ()

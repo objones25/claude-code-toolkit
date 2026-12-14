@@ -19,6 +19,7 @@ from contract import ExitCode
 SLUG_RE = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 DEFAULT_TIMEOUT_S = 600
 RESIDUE_WINDOW_RUNS = 3
+REJECTED_INPUT = "rejected_input"  # a patch candidate that is not a kind of residue
 FINISHED_EXITS = (ExitCode.OK, ExitCode.PARTIAL)
 INDEX_HEADER = (
     "# Script registry\n\nGenerated from registry.json and the run logs. Edits here are overwritten.\n\n"
@@ -200,13 +201,14 @@ def compute_stats(events: Sequence[Event]) -> Stats:
                   for event in finished[-RESIDUE_WINDOW_RUNS:]]
         share = sum(shares) / len(shares)
 
-    runs_per_kind = Counter(kind for event in _distinct_occasions(current) for kind in set(event.residue_kinds))
+    occasions = Counter(kind for event in _distinct_occasions(current) for kind in set(event.residue_kinds))
+    occasions[REJECTED_INPUT] = len({event.input_hash for event in current if event.exit_code == ExitCode.BAD_INPUT})
     return Stats(
         last_run=runs[-1].ts if runs else None,
         last_residue_count=runs[-1].residue_count if runs else None,
         consecutive_drift=drifts,
         mean_residue_share=share,
-        repeated_kinds=tuple(sorted(kind for kind, count in runs_per_kind.items() if count >= 2)),
+        repeated_kinds=tuple(sorted(kind for kind, count in occasions.items() if count >= 2)),
     )
 
 
