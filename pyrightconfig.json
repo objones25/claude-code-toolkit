@@ -148,7 +148,8 @@
       "extraPaths": [
         "scriptify/scripts",
         "scriptify/hooks",
-        "scriptify/assets/templates"
+        "scriptify/assets/templates",
+        "scriptify/examples/signup-form/tests"
       ]
     },
     {

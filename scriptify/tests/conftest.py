@@ -76,3 +76,7 @@ def action_count(home):
         target = home / "target.txt"
         return len(target.read_text(encoding="utf-8").splitlines()) if target.exists() else 0
     return count
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "slow: opens a real browser")
