@@ -19,3 +19,60 @@ def home(tmp_path, monkeypatch) -> Path:
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(gitconfig))
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     return folder
+
+
+FAKE_RUN = '''
+import argparse, json, pathlib, sys, time
+parser = argparse.ArgumentParser()
+parser.add_argument("--input", required=True)
+parser.add_argument("--dry-run", action="store_true")
+args = parser.parse_args()
+data = json.load(open(args.input))
+here = pathlib.Path(__file__).parent
+
+def act():
+    with open(here.parent / "target.txt", "a") as target:
+        target.write("acted\\n")
+
+def finish(status, code, **fields):
+    print(json.dumps({"status": status, "done": [], "planned": [], "residue": [], "drift": [], "error": None, **fields}))
+    sys.exit(code)
+
+if args.dry_run and data.get("mode") != "drift":
+    finish("planned", 0, planned=[{"step": "act", "detail": "append a line"}])
+mode = data.get("mode", "complete")
+if mode == "drift":
+    finish("drift", 3, drift=[{"check": "c", "expected": "a", "found": "b"}])
+if mode == "residue":
+    finish("partial", 4, done=[{"step": "one"}], residue=[
+        {"id": str(n), "kind": kind, "step": "s", "reason": "r", "context": {}} for n, kind in enumerate(data["kinds"])])
+act()
+if mode == "crash":
+    raise RuntimeError("boom")
+if mode == "sleep":
+    time.sleep(30)
+(here.parent / "input-path.txt").write_text(args.input)
+finish("complete", 0, done=[{"step": "act", "detail": "long detail"}])
+'''
+
+
+@pytest.fixture
+def fake_script(home):
+    """Register an active script without publishing it. Each action appends a line to target.txt."""
+    from store import Entry, Status, edit
+
+    def make(slug="demo", *, body=FAKE_RUN, **fields):
+        (home / slug).mkdir(parents=True)
+        (home / slug / "run.py").write_text(body, encoding="utf-8")
+        with edit(home) as entries:
+            entries[slug] = Entry(**{"slug": slug, "task": "demo task", "triggers": (), "status": Status.ACTIVE, **fields})
+        return slug
+    return make
+
+
+@pytest.fixture
+def action_count(home):
+    def count() -> int:
+        target = home / "target.txt"
+        return len(target.read_text(encoding="utf-8").splitlines()) if target.exists() else 0
+    return count
