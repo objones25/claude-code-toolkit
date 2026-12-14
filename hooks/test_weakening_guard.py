@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Stop hook: flag uncommitted changes that weaken tests.
+"""Stop hook: flag changes on this branch that weaken tests.
 
-Compares the working tree with HEAD in test files and reports:
-  - net removal of assertion lines in a file
+Compares test files in the working tree with the point where the branch split from
+main (or with HEAD when there is no main) and reports:
+  - net removal of assertion lines in a file, including a deleted file
   - newly added skip / xfail markers
 Feedback goes to Claude as additionalContext (non-error), once per distinct
 set of findings per session, so it never loops.
@@ -40,15 +41,26 @@ def git(cwd: str, *args: str) -> str | None:
     return out.stdout if out.returncode == 0 else None
 
 
+def header_path(line: str, prefix: str) -> str:
+    """Path from a '--- ' or '+++ ' line. Git ends it with a tab when the name has a space."""
+    return line[4:].rstrip("\t").removeprefix(prefix)
+
+
 def findings_for(diff: str) -> list[str]:
     per_file: dict[str, dict[str, int]] = {}
+    old_name = ""
     current = None
     for line in diff.splitlines():
+        if line.startswith("--- "):
+            old_name = header_path(line, "a/")
+            continue
         if line.startswith("+++ "):
-            name = line[4:].removeprefix("b/")
+            name = header_path(line, "b/")
+            if name == "/dev/null":  # deleted file: only the old side names it
+                name = old_name
             current = name if TEST_FILE.search(name) else None
             continue
-        if current is None or line.startswith("--- "):
+        if current is None:
             continue
         counts = per_file.setdefault(current, {"assert_rm": 0, "assert_add": 0, "skip_add": 0, "skip_rm": 0})
         body = line[1:]
@@ -98,7 +110,9 @@ def main() -> int:
     if git(cwd, "rev-parse", "--verify", "-q", "HEAD") is None:
         return 0  # not a repo, or no commits yet
     base, label = base_commit(cwd)
-    diff = git(cwd, "diff", base, "--unified=0", "--no-color", "--no-ext-diff")
+    # Fixed prefixes and unquoted names, whatever the user's git config says.
+    diff = git(cwd, "-c", "core.quotePath=false", "diff", base, "--unified=0", "--no-color", "--no-ext-diff",
+               "--src-prefix=a/", "--dst-prefix=b/")
     if not diff:
         return 0
     findings = findings_for(diff)
