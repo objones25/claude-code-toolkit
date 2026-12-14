@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.2, 2026-12-14: shorter SKILL.md
+
+`SKILL.md` was long enough that compaction could cut off its end. "What not to do" now comes right after the rules. The evidence behind the eight sizing decisions and the defaults table moved, unchanged, to the new `references/sizing.md`; `SKILL.md` keeps one line per decision.
+
 ## 1.2.1, 2026-11-19: Pyright type fixes
 
 No behavior change; `pyright transformer-architecture` went from 68 errors to 0 and the 182 tests still pass.
