@@ -262,13 +262,13 @@ class _Scanner:
         self.pos = operator.end()
         self._skip_blanks()
         target = self._word()
-        match operator.group():
-            case "<<" | "<<-":
-                self.heredocs.append(_Heredoc(target, operator.group() == "<<-", draft))
-            case "<<<":
-                draft.here_strings.append(target.text)
-            case "<" | "<>":
-                draft.reads.append(target.text)
+        kind = operator.group()
+        if kind in ("<<", "<<-"):
+            self.heredocs.append(_Heredoc(target, kind == "<<-", draft))
+        elif kind == "<<<":
+            draft.here_strings.append(target.text)
+        elif kind in ("<", "<>"):
+            draft.reads.append(target.text)
 
     def _skip_blanks(self) -> None:
         while self._peek() and self._peek() in " \t":

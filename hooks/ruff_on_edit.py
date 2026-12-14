@@ -9,6 +9,7 @@ Type errors are left to the pyright LSP plugin, which already reports them.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -35,7 +36,7 @@ def has_ruff_table(pyproject: Path) -> bool:
     try:
         text = pyproject.read_text(encoding="utf-8")
         if tomllib is None:
-            return any(line.startswith("[tool.ruff") for line in text.splitlines())
+            return re.search(r"^\[tool\.ruff[.\]]", text, re.MULTILINE) is not None
         return "ruff" in tomllib.loads(text).get("tool", {})
     except (OSError, ValueError):  # unreadable, not UTF-8 or not TOML: ruff can't use it either
         return False
