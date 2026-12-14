@@ -42,7 +42,7 @@ def test_index_is_refreshed_after_a_run(home, fake_script):
 
 
 def test_log_holds_no_input_values(home, fake_script):
-    run(home, fake_script(), {"name": "Zelda-7731"}, dry_run=False)
+    run(home, fake_script(inputs=("name",)), {"name": "Zelda-7731"}, dry_run=False)
     assert "Zelda-7731" not in (home / "demo" / "runs.log").read_text(encoding="utf-8")
 
 
@@ -100,15 +100,15 @@ def test_dry_run_permits_one_real_run(home, fake_script, action_count):
 
 
 def test_permit_matches_reordered_keys(home, fake_script):
-    slug = fake_script(side_effects=SUBMITS)
+    slug = fake_script(side_effects=SUBMITS, inputs=("a", "b"))
     run(home, slug, {"a": 1, "b": 2}, dry_run=True)
     assert run(home, slug, {"b": 2, "a": 1}, dry_run=False).code is ExitCode.OK
 
 
 def test_permit_needs_the_same_input(home, fake_script, action_count):
-    slug = fake_script(side_effects=SUBMITS)
+    slug = fake_script(side_effects=SUBMITS, inputs=("a", "b"))
     run(home, slug, {"a": 1}, dry_run=True)
-    with pytest.raises(Refused):
+    with pytest.raises(Refused, match="dry run"):
         run(home, slug, {"a": 2}, dry_run=False)
     assert action_count() == 0
 
@@ -316,3 +316,14 @@ def test_stopped_runner_cleans_up_and_reports(home, fake_script, action_count, s
     assert store.read_events(home, "demo")[-1].kind is EventKind.RUN
     assert not list((home / "demo").glob(".input*"))
     assert subprocess.run(["pgrep", "-f", str(home / "demo" / "run.py")], check=False, capture_output=True).returncode == 1
+
+
+def test_undeclared_input_is_refused_before_the_script_starts(home, fake_script, action_count):
+    slug = fake_script(inputs=("email", "dietary"))
+    with pytest.raises(Refused, match=r"'diet'.*takes: email, dietary"):
+        run(home, slug, {"email": "a@example.org", "diet": "vegetarian"}, dry_run=False)
+    assert action_count() == 0
+
+
+def test_answers_need_no_declaration(home, fake_script):
+    assert run(home, fake_script(inputs=()), {"answers": {"q1": "x"}}, dry_run=False).code is ExitCode.OK

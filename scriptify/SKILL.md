@@ -42,9 +42,11 @@ Do the task directly when it is one-off, mostly judgment, aimed at something tha
    {"name": "..."}
    JSON
    ```
+   The session-start list and `find` show each script's input names after its slug or under `inputs`. Use exactly those. The runner refuses any other name, so nothing the user told you is dropped in silence.
+
    Relative paths in the input are read from the folder you run the command in. Use absolute paths, and never point output into the script's own folder. A script can run for up to 10 minutes by default, so start one that may be slow as a background command, or a tool timeout will stop it halfway.
 
-   A script with side effects needs `--dry-run` first. Answer any residue the dry run lists, show the user the plan with the actual values, and ask before the real run. The input must be identical both times.
+   A script with side effects needs `--dry-run` first. Answer any residue the dry run lists, and check that every detail the user gave appears in the plan. If one is missing, stop and find out why. Then show the user the plan with the actual values, and ask before the real run. The input must be identical both times.
    *Done when:* you have an exit code from a real run, or the user declined the plan.
 
 3. **Act on the exit code.**
@@ -71,9 +73,11 @@ Do the task directly when it is one-off, mostly judgment, aimed at something tha
 5. **Write or rebuild a script,** after the task itself is done.
    ```bash
    registry.py new <slug>
-   registry.py register <slug> --task "..." --trigger "..." --side-effect "submits form"
+   registry.py register <slug> --task "..." --trigger "..." \
+     --input-name name --input-name email --side-effect "submits form"
    ```
    Between the two, replace the sample task in `run.py`, `config.yaml` and its test file, following `references/script-contract.md`. Use `--no-side-effects` only after checking that the code changes nothing outside its own output. To rebuild a stale script, skip `new`.
+   Declare every key the script reads with `--input-name`, optional ones too, or use `--no-inputs`. Have the script list optional details in its plan, so a missing one is visible.
    *Done when:* `register` succeeds, and you have told the user the script exists and which side effects it declares.
 
 6. **Retire** with `registry.py retire <slug>` when the user says the task no longer recurs.

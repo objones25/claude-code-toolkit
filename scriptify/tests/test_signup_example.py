@@ -38,7 +38,8 @@ def test_example_from_registration_to_drift(cli, home, tmp_path, monkeypatch):
         config = folder / "config.yaml"
         config.write_text(config.read_text(encoding="utf-8").replace("http://127.0.0.1:8765", site.url), encoding="utf-8")
 
-        registered = cli("register", "signup", "--task", "sign someone up for the workshop", "--side-effect", "submits form")
+        registered = cli("register", "signup", "--task", "sign someone up for the workshop", "--input-name", "name",
+                         "--input-name", "email", "--side-effect", "submits form")
         if "playwright install" in registered.stderr:
             pytest.skip(f"Chromium is not installed; run: {INSTALL}")
         assert registered.returncode == 0, registered.stderr

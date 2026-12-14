@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -80,6 +81,18 @@ def _run_tests(folder: Path, *, has_side_effects: bool) -> None:
         raise PublishError(f"a script with side effects needs these tests to pass: {', '.join(missing)}")
 
 
+def _input_names(slug: str, inputs: tuple[str, ...] | None, previous: Entry) -> tuple[str, ...]:
+    if inputs is None:
+        if previous.status is Status.CANDIDATE:
+            raise PublishError(f"{slug} needs --input-name for each key its input can hold, or --no-inputs")
+        return previous.inputs
+    for name in inputs:
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_-]{0,39}", name) or name == "answers":
+            raise PublishError(f"{name!r} is not a usable input name: use letters, digits, _ and -, at most 40, and not"
+                               " 'answers', which every script accepts")
+    return inputs
+
+
 def ensure_repo(home: Path) -> None:
     home.mkdir(parents=True, exist_ok=True)
     if not (home / ".git").exists():
@@ -156,8 +169,8 @@ def candidate(home: Path, slug: str, task: str, triggers: tuple[str, ...]) -> En
 
 
 def register(home: Path, slug: str, *, task: str | None, triggers: tuple[str, ...], side_effects: tuple[str, ...],
-             timeout_s: int | None = None) -> Entry:
-    """Test a script, make it active and commit it. Task, triggers and timeout fall back to the existing entry's."""
+             inputs: tuple[str, ...] | None = None, timeout_s: int | None = None) -> Entry:
+    """Test a script, make it active and commit it. Everything but the side effects falls back to the old entry."""
     folder = home / check_slug(slug)
     if not (folder / "run.py").is_file():
         raise PublishError(f"{folder / 'run.py'} does not exist; create it with: registry.py new {slug}")
@@ -173,6 +186,7 @@ def register(home: Path, slug: str, *, task: str | None, triggers: tuple[str, ..
         status=Status.ACTIVE,
         side_effects=tuple(map(_one_line, side_effects)),
         timeout_s=timeout_s or previous.timeout_s,
+        inputs=_input_names(slug, inputs, previous),
     )
     _checked(["uv", "lock", "-q", "--script", "run.py"], folder)
     _run_tests(folder, has_side_effects=bool(entry.side_effects))

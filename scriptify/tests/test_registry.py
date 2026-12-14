@@ -62,7 +62,8 @@ def test_find_with_no_match_prints_an_empty_list(cli, fake_script):
 def test_find_prints_what_the_agent_needs(cli, fake_script):
     fake_script(side_effects=("submits form",))
     assert json.loads(cli("find", "demo").stdout) == [
-        {"slug": "demo", "task": "demo task", "status": "active", "side_effects": ["submits form"]}]
+        {"slug": "demo", "task": "demo task", "status": "active", "inputs": ["mode", "kinds"],
+         "side_effects": ["submits form"]}]
 
 
 def test_run_reads_input_from_stdin(cli, fake_script):
@@ -127,10 +128,11 @@ def test_register_rejects_both_side_effect_flags(cli):
 def test_lifecycle_from_candidate_to_retired(cli, home):
     assert cli("candidate", "guests", "--task", "add guests", "--trigger", "guest list").returncode == 0
     assert cli("new", "guests").returncode == 0
-    done = cli("register", "guests", "--side-effect", "writes a file", "--timeout-s", "30")
+    done = cli("register", "guests", "--side-effect", "writes a file", "--timeout-s", "30",
+               "--input-name", "target", "--input-name", "lines")
     assert done.returncode == 0, done.stderr
     assert store.load(home)["guests"] == Entry(
-        "guests", "add guests", ("guest list",), Status.ACTIVE, ("writes a file",), 30)
+        "guests", "add guests", ("guest list",), Status.ACTIVE, ("writes a file",), 30, ("target", "lines"))
     (home / "guests" / "tests" / "test_more.py").write_text("def test_more():\n    pass\n", encoding="utf-8")
     assert cli("save", "guests", "-m", "test: more").returncode == 0
     assert cli("retire", "guests").returncode == 0

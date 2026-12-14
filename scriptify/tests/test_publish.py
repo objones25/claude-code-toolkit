@@ -26,7 +26,7 @@ def write_script(home, slug="demo", *, tests=PASSING):
 
 
 def register(home, slug="demo", **overrides):
-    return publish.register(home, slug, **{"task": "demo task", "triggers": (), "side_effects": (), **overrides})
+    return publish.register(home, slug, **{"task": "demo task", "triggers": (), "inputs": ("lines",), "side_effects": (), **overrides})
 
 
 def patch(folder, value=2):
@@ -345,3 +345,23 @@ def test_script_tests_run_without_the_active_environment(home):
     tests = "import sys\ndef test_clean():\n    assert 'yaml' not in sys.modules\n    import importlib.util\n"
     write_script(home, tests=f"{tests}    assert importlib.util.find_spec('yaml') is None\n")
     register(home)
+
+
+def test_first_registration_needs_the_input_names(home):
+    write_script(home)
+    with pytest.raises(PublishError, match="--input-name"):
+        register(home, inputs=None)
+    assert store.load(home) == {}
+
+
+def test_registering_again_keeps_the_input_names(home):
+    write_script(home)
+    register(home, inputs=("name", "email"))
+    assert register(home, inputs=None).inputs == ("name", "email")
+
+
+@pytest.mark.parametrize("name", ["", "two words", "a\nb", "answers"])
+def test_unusable_input_name_is_refused(home, name):
+    write_script(home)
+    with pytest.raises(PublishError, match="input name"):
+        register(home, inputs=(name,))

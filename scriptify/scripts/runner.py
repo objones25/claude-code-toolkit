@@ -209,6 +209,9 @@ def _record(home: Path, slug: str, event: Event, result: Result) -> tuple[tuple[
 def run(home: Path, slug: str, data: dict, *, dry_run: bool, clock: Callable[[], float] = time.time) -> Outcome:
     """Run a script once. Raises Refused if it was not started. Once it was, always returns what it reported."""
     entry = _require_active(home, slug)
+    unknown = sorted(set(data) - {*entry.inputs, "answers"})
+    if unknown:  # a script would ignore these without a word, and a detail the user gave would be lost
+        raise Refused(f"{slug} does not take {', '.join(map(repr, unknown))}; it takes: {', '.join(entry.inputs) or 'nothing'}")
     folder = home / slug
     with _run_lock(folder) as lock_fd:
         this_input, this_script = input_hash(data), script_hash(folder)

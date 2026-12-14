@@ -4,7 +4,7 @@ Everything lives in `~/.claude/scripts/`, or in the folder named by the `SCRIPTI
 
 | File | Holds | In git |
 |---|---|---|
-| `registry.json` | Slug, task, triggers, status, side effects and timeout for each entry | yes |
+| `registry.json` | Slug, task, triggers, status, input names, side effects and timeout for each entry | yes |
 | `INDEX.md` | The same as a table, with run history. Generated, so edits are lost | no |
 | `<slug>/runs.log` | One JSON line per event | no |
 | `<slug>/.input.json` | The input, only while a script runs. One left by a killed runner is replaced by the next run | no |
@@ -49,4 +49,4 @@ Last run, last residue count and drifts in a row are computed from the log and s
 
 ## The session-start list
 
-The hook prints up to 30 active scripts and 10 candidates, most recently used first, each line cut to 120 characters. It only reads. If the registry is unreadable, it prints one line saying so.
+The hook prints up to 30 active scripts and 10 candidates, most recently used first, each line cut to 200 characters. It only reads. If the registry is unreadable, it prints one line saying so.

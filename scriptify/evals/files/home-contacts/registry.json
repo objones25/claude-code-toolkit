@@ -4,6 +4,7 @@
     "triggers": ["contacts cleanup", "normalise phone numbers"],
     "status": "active",
     "side_effects": [],
-    "timeout_s": 600
+    "timeout_s": 600,
+    "inputs": ["source", "output"]
   }
 }

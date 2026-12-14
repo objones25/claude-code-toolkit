@@ -30,9 +30,10 @@ The template is a working script for a sample task. Its functions marked `REPLAC
 2. Accept `--dry-run`, which reports the plan and changes nothing.
 3. Check its preconditions before acting. If one fails, exit 3 with nothing done.
 4. Before each side effect, check whether it already happened, so a retry cannot submit twice. If that check cannot be read, report drift. Never treat "could not tell" as "not done yet".
-5. Print exactly one JSON object to stdout. Progress and debug output go to stderr.
-6. Read `config.yaml` with `yaml.safe_load`.
-7. Never store or print credentials.
+5. Read only the input names declared with `register --input-name`. The runner refuses others with exit 5, except `answers`, which is always allowed. A new name needs another `register`.
+6. Print exactly one JSON object to stdout. Progress and debug output go to stderr.
+7. Read `config.yaml` with `yaml.safe_load`.
+8. Never store or print credentials.
 
 The runner stops a script after 600 seconds. Set another limit with `registry.py register <slug> --timeout-s 1200 --side-effect "submits form"`.
 

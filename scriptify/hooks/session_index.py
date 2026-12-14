@@ -17,7 +17,8 @@ from store import Entry, RegistryError, Status
 
 ACTIVE_MAX = 30
 CANDIDATES_MAX = 10
-LINE_LENGTH_MAX = 120
+LINE_LENGTH_MAX = 200
+INPUTS_LENGTH_MAX = 100
 ERROR_LENGTH_MAX = 250
 
 
@@ -36,7 +37,8 @@ def _line(entry: Entry) -> str:
     task = " ".join(entry.task.split())  # registry text must not be able to start a new line in the context
     effects = " ".join("; ".join(entry.side_effects).split())
     suffix = f" [{_shorten(effects, LINE_LENGTH_MAX // 3)}]" if effects else ""
-    head = f"- {entry.slug}: {task}"
+    inputs = f" ({_shorten(', '.join(entry.inputs), INPUTS_LENGTH_MAX)})" if entry.inputs else ""
+    head = f"- {entry.slug}{inputs}: {task}"
     return _shorten(_shorten(head, LINE_LENGTH_MAX - len(suffix)) + suffix, LINE_LENGTH_MAX)
 
 

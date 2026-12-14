@@ -65,7 +65,8 @@ def fake_script(home):
         (home / slug).mkdir(parents=True)
         (home / slug / "run.py").write_text(body, encoding="utf-8")
         with edit(home) as entries:
-            entries[slug] = Entry(**{"slug": slug, "task": "demo task", "triggers": (), "status": Status.ACTIVE, **fields})
+            entries[slug] = Entry(**{"slug": slug, "task": "demo task", "triggers": (), "status": Status.ACTIVE,
+                                      "inputs": ("mode", "kinds"), **fields})
         return slug
     return make
 

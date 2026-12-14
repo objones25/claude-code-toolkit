@@ -4,6 +4,7 @@
     "triggers": ["signup", "send the signup"],
     "status": "active",
     "side_effects": ["submits the signup"],
-    "timeout_s": 600
+    "timeout_s": 600,
+    "inputs": ["name", "email"]
   }
 }

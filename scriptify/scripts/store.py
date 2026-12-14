@@ -53,6 +53,7 @@ class Entry:
     status: Status
     side_effects: tuple[str, ...] = ()
     timeout_s: int = DEFAULT_TIMEOUT_S
+    inputs: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -88,12 +89,12 @@ def check_slug(slug: str) -> str:
 
 
 def _parse_entry(slug: str, fields: dict) -> Entry:
-    texts = (fields["task"], *fields["triggers"], *fields["side_effects"])
+    texts = (fields["task"], *fields["triggers"], *fields["side_effects"], *fields["inputs"])
     if not all(isinstance(text, str) for text in texts) or not isinstance(fields["timeout_s"], int):
         raise TypeError("a field has the wrong type")
     return Entry(slug=check_slug(slug), task=fields["task"], triggers=tuple(fields["triggers"]),
                  status=Status(fields["status"]), side_effects=tuple(fields["side_effects"]),
-                 timeout_s=fields["timeout_s"])
+                 timeout_s=fields["timeout_s"], inputs=tuple(fields["inputs"]))
 
 
 def load(home: Path) -> dict[str, Entry]:

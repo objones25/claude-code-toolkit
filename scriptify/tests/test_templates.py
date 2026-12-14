@@ -12,7 +12,8 @@ HEADER = "# guest list"
 @pytest.fixture
 def script(home):
     publish.new(home, "guests")
-    publish.register(home, "guests", task="add guests to a list", triggers=(), side_effects=("writes to a shared list",))
+    publish.register(home, "guests", task="add guests to a list", triggers=(), inputs=("target", "lines"),
+                     side_effects=("writes to a shared list",))
     return "guests"
 
 

@@ -91,6 +91,10 @@ def _parser() -> argparse.ArgumentParser:
     registering.add_argument("--task", help="one line, in the user's words; kept from the existing entry if omitted")
     registering.add_argument("--trigger", action="append", default=[])
     registering.add_argument("--timeout-s", type=_positive_int)
+    inputs = registering.add_mutually_exclusive_group()
+    inputs.add_argument("--input-name", action="append", metavar="NAME",
+                        help="a key its input can hold, once for each, optional ones too; kept from the existing entry if omitted")
+    inputs.add_argument("--no-inputs", action="store_true")
     effects = registering.add_mutually_exclusive_group(required=True)
     effects.add_argument("--side-effect", action="append", default=[], help="what it changes, like 'submits form'")
     effects.add_argument("--no-side-effects", action="store_true")
@@ -109,6 +113,7 @@ def _dispatch(args: argparse.Namespace, home: Path) -> int:
         case "find":
             found = find(store.load(home).values(), args.text)[:FIND_RESULTS_MAX]
             print(json.dumps([{"slug": entry.slug, "task": entry.task, "status": entry.status.value,
+                               "inputs": list(entry.inputs),
                                "side_effects": list(entry.side_effects)} for entry in found]))
         case "run":
             outcome = run(home, args.slug, _read_input(args.input), dry_run=args.dry_run)
@@ -120,9 +125,10 @@ def _dispatch(args: argparse.Namespace, home: Path) -> int:
         case "new":
             print(publish.new(home, args.slug))
         case "register":
+            names = () if args.no_inputs else tuple(args.input_name) if args.input_name else None
             entry = publish.register(home, args.slug, task=args.task, triggers=tuple(args.trigger),
-                                     side_effects=tuple(args.side_effect), timeout_s=args.timeout_s)
-            print(f"{entry.slug} is active; side effects: {'; '.join(entry.side_effects) or 'none'}")
+                                     side_effects=tuple(args.side_effect), inputs=names, timeout_s=args.timeout_s)
+            print(f"{entry.slug} is active; inputs: {', '.join(entry.inputs) or 'none'}; side effects: {'; '.join(entry.side_effects) or 'none'}")
         case "save":
             print(f"committed {publish.save(home, args.slug, args.message)[:12]}")
         case "retire":
