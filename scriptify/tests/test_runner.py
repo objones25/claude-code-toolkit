@@ -141,7 +141,7 @@ def test_crash_uses_up_the_permit_and_warns(home, fake_script, action_count):
     run(home, slug, {"mode": "crash"}, dry_run=True)
     outcome = run(home, slug, {"mode": "crash"}, dry_run=False)
     assert outcome.code is ExitCode.ERROR
-    assert "boom" in outcome.result.error
+    assert "boom" in str(outcome.result.error)
     assert any("may already have happened" in note for note in outcome.notes)
     with pytest.raises(Refused):
         run(home, slug, {"mode": "crash"}, dry_run=False)
@@ -152,7 +152,7 @@ def test_timeout_is_an_error_and_kills_the_script(home, fake_script):
     started = time.monotonic()
     outcome = run(home, fake_script(timeout_s=1), {"mode": "sleep"}, dry_run=False)
     assert outcome.code is ExitCode.ERROR
-    assert "1 s" in outcome.result.error
+    assert "1 s" in str(outcome.result.error)
     assert time.monotonic() - started < 10
     assert subprocess.run(["pgrep", "-f", str(home / "demo" / "run.py")], check=False, capture_output=True).returncode == 1
 

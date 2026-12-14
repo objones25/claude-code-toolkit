@@ -58,7 +58,7 @@ def test_dry_run_may_report_residue():
 def test_contradictory_output_is_an_error(code, overrides, dry_run, reason):
     actual, result = check(out(**overrides), code, dry_run=dry_run)
     assert (actual, result.status) == (ExitCode.ERROR, "error")
-    assert reason in result.error
+    assert reason in str(result.error)
 
 
 @pytest.mark.parametrize("field", ["status", "done", "planned", "residue", "drift", "error"])
@@ -67,14 +67,14 @@ def test_missing_field_is_named(field):
     del fields[field]
     code, result = check(json.dumps(fields))
     assert code is ExitCode.ERROR
-    assert repr(field) in result.error
+    assert repr(field) in str(result.error)
 
 
 @pytest.mark.parametrize("value", ["text", None, [1], {}])
 def test_list_field_of_the_wrong_type_is_an_error(value):
     code, result = check(out(done=value))
     assert code is ExitCode.ERROR
-    assert "done" in result.error
+    assert "done" in str(result.error)
 
 
 @pytest.mark.parametrize("key", ["id", "kind", "step", "reason", "context"])
@@ -82,27 +82,27 @@ def test_residue_item_missing_key_is_named(key):
     item = {name: value for name, value in ITEM.items() if name != key}
     code, result = check(out(status="partial", residue=[item]), 4)
     assert code is ExitCode.ERROR
-    assert repr(key) in result.error
+    assert repr(key) in str(result.error)
 
 
 @pytest.mark.parametrize("kind", ["Acme Corp wants a fax number", "", 3])
 def test_residue_kind_must_be_a_short_label(kind):
     code, result = check(out(status="partial", residue=[{**ITEM, "kind": kind}]), 4)
     assert code is ExitCode.ERROR
-    assert "kind" in result.error
+    assert "kind" in str(result.error)
 
 
 def test_duplicate_residue_ids_are_an_error():
     code, result = check(out(status="partial", residue=[ITEM, ITEM]), 4)
     assert code is ExitCode.ERROR
-    assert "q3" in result.error
+    assert "q3" in str(result.error)
 
 
 @pytest.mark.parametrize("stdout", ["loading...\n" + out(), out() + out(), "", "[]", "null"])
 def test_anything_but_one_json_object_is_explained(stdout):
     code, result = check(stdout)
     assert code is ExitCode.ERROR
-    assert "stdout must hold exactly one JSON object" in result.error
+    assert "stdout must hold exactly one JSON object" in str(result.error)
 
 
 def test_failed_run_keeps_the_steps_it_reported():
@@ -113,19 +113,19 @@ def test_failed_run_keeps_the_steps_it_reported():
 def test_crash_without_json_uses_the_end_of_stderr():
     code, result = check("", 1, stderr="\n".join(f"line {n}" for n in range(50)))
     assert code is ExitCode.ERROR
-    assert "line 49" in result.error
-    assert "line 30" in result.error
-    assert "line 29" not in result.error
+    assert "line 49" in str(result.error)
+    assert "line 30" in str(result.error)
+    assert "line 29" not in str(result.error)
 
 
 def test_argparse_failure_is_bad_input():
     code, result = check("", 2, stderr="run.py: error: the following arguments are required: --input")
     assert code is ExitCode.BAD_INPUT
-    assert "--input" in result.error
+    assert "--input" in str(result.error)
 
 
 @pytest.mark.parametrize("returncode", [5, 6, -9, 127])
 def test_unlisted_exit_code_is_an_error(returncode):
     code, result = check(out(), returncode)
     assert code is ExitCode.ERROR
-    assert str(returncode) in result.error
+    assert str(returncode) in str(result.error)

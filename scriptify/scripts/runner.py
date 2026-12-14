@@ -158,15 +158,15 @@ def run(home: Path, slug: str, data: dict, *, dry_run: bool, clock: Callable[[],
     entry = _require_active(home, slug)
     folder = home / slug
     with _run_lock(folder) as lock_fd:
-        hashes = {"input_hash": input_hash(data), "script_hash": script_hash(folder)}
+        this_input, this_script = input_hash(data), script_hash(folder)
         if not dry_run:
             if entry.side_effects:
-                _check_permit(store.read_events(home, slug), hashes["input_hash"], hashes["script_hash"], clock())
-            store.append_event(home, slug, Event(ts=clock(), kind=EventKind.START, **hashes))
+                _check_permit(store.read_events(home, slug), this_input, this_script, clock())
+            store.append_event(home, slug, Event(clock(), EventKind.START, this_input, this_script))
 
         code, result = _execute(entry, folder, data, dry_run=dry_run, lock_fd=lock_fd)
         store.append_event(home, slug, Event(
-            ts=clock(), kind=EventKind.DRY_RUN if dry_run else EventKind.RUN, **hashes, exit_code=int(code),
+            clock(), EventKind.DRY_RUN if dry_run else EventKind.RUN, this_input, this_script, exit_code=int(code),
             done_count=len(result.done), residue_count=len(result.residue),
             residue_kinds=tuple(item["kind"] for item in result.residue)))
         _save_result(folder, result)
