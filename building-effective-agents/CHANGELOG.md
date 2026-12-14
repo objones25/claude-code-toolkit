@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1, 2026-12-14
+
+- Shorter description (500 characters at most), so that all installed skills fit the listing budget.
+- `references/tools.md`: the advice on documenting tools now also says to brief the model like a new teammate, use strict schemas, and annotate destructive or open-world tools.
+
 ## 1.2, 2026-12-04: fixes from the 2026-12-04 reading-list audit
 
 Every fix answers a finding of the 2026-12-04 audit-skill run, scoped to the 76 claims that a reading list of 100 sources (Dec 2, 2026) bears on: 73 of 1,474 items checked, 1 wrong, 12 disputed, blind review stopped at the 3-round cap. Item ids refer to that report (`audits/building-effective-agents/2026-12-04.md` in the My_Skills repo).

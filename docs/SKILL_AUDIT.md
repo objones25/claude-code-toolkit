@@ -2,6 +2,8 @@
 
 Audit date: 2026-11-03. This records the skills as they were received, before any fixes.
 
+On 2026-12-14, `annotate-research-paper`, `dockerfile-expert` and `kubernetes-expert` moved to `archive/`. The paths below are the old ones.
+
 Sections 2 to 7 describe the skills before the fixes that followed; see section 10 for what changed and for corrections to this audit.
 
 ## 1. Summary

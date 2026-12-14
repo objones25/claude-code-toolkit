@@ -34,7 +34,7 @@ Tool results are the main way context fills. Build in pagination, range selectio
 - For parameters with conventions a schema can't express (date formats, ID shapes, which optional fields go together), add 1 to 5 realistic input examples to the tool definition. Anthropic measured accuracy on complex parameter handling rising from 72% to 90% (*Introducing advanced tool use*, Nov 2025).
 - Make errors instructive: say what to do next, not an opaque code or a traceback.
 - Leave the model room to think before it commits to a call it can't undo.
-- Document each tool with example usage, edge cases, input requirements, and explicit boundaries.
+- Document each tool the way you would brief a new teammate: example usage, edge cases, input requirements, and explicit boundaries. Use a strict schema, and mark destructive or open-world tools with annotations (`mcp.md`).
 
 ## When the tool definitions themselves are the problem
 

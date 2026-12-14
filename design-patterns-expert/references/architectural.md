@@ -90,7 +90,7 @@ The trade-offs here are unusually well documented and worth reading in full befo
 - *"You also open yourself up to the possibility of circular dependencies between your event handlers, and infinite loops."*
 - Duplication: *"There will be duplication of fields and structure between model objects and events, which will have a maintenance cost."*
 
-The cosmicpython authors take this from Fowler, whose original reads: *"it's very easy to make nicely decoupled systems with event notification, without realizing that you're losing sight of that larger-scale flow, and thus set yourself up for trouble in future years."*
+The cosmicpython authors take this from Fowler (they quote the article in ch. 11), whose original reads: *"it's very easy to make nicely decoupled systems with event notification, without realizing that you're losing sight of that larger-scale flow, and thus set yourself up for trouble in future years."*
 
 **Mitigations that actually work:** a documented event catalog; correlation IDs threaded through handlers and logs; a test that asserts the handler graph is acyclic; and an explicit decision about whether handlers run inline or on a queue.
 
@@ -124,7 +124,7 @@ Derived state is a cache over the log, invalidated on append. The same log suppo
 
 - **Replay hits external systems.** *"[I]f these events cause update messages to be sent to external systems, then things will go wrong because those external systems don't know the difference between real processing and replays."* You need gateways that know they're in replay context. *"Both queries and updates to external systems cause a lot of complication with Event Sourcing."*
 - **External queries aren't reproducible.** Replaying a December 5th event on December 20th needs December 5th's exchange rate. You must log external *responses*, not just your own events.
-- **Code changes break replay, and bug fixes at external gateways are the hard case.** New features usually survive reprocessing. An internal bug fix is easy: fix the code and reprocess the events. The hard case is external systems, where the gateways *"need to track the difference between what happened with the bug, and what happens without it."* Temporal business rules *"will get messy if you have much temporal logic"*, and bi-temporal cases get *"very messy"*.
+- **Code changes break replay, and bug fixes at external gateways are the hard case.** New features usually survive reprocessing. An internal bug fix is easy (Fowler: *"make the fix and reprocess the events"*). The hard case is external systems (*"external gateways bring the complexity"*), where the gateways *"need to track the difference between what happened with the bug, and what happens without it."* Temporal business rules *"will get messy if you have much temporal logic"*, and bi-temporal cases get *"very messy"*.
 - **Reversal is easy only for difference-style events.** If an event records a new value rather than a change, it must also store the prior value so it can be reversed. Fowler's fallback: revert to a snapshot and replay forward.
 - **Growth.** Rebuilding from empty *"is a slow process, particularly if there are many events"*: hence snapshots/checkpoints, exactly as in the Command ledger.
 - **Adopt early if you will need its payoffs.** Fowler: *"it's very hard to retrofit these patterns onto a system that wasn't built with Event Sourcing"*, where "these patterns" are Parallel Models and Retroactive Events. If you may need them later, build Event Sourcing now.

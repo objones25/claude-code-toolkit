@@ -39,6 +39,7 @@ RULES = {
     "SB013": ("warning", "em dash in a markdown file"),
     "SB014": ("warning", "TODO left in the skill's own files"),
     "SB015": ("error", "file cannot be read as UTF-8 text"),
+    "SB016": ("warning", "description is over 500 characters, and all installed skills share one listing budget"),
     "SB020": ("error", "scripts with no tests"),
     "SB022": ("warning", "tests exist but metadata.test-command does not say how to run them"),
     "SB030": ("warning", "cites URLs but has no references/sources.md or references/evidence.md"),
@@ -47,9 +48,14 @@ RULES = {
     "SB041": ("warning", "large skill (over 150 lines or several references) with no test of its structure"),
     "SB042": ("warning", "SKILL.md is over 500 lines"),
     "SB043": ("warning", "large skill (over 150 lines or several references) with no 'Extend this skill' section"),
+    "SB044": ("warning", "SKILL.md is over 19,000 characters, so compaction may cut off its end"),
     "SB050": ("warning", "test result stated without a date and machine"),
     "SB051": ("warning", "reference file names a file that does not exist"),
 }
+
+DESCRIPTION_TARGET_CHARS = 500
+# After compaction Claude Code keeps the first 5,000 tokens of a skill, at roughly 4 characters per token.
+SKILL_MD_MAX_CHARS = 19_000
 
 JUNK_NAMES = {".DS_Store", "__pycache__", ".ruff_cache", ".pytest_cache", ".mypy_cache", ".hypothesis", ".coverage"}
 ENVIRONMENT_NAMES = {".git", ".venv", "venv", ".tox", "node_modules", ".aws", ".ssh"}
@@ -250,6 +256,8 @@ class Checker:
         if not description or len(description) > 1024 or re.search(r"[<>]", description):
             self.add("SB004", "SKILL.md", f"{len(description)} characters")
             return
+        if len(description) > DESCRIPTION_TARGET_CHARS:
+            self.add("SB016", "SKILL.md", f"{len(description)} characters")
         if not WHEN_RE.search(description):
             self.add("SB005", "SKILL.md")
         if not NEGATIVE_RE.search(description):
@@ -277,6 +285,9 @@ class Checker:
             if path.suffix == ".md" and "\u2014" in self.read(path):
                 self.add("SB013", self.rel(path))
 
+    def claude_can_invoke(self) -> bool:
+        return str(self.fields.get("disable-model-invocation", "")).lower() != "true"
+
     def check_evals(self) -> None:
         evals_path = self.root / "evals" / "evals.json"
         if not evals_path.exists():
@@ -293,7 +304,7 @@ class Checker:
                 kinds = {c.get("should_trigger") for c in cases if isinstance(c, dict) and c.get("query")}
             except (json.JSONDecodeError, TypeError, AttributeError):
                 kinds = set()
-        if not {True, False} <= kinds:
+        if self.claude_can_invoke() and not {True, False} <= kinds:
             self.add("SB010", "evals/trigger_evals.json")
 
     def _evals_problem(self, path: Path) -> str:
@@ -374,6 +385,8 @@ class Checker:
             self.add("SB043", "SKILL.md")
         if lines > 500:
             self.add("SB042", "SKILL.md", f"{lines} lines")
+        if len(self.skill_text) > SKILL_MD_MAX_CHARS:
+            self.add("SB044", "SKILL.md", f"{len(self.skill_text)} characters")
         if not references.is_dir():
             return
         for path in sorted(references.rglob("*.md")):

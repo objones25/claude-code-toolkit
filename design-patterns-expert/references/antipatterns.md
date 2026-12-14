@@ -12,7 +12,7 @@ Run this against any design that has more than one pattern in it.
 
 **1. Can you name the change each abstraction buys?** Not "flexibility", a specific change: "adding a payment provider", "swapping Postgres for DynamoDB", "running the domain logic in a batch job". An abstraction whose purchase you cannot name is paying carrying cost for nothing.
 
-**2. Has that change ever happened, or is it scheduled?** One implementation of an interface, with no second one planned, is a wrapper. Fowler's four costs of a presumptive feature apply: build, delay, carry, repair. The carry cost is the sneaky one (*"adds some complexity to the software, this complexity makes it harder to modify and debug"*) because it is paid on every future edit by every future reader.
+**2. Has that change ever happened, or is it scheduled?** One implementation of an interface, with no second one planned, is a wrapper. Fowler's four costs of a presumptive feature apply: build, delay (the real feature you didn't ship), carry, and repair, which Fowler ties to a feature that was needed but was built the wrong way because it was written before anyone understood it. The carry cost is the sneaky one (*"adds some complexity to the software, this complexity makes it harder to modify and debug"*) because it is paid on every future edit by every future reader.
 
 **3. How many files must be opened to trace one behavior end to end?** Three is usually fine. Seven is a signal. If you can't trace a request through the system in a reasonable time, the decoupling has cost more than it bought.
 
@@ -104,7 +104,7 @@ The counter-check, so this doesn't become an excuse for mess: *"Yagni is not a j
 - Adopted for an audit trail alone. Fowler: *"you could also do this with more regular logging mechanisms, and that way not have to deal with the odd interface."*
 - Replay that re-triggers external side effects: emails re-sent, payments re-charged.
 - Replay that re-queries external systems and gets *today's* answer for a past event.
-- Assuming code changes are safe under replay. New features usually are; **bug fixes are not**, because the system must distinguish what happened with the bug from what happens without it.
+- Assuming code changes are safe under replay. New features usually are; an internal bug fix is fixed by reprocessing; **bug fixes that reach external gateways are not safe**, because the system must distinguish what happened with the bug from what happens without it.
 - No snapshot or checkpoint strategy, so replay gets slower forever.
 - Needing Parallel Models or Retroactive Events later: Fowler says *"it's very hard to retrofit these patterns onto a system that wasn't built with Event Sourcing."*
 

@@ -1,17 +1,17 @@
 {
   "include": [
     "accessible-course-materials",
-    "annotate-research-paper",
+    "archive/annotate-research-paper",
     "async-expert",
     "audit-skill",
     "bash-scripting-specialist",
     "building-effective-agents",
     "design-patterns-expert",
-    "dockerfile-expert",
+    "archive/dockerfile-expert",
     "documentation-expert",
     "hook-writer",
     "hooks",
-    "kubernetes-expert",
+    "archive/kubernetes-expert",
     "lesson-design",
     "massively-parallel-rl",
     "negative-space-programming",
@@ -50,7 +50,7 @@
       ]
     },
     {
-      "root": "annotate-research-paper",
+      "root": "archive/annotate-research-paper",
       "extraPaths": []
     },
     {
@@ -84,7 +84,7 @@
       ]
     },
     {
-      "root": "dockerfile-expert",
+      "root": "archive/dockerfile-expert",
       "extraPaths": []
     },
     {
@@ -104,7 +104,7 @@
       ]
     },
     {
-      "root": "kubernetes-expert",
+      "root": "archive/kubernetes-expert",
       "extraPaths": []
     },
     {

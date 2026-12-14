@@ -1,6 +1,6 @@
 ---
 name: bash-scripting-specialist
-description: Write, review, fix, test, and port bash scripts to production standards (strict error handling that actually catches failures, safe quoting, cleanup traps, argument parsing, portability between macOS bash 3.2 and Linux bash 5.x, GNU vs BSD tools, security). Ships a tested script template and bats suite, a ShellCheck config, an audit script that catches what ShellCheck misses (bash version requirements, GNU-only flags, set -e and pipefail traps), and a multi-version test runner. Use whenever the user asks to write, review, debug, harden, speed up, or explain a shell script or one-liner, mentions bash, sh, .sh files, set -euo pipefail, ShellCheck, shfmt, bats, cron jobs, or "automate this in the terminal", or a script works on Linux but not macOS (or the reverse). For Dockerfiles use dockerfile-expert.
+description: "Write, review, debug, harden and port bash scripts. Use when the user asks for a shell script or one-liner, or wants one explained, fixed or sped up; mentions bash, sh, .sh files, set -euo pipefail, ShellCheck, shfmt, bats or cron jobs; says \"automate this in the terminal\"; or has a script that works on Linux but not macOS, or the reverse. Not for Claude Code hooks (hook-writer) or logic that has outgrown shell and belongs in Python."
 ---
 
 # Bash scripting specialist

@@ -33,7 +33,8 @@ A one-file skill that wraps an external tool can be correct at Core tier with no
 | Skill tests | `tests/` at the root. A drop-in package may keep tests beside itself if `metadata.test-command` runs them |
 | Test command | `metadata.test-command`, naming its dependencies, such as `uv run --no-project --with pytest python -m pytest tests` |
 | Version | `metadata.version` |
-| Size | Under 500 lines for `SKILL.md`, as the Claude Code docs recommend. Most good skills here run 100 to 280 |
+| Size | Under 500 lines for `SKILL.md`, as the Claude Code docs recommend, and under 19,000 characters so that it survives compaction. Most good skills here run 100 to 280 lines |
+| Description | 500 characters or less; 1,024 is the hard limit |
 | Name | Lowercase letters, digits and single hyphens, 64 characters at most |
 | Style | No em dashes in markdown; some existing structure tests enforce this |
 
@@ -51,11 +52,12 @@ A one-file skill that wraps an external tool can be correct at Core tier with no
 | SB007 | Fix the path. Ignore this code if it means a path in the user's project |
 | SB008 | Add `CHANGELOG.md` |
 | SB009, SB011 | Add or fix `evals/evals.json`; see `evals.md` |
-| SB010 | Add trigger cases of both kinds; see `evals.md` |
+| SB010 | Add trigger cases of both kinds; see `evals.md`. Not needed with `disable-model-invocation: true`; then also remove `test_trigger_evals_have_both_kinds` from the skill's structure test |
 | SB012 | Delete the cache or junk. `package_skill.py` also leaves it out of the zip |
 | SB013 | Replace the em dash |
 | SB014 | Finish the `TODO`. `package_skill.py` refuses to package while any remain |
 | SB015 | Save the file as UTF-8, or remove it |
+| SB016 | Shorten the description; see `description.md` for what to cut first |
 | SB020 | Write tests for the scripts |
 | SB022 | Add `metadata.test-command` |
 | SB030, SB031 | Add `references/sources.md` and `AUDIT.md`; see `provenance.md` |
@@ -63,5 +65,6 @@ A one-file skill that wraps an external tool can be correct at Core tier with no
 | SB041 | Add a test named `test_skill_*.py`; `assets/templates/test_skill_structure.py` is a starting point |
 | SB042 | Move material into `references/` |
 | SB043 | Add an "Extend this skill" section saying which test or table each new fact must update |
+| SB044 | Put the rules that must survive compaction first, and move detail into `references/` |
 | SB050 | State the date and machine, or say they were not recorded; see `provenance.md`. A heading above the result can give the date |
 | SB051 | Fix the filename |

@@ -21,7 +21,7 @@ RANK_LINE = re.compile(r"rank (\d) checksum ([-\d.]+) first_epoch_samples (\d+) 
 def launch(skill_root, tmp_path, *extra):
     torchrun = Path(sys.executable).with_name("torchrun")
     cmd = [str(torchrun) if torchrun.exists() else shutil.which("torchrun"),
-           "--standalone", "--nproc_per_node=2",
+           "--standalone", "--local-addr=127.0.0.1", "--nproc_per_node=2",
            str(skill_root / "assets" / "ddp_template.py"), "--epochs", "2",
            "--out", str(tmp_path), *extra]
     env = {**os.environ, "OMP_NUM_THREADS": "1"}

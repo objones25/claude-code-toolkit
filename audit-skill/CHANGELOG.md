@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.5, 2026-12-14
+
+Shorter description (500 characters at most), so that all installed skills fit the listing budget. No change in behavior.
+
 ## 0.1.4, 2026-11-24
 
 `scripts/mutate_check.py` is about 4x faster, with the same verdicts (resynced from pytest-expert, which has the same fix, on top of the 0.1.3 re-sync below). Profiled with cProfile on `scripts/quote_match.py` and `tests/test_quote_match.py` (57 mutants): 98% of the time was spent waiting on test runs, and under 1 s in the script itself.

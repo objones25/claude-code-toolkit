@@ -1,6 +1,6 @@
 ---
 name: async-expert
-description: Write, review, and debug concurrent Python (asyncio, httpx/httpx2, anyio, structured concurrency). Use whenever the user asks to make code concurrent or "faster with async", batch API or LLM calls, add retries, timeouts or rate limiting to network code, build or fix an async pipeline, write a FastAPI service that touches the network or a database, or debug code that is slow, hanging, deadlocked, or silently dropping tasks. Also use proactively when writing any code that awaits, when the user mentions asyncio, the event loop, TaskGroup, gather, semaphore, httpx, httpx2, aiohttp, anyio, trio, to_thread, or ProcessPoolExecutor, and when reviewing code that mixes blocking calls with async ones.
+description: "Write, review and debug concurrent Python: asyncio, httpx, anyio, FastAPI. Use when the user wants code made concurrent or faster with async, batches API or LLM calls, adds retries, timeouts or rate limits to network code, or has async code that is slow, hangs, deadlocks or silently drops tasks. Also use when writing any code that awaits or mixes blocking and async calls. Not for choosing a resilience pattern such as a circuit breaker (design-patterns-expert)."
 ---
 
 # Async Expert

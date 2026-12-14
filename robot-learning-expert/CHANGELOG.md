@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-14, v0.5.1
+
+Shorter description (500 characters at most), so that all installed skills fit the listing budget. No change in behavior.
+
 ## 2026-11-24, v0.5.0: paper corpus and lecture notes 8 and 9
 
 Sources: a 206-paper corpus of RL papers (plain-text extractions; curricula, UED, resets, continual and multi-task RL, parallel robot RL, motion tracking, manipulation), analyzed by 10 thematic read-only agents plus 1 agent that audited the skill's existing citations of the 20 corpus papers it already cited; and J. A. Preiss's Notes 8 and 9 (policy gradient). Every added number was re-grepped against the paper text by the editing agent, then an independent reviewer checked the diff (about 95 claims confirmed; 1 wrong, 1 unsupported, 2 miscited, 10 overstated or missing a qualifier, all fixed; see `AUDIT.md`).

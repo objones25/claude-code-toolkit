@@ -9,12 +9,12 @@ Python behaviour claims are checked by execution, not by these pages: `scripts/v
 | Source | Cited in | Checked |
 |---|---|---|
 | https://docs.python.org/3/faq/programming.html | python-idioms.md | not checked |
-| https://docs.python.org/3/library/abc.html | SKILL.md, python-idioms.md | checked 2026-11-16 |
+| https://docs.python.org/3/library/abc.html | python-idioms.md | checked 2026-11-16 |
 | https://docs.python.org/3/library/contextlib.html | python-idioms.md | checked 2026-11-16 |
 | https://docs.python.org/3/library/dataclasses.html | python-idioms.md | checked 2026-11-16 |
 | https://docs.python.org/3/library/functools.html | python-idioms.md | checked 2026-11-16 |
-| https://docs.python.org/3/library/typing.html | SKILL.md, more-patterns.md, python-idioms.md | checked 2026-11-16 |
-| https://peps.python.org/pep-0544/ | SKILL.md, python-idioms.md | checked 2026-11-16 |
+| https://docs.python.org/3/library/typing.html | more-patterns.md, python-idioms.md | checked 2026-11-16 |
+| https://peps.python.org/pep-0544/ | python-idioms.md | checked 2026-11-16 |
 | https://peps.python.org/pep-0562/ | creational.md, python-idioms.md | checked 2026-11-16 |
 | https://peps.python.org/pep-0634/ | more-patterns.md | not checked |
 | https://peps.python.org/pep-0636/ | more-patterns.md | not checked |
@@ -43,11 +43,12 @@ Python behaviour claims are checked by execution, not by these pages: `scripts/v
 | https://learn.microsoft.com/en-us/azure/architecture/patterns/strangler-fig | architectural.md | checked 2026-11-16 |
 | https://learn.microsoft.com/en-us/azure/architecture/patterns/throttling | resilience.md | not checked |
 
-## Standards drafts
+## Standards and drafts
 
 | Source | Cited in | Checked |
 |---|---|---|
-| https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header | resilience.md | checked 2026-11-16 |
+| https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header | api-design.md, resilience.md | checked 2026-11-16; still a draft (version 09) on 2026-12-14 |
+| https://www.rfc-editor.org/rfc/rfc9457 | api-design.md | checked 2026-12-14 |
 
 ## Books and engineering writing (signed practitioner sources)
 
@@ -57,15 +58,15 @@ Python behaviour claims are checked by execution, not by these pages: `scripts/v
 | https://blog.ploeh.dk/2011/07/28/CompositionRoot/ | creational.md | checked 2026-11-16 |
 | https://blog.ploeh.dk/2015/01/06/composition-root-reuse/ | creational.md | not checked |
 | https://lexi-lambda.github.io/blog/2019/11/05/parse-don-t-validate/ | more-patterns.md | not checked |
-| https://martinfowler.com/articles/201701-event-driven.html | SKILL.md, architectural.md, behavioral.md | checked 2026-11-16 |
+| https://martinfowler.com/articles/201701-event-driven.html | architectural.md, behavioral.md | checked 2026-11-16 |
 | https://martinfowler.com/articles/feature-toggles.html | resilience.md | checked 2026-11-16 |
 | https://martinfowler.com/articles/injection.html | creational.md | not checked |
 | https://martinfowler.com/bliki/AnemicDomainModel.html | architectural.md | not checked |
-| https://martinfowler.com/bliki/CQRS.html | SKILL.md, architectural.md | checked 2026-11-16 |
+| https://martinfowler.com/bliki/CQRS.html | architectural.md | checked 2026-11-16 |
 | https://martinfowler.com/bliki/StranglerFigApplication.html | architectural.md | not checked |
 | https://martinfowler.com/bliki/ValueObject.html | more-patterns.md | not checked |
 | https://martinfowler.com/bliki/Yagni.html | SKILL.md | checked 2026-11-16 |
-| https://martinfowler.com/eaaDev/EventSourcing.html | SKILL.md, architectural.md | checked 2026-11-16 |
+| https://martinfowler.com/eaaDev/EventSourcing.html | architectural.md | checked 2026-11-16 |
 | https://python-patterns.guide/gang-of-four/abstract-factory/ | creational.md | not checked |
 | https://python-patterns.guide/gang-of-four/builder/ | creational.md, python-idioms.md | not checked |
 | https://python-patterns.guide/gang-of-four/composition-over-inheritance/ | SKILL.md | checked 2026-11-16 |
@@ -80,13 +81,13 @@ Python behaviour claims are checked by execution, not by these pages: `scripts/v
 | https://research.google/pubs/the-tail-at-scale/ | resilience.md | not checked |
 | https://sre.google/sre-book/addressing-cascading-failures/ | resilience.md | checked 2026-11-16 |
 | https://sre.google/sre-book/handling-overload/ | resilience.md | not checked |
-| https://www.cosmicpython.com/book/chapter_02_repository.html | SKILL.md, architectural.md, structural.md | checked 2026-11-16 |
-| https://www.cosmicpython.com/book/chapter_04_service_layer.html | SKILL.md, architectural.md | checked 2026-11-16 |
+| https://www.cosmicpython.com/book/chapter_02_repository.html | architectural.md, structural.md | checked 2026-11-16 |
+| https://www.cosmicpython.com/book/chapter_04_service_layer.html | architectural.md | checked 2026-11-16 |
 | https://www.cosmicpython.com/book/chapter_06_uow.html | architectural.md | checked 2026-11-16 |
 | https://www.cosmicpython.com/book/chapter_08_events_and_message_bus.html | architectural.md | checked 2026-11-16 |
 | https://www.cosmicpython.com/book/chapter_09_all_messagebus.html | architectural.md | not checked |
 | https://www.cosmicpython.com/book/chapter_12_cqrs.html | architectural.md | checked 2026-11-16 |
-| https://www.cosmicpython.com/book/chapter_13_dependency_injection.html | SKILL.md, creational.md | checked 2026-11-16 |
+| https://www.cosmicpython.com/book/chapter_13_dependency_injection.html | creational.md | checked 2026-11-16 |
 | https://www.cosmicpython.com/book/epilogue_1_how_to_get_there_from_here.html | architectural.md | not checked |
 | https://www.destroyallsoftware.com/screencasts/catalog/functional-core-imperative-shell | more-patterns.md | not checked |
 | https://www.destroyallsoftware.com/talks/boundaries | more-patterns.md | not checked |

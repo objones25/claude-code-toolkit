@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0, 2026-12-14
+
+- New warning SB016: the description is over 500 characters. 1,024 is still the error limit.
+- New warning SB044: `SKILL.md` is over 19,000 characters. After compaction Claude Code keeps the first 5,000 tokens of each skill, which is about 20,000 characters at an estimated 4 per token.
+- SB010 no longer asks for trigger evals when `disable-model-invocation: true` is set, because Claude can't trigger such a skill.
+- `references/description.md`: new length target, and an example built from a current skill.
+
 ## 0.2.1, 2026-11-19
 
 Type-checking fix only; no change in behaviour. `pyright skill-builder` went from 1 error to 0.

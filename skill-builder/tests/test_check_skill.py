@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 
 import pytest
-from conftest import write_skill
+from conftest import GOOD_DESCRIPTION, write_skill
 
 
 def test_conforming_skill_has_no_findings(skill, codes):
@@ -83,6 +83,12 @@ def test_sb004_bad_description(tmp_path, codes, description):
     assert "SB004" in codes(write_skill(tmp_path, description=description))
 
 
+@pytest.mark.parametrize(("length", "expected"), [(500, False), (501, True)])
+def test_sb016_description_over_the_target(tmp_path, codes, length, expected):
+    description = GOOD_DESCRIPTION.ljust(length, "x")
+    assert ("SB016" in codes(write_skill(tmp_path, description=description))) is expected
+
+
 def test_sb005_description_without_a_when_clause(tmp_path, codes):
     assert "SB005" in codes(write_skill(tmp_path, description="A widget tool. Not for gadgets."))
 
@@ -141,6 +147,14 @@ def test_sb009_no_evals(skill, codes):
 def test_sb010_no_trigger_evals(skill, codes):
     (skill / "evals" / "trigger_evals.json").unlink()
     assert "SB010" in codes(skill)
+
+
+def test_sb010_not_needed_when_claude_cannot_invoke_the_skill(skill, codes):
+    (skill / "evals" / "trigger_evals.json").unlink()
+    path = skill / "SKILL.md"
+    path.write_text(path.read_text(encoding="utf-8").replace(
+        "name: demo-skill\n", "name: demo-skill\ndisable-model-invocation: true\n"), encoding="utf-8")
+    assert "SB010" not in codes(skill)
 
 
 def test_sb010_trigger_evals_need_both_kinds(skill, codes):
@@ -266,6 +280,13 @@ def test_sb041_large_skill_without_a_structure_test(skill, codes):
 def test_sb042_skill_md_over_the_size_limit(skill, codes):
     (skill / "SKILL.md").write_text((skill / "SKILL.md").read_text() + "line\n" * 500, encoding="utf-8")
     assert "SB042" in codes(skill)
+
+
+@pytest.mark.parametrize(("length", "expected"), [(19_000, False), (19_001, True)])
+def test_sb044_skill_md_too_long_to_survive_compaction(skill, codes, length, expected):
+    path = skill / "SKILL.md"
+    path.write_text(path.read_text(encoding="utf-8").ljust(length, "x"), encoding="utf-8")
+    assert ("SB044" in codes(skill)) is expected
 
 
 # ------------------------------------------------------------------ machine-specific results

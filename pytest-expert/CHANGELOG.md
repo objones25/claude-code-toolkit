@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-14: shorter description
+
+Shorter description (500 characters at most), so that all installed skills fit the listing budget. No change in behavior.
+
 ## 2026-11-27: keep expensive work out of tests (rule 35, a 2 s duration budget)
 
 The problem: tests that run an expensive function (training, a simulation, a large solve) only to get input for the thing they check, so a full run took 30+ minutes. The skill had a `slow` marker and `--durations`, but nothing told an agent not to do this, and nothing failed when it did.

@@ -1,8 +1,9 @@
 ---
 name: setup
-description: "Set up or re-tune a project for agentic coding with Claude Code before work starts: interview the user on the decisions only they can make, then write a lean CLAUDE.md, path-scoped rules, project settings and permissions, hooks, subagents, project skills, .mcp.json and memory, and switch off plugins, skills, MCP servers and subagents this project does not need. Use when the user types /setup, starts a new project or adopts a cloned repo and wants Claude configured for it, says set this repo up for Claude, configure Claude Code for this project, or what should we decide before you start building, asks which plugins or MCP servers to turn off here, complains that startup context is bloated in one project, or wants an existing setup checked or redone. Not for only generating CLAUDE.md from code (use /init), writing a single hook (hook-writer), building a full skill (skill-builder), changing one setting or permission (update-config), or allowlisting from past prompts (fewer-permission-prompts)."
+description: "Interview the user, then set up or re-tune a project for Claude Code: a lean CLAUDE.md, rules, permissions, hooks, subagents, project skills and .mcp.json, with unneeded plugins, skills and MCP servers switched off. Use when starting a project, adopting a cloned repo, or checking an existing setup. Not for only generating CLAUDE.md from code (/init)."
+disable-model-invocation: true
 metadata:
-  version: 0.1.0
+  version: 0.1.1
   test-command: "uv run --no-project --with pytest python -m pytest tests"
 ---
 

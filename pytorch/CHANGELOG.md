@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.4, 2026-12-14
+
+Shorter description (500 characters at most), so that all installed skills fit the listing budget.
+
+The DDP tests hung until their 600 s timeout on a Mac whose own network name does not resolve. They now pass `--local-addr=127.0.0.1` to `torchrun`; what they check is unchanged. `assets/ddp_template.py` and `references/12-distributed.md` explain the hang and the flag.
+
+| Date | Machine | Versions | Result |
+|---|---|---|---|
+| 2026-12-14 | macOS arm64 (Apple Silicon) | Python 3.13.2, torch 2.15.0 | 414 passed, 3 skipped |
+
 ## 1.2.3, 2026-11-19: fix Pyright diagnostics
 
 Type-checking fixes only; no behaviour change. `pyright pytorch` went from 60 errors to 0.
