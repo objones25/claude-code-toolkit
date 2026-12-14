@@ -207,7 +207,7 @@ The failure it prevents: the server commits, the response is lost in flight, the
 - **TTL must exceed the maximum client retry window**, or a late retry re-executes.
 - POST and PATCH only; keys on GET/DELETE do nothing.
 
-Note the IETF `Idempotency-Key` spec is still an Internet-Draft, not an RFC (revision -08, published 2026-10-22, expires 2027-04-25; check the datatracker for the current state): its own implementation list names about ten APIs that already use an `Idempotency-Key` header, most of them older than the draft, but it is not a standard. Say so if you cite it.
+Note the IETF `Idempotency-Key` spec is still an Internet-Draft, not an RFC (revision -09, published 2026-11-21, expires 2027-05-25, as of 2026-12-14; check the datatracker for the current state): its own implementation list names about ten APIs that already use an `Idempotency-Key` header, most of them older than the draft, but it is not a standard. Say so if you cite it.
 
 > Sources: [IETF draft-ietf-httpapi-idempotency-key-header](https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header) · [Stripe, Idempotent requests](https://docs.stripe.com/api/idempotent_requests)
 

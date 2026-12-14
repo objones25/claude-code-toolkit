@@ -1,6 +1,6 @@
 ---
 name: negative-space-programming
-description: "Write and review code that states what must never happen: runtime checks, invariants, bounded loops, errors that crash instead of hiding. Use when the user wants code more robust, defensive, fail-fast or harder to misuse; mentions assertions, invariants, preconditions, contracts or TigerStyle; or has swallowed exceptions, unbounded loops or unchecked inputs. Also use when writing a training loop, data pipeline or parser. Not for test suites (pytest-expert) or structure (design-patterns-expert)."
+description: "Write and review code that states what must never happen: runtime checks, bounded loops, programmer errors that crash and operating errors that are handled. Use when code should be more defensive, fail-fast or harder to misuse; for assertions, invariants, contracts or TigerStyle; for swallowed exceptions, unbounded loops, or type checkers flagging Optional beside a runtime check; and when writing training loops or parsers. Not for test suites (pytest-expert) or structure (design-patterns-expert)."
 ---
 
 # Negative Space Programming

@@ -1,6 +1,6 @@
 ---
 name: "design-patterns-expert"
-description: "Decide how Python code should be structured. Use when the user is choosing a pattern, refactoring a growing if/elif, making a provider or backend swappable, untangling coupling, separating logic from I/O, wiring dependencies, adding retry or idempotency at a service boundary, designing an HTTP or public API, or says \"what pattern should I use\" or \"this class does too much\". Not for a bug fix or single function; for async mechanics use async-expert, for runtime checks negative-space-programming."
+description: "Decide how to structure Python code. Use when choosing a pattern (strategy, registry, singleton, state machine, CQRS, event sourcing), Protocol vs ABC, refactoring a growing if/elif, making a provider swappable, untangling coupling, wiring dependencies, adding retry, circuit breakers or idempotency, designing an HTTP API, or \"what pattern should I use\", \"this class does too much\". Not for edits with no structural decision, async mechanics (async-expert) or runtime checks (negative-space-programming)."
 metadata:
   version: 1.0.2
   test-command: "uv run --no-project --with pytest --with mypy --with import-linter python -m pytest tests"
@@ -52,7 +52,7 @@ Every recommendation carries three parts. Omitting the second and third is the m
 
 Recommend a **single** pattern unless the problem genuinely has two axes. Combinations are legitimate: a trading bot can use Template Method for the fixed process and Bridge for the exchange dependency, and the two are orthogonal. Stacking three patterns on a 100-line module is how this skill fails.
 
-Before recommending CQRS, Event Sourcing, a repository or service layer, a DI container, a singleton or event-driven decoupling, read its published warnings in `references/architectural.md`, `references/creational.md` or `references/antipatterns.md`, and tell the user the one that applies. The default answer to each is the plainer option: the ORM, ordinary logging, manual wiring, a module, a direct call.
+Before recommending CQRS, Event Sourcing, a repository or service layer, a DI container, a singleton or event-driven decoupling, read its published warnings in `references/architectural.md`, `references/creational.md` or `references/antipatterns.md`, and tell the user the one that applies. The default is the plainer option: an index or an ORM query for CQRS, ordinary logging for Event Sourcing, the ORM for a repository, manual wiring for a container, a module for a singleton, a direct call for an event.
 
 ---
 
@@ -193,7 +193,7 @@ Run these instead of describing what they would show.
 | `scripts/design_smells.py` | find structural leads in code the user provided (`--list-kinds`, `--json`, `--fail-on-findings`) |
 | `scripts/check_layers.py` | check that no inner module directly imports something it shouldn't; transitive chains and `importlib` calls need import-linter |
 | `scripts/verify_python_claims.py` | re-check the version-dependent Python facts before citing them |
-| `examples/` | runnable implementations of most patterns on one order-shop domain. Adapt one to the user's nouns instead of writing from scratch. The type-check and import-contract tests skip unless mypy and import-linter are on PATH; dated results are in `CHANGELOG.md` |
+| `examples/` | about a dozen runnable implementations on one order-shop domain. Adapt one to the user's nouns instead of writing from scratch. The type-check and import-contract tests skip unless mypy and import-linter are on PATH; dated results are in `CHANGELOG.md` |
 
 ---
 

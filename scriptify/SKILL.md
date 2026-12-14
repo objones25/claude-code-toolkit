@@ -1,6 +1,6 @@
 ---
 name: scriptify
-description: "Turn repeated tasks into tested scripts run through one command. Use when the user asks for a task that has a registered script, says they do this every week, wants the same as last time, complains a repeated task is slow or burns tokens, says \"scriptify this\", or reports that a registered script stopped or drifted. Also use before redoing a task listed at session start. Not for one-off tasks, timers (loop, schedule), standalone shell scripts (bash-scripting-specialist) or hooks (hook-writer)."
+description: "Turn repeated tasks into tested scripts run through one command. Use when the user asks for a task that has a registered script, does it weekly, wants the same as last time, says a repeated task is slow or burns tokens, says \"scriptify this\", or reports that a registered script stopped, drifted or is no longer needed. Also use before redoing a task listed at session start. Not for one-off tasks, timers (loop, schedule), standalone shell scripts (bash-scripting-specialist) or hooks (hook-writer)."
 metadata:
   version: 0.1.1
   test-command: "uv run --no-project --with pytest --with pyyaml python -m pytest tests"

@@ -1,6 +1,6 @@
 ---
 name: transformer-architecture
-description: "Design, size, implement and debug decoder-only transformer LLMs, dense or MoE. Use when choosing a config, computing parameters, FLOPs, KV cache or VRAM, writing or fixing RoPE, GQA, MLA, MoE or KV-cache code, diagnosing loss spikes or NaNs, or setting up pretraining, SFT, DPO or GRPO. Triggers: \"how big should I make this\", \"why is my loss spiking\", \"garbage after the first token\", \"what beta for DPO\". Not for prompting or calling an LLM, or PyTorch questions outside a transformer (pytorch)."
+description: "Design, size, implement and debug decoder-only transformer LLMs. Use when choosing a config or optimizer, computing parameters, FLOPs, KV cache or VRAM, writing or fixing RoPE, GQA, MLA or KV-cache code, or setting up pretraining, SFT, DPO or GRPO. Triggers: \"how big should I make this\", \"should this be an MoE\", \"why is my loss spiking\", \"garbage after the first token\", \"why do my GRPO answers keep getting longer\". Not for prompting or calling an LLM, or PyTorch outside a transformer (pytorch)."
 compatibility: Scripts need Python 3.10+ and torch (tested on 2.15.0, CPU, machine not recorded; 182 tests passed on 2026-11-03 on macOS arm64; torch.optim.Muon checked on 2.15). residual_probe.py --model also needs transformers. Run pytest from the skill root to re-check scripts, presets and the claims tied to the reference table.
 metadata:
   version: 1.2.2

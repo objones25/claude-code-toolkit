@@ -52,7 +52,7 @@ A one-file skill that wraps an external tool can be correct at Core tier with no
 | SB007 | Fix the path. Ignore this code if it means a path in the user's project |
 | SB008 | Add `CHANGELOG.md` |
 | SB009, SB011 | Add or fix `evals/evals.json`; see `evals.md` |
-| SB010 | Add trigger cases of both kinds; see `evals.md`. Not needed with `disable-model-invocation: true` |
+| SB010 | Add trigger cases of both kinds; see `evals.md`. Not needed with `disable-model-invocation: true`; then also remove `test_trigger_evals_have_both_kinds` from the skill's structure test |
 | SB012 | Delete the cache or junk. `package_skill.py` also leaves it out of the zip |
 | SB013 | Replace the em dash |
 | SB014 | Finish the `TODO`. `package_skill.py` refuses to package while any remain |

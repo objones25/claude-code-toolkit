@@ -104,7 +104,7 @@ The counter-check, so this doesn't become an excuse for mess: *"Yagni is not a j
 - Adopted for an audit trail alone. Fowler: *"you could also do this with more regular logging mechanisms, and that way not have to deal with the odd interface."*
 - Replay that re-triggers external side effects: emails re-sent, payments re-charged.
 - Replay that re-queries external systems and gets *today's* answer for a past event.
-- Assuming code changes are safe under replay. New features usually are; **bug fixes are not**, because the system must distinguish what happened with the bug from what happens without it.
+- Assuming code changes are safe under replay. New features usually are; an internal bug fix is fixed by reprocessing; **bug fixes that reach external gateways are not safe**, because the system must distinguish what happened with the bug from what happens without it.
 - No snapshot or checkpoint strategy, so replay gets slower forever.
 - Needing Parallel Models or Retroactive Events later: Fowler says *"it's very hard to retrofit these patterns onto a system that wasn't built with Event Sourcing."*
 
