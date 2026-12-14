@@ -2,7 +2,8 @@
 """PostToolUse hook (matcher "Edit|Write"): run `ruff check` on an edited .py file.
 
 Non-blocking: findings go to Claude as additionalContext. Does nothing when
-the file isn't Python or ruff isn't installed (project .venv first, then PATH).
+the file isn't Python, the project doesn't configure ruff (ruff.toml, .ruff.toml or
+[tool.ruff] in pyproject.toml), or ruff isn't installed (project .venv first, then PATH).
 Type errors are left to the pyright LSP plugin, which already reports them.
 """
 from __future__ import annotations
@@ -12,6 +13,11 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python < 3.11
+    tomllib = None
 
 RUFF_TIMEOUT_S = 20
 MAX_CHARS = 3000
@@ -23,6 +29,28 @@ def project_root(path: Path) -> Path:
         if any((parent / m).exists() for m in ROOT_MARKERS):
             return parent
     return path.parent
+
+
+def has_ruff_table(pyproject: Path) -> bool:
+    try:
+        text = pyproject.read_text(encoding="utf-8")
+        if tomllib is None:
+            return any(line.startswith("[tool.ruff") for line in text.splitlines())
+        return "ruff" in tomllib.loads(text).get("tool", {})
+    except (OSError, ValueError):  # unreadable, not UTF-8 or not TOML: ruff can't use it either
+        return False
+
+
+def ruff_configured(path: Path) -> bool:
+    """True if a ruff config applies to the file, looking no higher than its repo's root."""
+    for parent in path.parents:
+        if (parent / "ruff.toml").is_file() or (parent / ".ruff.toml").is_file():
+            return True
+        if has_ruff_table(parent / "pyproject.toml"):
+            return True
+        if (parent / ".git").exists():
+            return False
+    return False
 
 
 def find_ruff(root: Path) -> str | None:
@@ -38,7 +66,7 @@ def main() -> int:
     if not file_path.endswith((".py", ".pyi")):
         return 0
     path = Path(file_path)
-    if not path.is_file():
+    if not path.is_file() or not ruff_configured(path):
         return 0
     root = project_root(path)
     ruff = find_ruff(root)
