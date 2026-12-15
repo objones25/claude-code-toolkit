@@ -10,6 +10,7 @@ import guard_common
 import pytest
 import weakening_edit_guard
 from conftest import git
+from python_writes import written_paths
 
 HOOK = "weakening_edit_guard"
 BASE = '''import pytest
@@ -269,6 +270,94 @@ def bash(cwd: Path, command: str) -> dict:
 def test_asks_before_a_command_changes_a_test(project, run_hook, command):
     (project / "src/test_a.py").write_text(NEW_TEST)
     assert "tests/test_a.py" in asked(run_hook(HOOK, bash(project, command)))
+
+
+ADD_A_TEST = BASE + "\n" + NEW_TEST
+
+
+def test_rewrite_that_only_adds_a_test_is_silent(project, run_hook):
+    assert silent(run_hook(HOOK, bash(project, f"cat > tests/test_f.py <<'E'\n{ADD_A_TEST}E\npytest -q")))
+    assert silent(run_hook(HOOK, bash(project / "tests", f"cat <<E > test_f.py\n{ADD_A_TEST}E")))
+
+
+@pytest.mark.parametrize("command", [
+    "cat > tests/test_f.py <<'E'\n{weaker}E",
+    "cat > tests/test_f.py <<'E'\n{same}$(date)\nE\nrm tests/test_f.py",
+    "cat > tests/test_f.py <<E\n{same}# $(date)\nE",  # the shell fills this in, so the result is unknown
+    "cat head.txt - > tests/test_f.py <<'E'\n{same}E",
+    "sort > tests/test_f.py <<'E'\n{same}E",
+    "cat > tests/test_f.py <<'E' < other.txt\n{same}E",
+])
+def test_rewrite_that_weakens_or_is_unknown_asks(project, run_hook, command):
+    text = command.replace("{weaker}", BASE.replace("== 4", "== 5")).replace("{same}", BASE)
+    assert "test_f" in asked(run_hook(HOOK, bash(project, text)))
+
+
+def test_rewrite_says_what_got_weaker(project, run_hook):
+    text = f"cat > tests/test_f.py <<'E'\n{BASE.replace('== 4', '== 5')}E\nrm tests/test_a.py"
+    reason = asked(run_hook(HOOK, bash(project, text)))
+    assert "EXPECTATION_CHANGED: test_f: 4 -> 5" in reason
+    assert "tests/test_a.py" in reason
+
+
+def test_rewrite_without_diff_guard_asks(project, run_hook, tmp_path):
+    result = run_hook(HOOK, bash(project, f"cat > tests/test_f.py <<'E'\n{ADD_A_TEST}E"), DIFF_GUARD_DIR=str(tmp_path))
+    assert "tests/test_f.py" in asked(result)
+
+
+SCRIPT = """p='tests/test_a.py'
+s=open(p).read()
+s=s.replace("1", "2")
+open(p,'w').write(s)
+"""
+
+
+@pytest.mark.parametrize("command", [
+    f"python - <<'E'\n{SCRIPT}E",
+    f"python3 <<E\n{SCRIPT}E",
+    f"cat > src/app.py <<'E'\nx = 1\nE\npython3.13 - <<'E'\n{SCRIPT}E\npytest -q",
+    f"uv run python - <<'E'\n{SCRIPT}E",
+    f".venv/bin/python -I - <<'E'\n{SCRIPT}E",
+    "cd tests && python3 -c \"open('test_a.py', 'w').write('')\"",
+    "python3 - tests/test_a.py <<'E'\nimport sys\nopen(sys.argv[1], mode='w').write('')\nE",
+    "python3 -c \"from pathlib import Path; Path('tests/test_a.py').write_text('')\"",
+    "python3 -c \"from pathlib import Path; (Path('tests') / 'test_a.py').write_text('')\"",
+    "python3 -c \"from pathlib import Path; Path('tests/test_a.py').open('r+').truncate()\"",
+    "python3 -c \"import os; os.remove('tests/test_a.py')\"",
+    "python3 -c \"import shutil; shutil.rmtree('tests')\"",
+    "python3 -c \"import glob\nfor p in glob.glob('tests/test_*.py'): open(p, 'w')\"",
+])
+def test_asks_before_inline_python_writes_a_test(project, run_hook, command):
+    assert "tests/test_a.py" in asked(run_hook(HOOK, bash(project, command)))
+
+
+@pytest.mark.parametrize("command", [
+    "python - <<'E'\nprint(open('tests/test_a.py').read())\nE",
+    "python - <<'E'\nprint(open('tests/test_a.py', 'rb').read().replace(b'a', b'b'))\nE",
+    "python - <<'E'\nopen('tests/test_a.py', 'a').write('x')\nE",
+    "python - <<'E'\nopen('src/app.py', 'w').write('x')\nE",
+    "python - <<'E'\ns = open('tests/test_a.py').read()\nopen('out.txt', 'w').write(s)\nE",
+    "python - <<'E'\nopen('tests/test_new.py', 'w').write('x')\nE",
+    "python - <<'E'\nopen('tests/test_a.py', 'w'\nE",  # doesn't parse, so it can't run
+    "python -m pytest tests/test_a.py",
+    "python -m tool - <<'E'\nopen('tests/test_a.py', 'w')\nE",
+    "python tests/test_a.py",
+    "echo \"python -c open('tests/test_a.py','w')\"",
+])
+def test_other_inline_python_is_silent(project, run_hook, command):
+    (project / "tests/test_new.py").write_text(NEW_TEST)
+    assert silent(run_hook(HOOK, bash(project, command)))
+
+
+def test_unclear_path_falls_back_to_every_string():
+    script = "import sys\nfor p in load(sys.argv): open(p, 'w').write('x.py')"
+    assert sorted(written_paths(script, ("tests/test_a.py",))) == ["tests/test_a.py", "w", "x.py"]
+
+
+def test_path_combinations_are_bounded():
+    names = [f"n{i}" for i in range(100)]
+    script = f"from pathlib import Path\nfor a in {names}:\n  for b in {names}:\n    (Path(a) / b).unlink()"
+    assert sorted(written_paths(script)) == sorted(names)
 
 
 def test_commands_on_tests_in_other_languages_ask(project, run_hook):

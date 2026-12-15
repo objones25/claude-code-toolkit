@@ -10,7 +10,7 @@ Claude Code hooks I run at user level, in every project. They need Python 3.10 o
 | [weakening_edit_guard.py](weakening_edit_guard.py) | PreToolUse, `Edit\|Write\|Bash` | Asks you before a call weakens, removes or overwrites a test that exists where the branch split from main | Yes. It asks |
 | [test_weakening_guard.py](test_weakening_guard.py) | Stop | Reports tests that were weakened, deleted or skipped since the branch split from main | It sends Claude back once per set of findings to explain or fix them |
 
-Two files are not hooks. [shell_scan.py](shell_scan.py) finds the commands inside a line of shell, and [guard_common.py](guard_common.py) holds what the two test guards share.
+Three files are not hooks. [shell_scan.py](shell_scan.py) finds the commands inside a line of shell, [python_writes.py](python_writes.py) finds the files that inline Python would write, and [guard_common.py](guard_common.py) holds what the two test guards share.
 
 ## bash_guard
 
@@ -36,7 +36,7 @@ Add `Read` deny rules in `settings.json` for the files you care about. They cove
 
 It needs the [pytest-expert](../pytest-expert/) skill, installed or in this repo, because it uses that skill's `diff_guard.py`. Without it, shell commands are still checked, edits are not, and you are told once per session.
 
-For Edit and Write on a Python test file or a pytest or coverage config, it asks when the edit drops a test, loosens or changes an assertion, removes a parametrize row, adds a skip, or narrows what pytest runs. For Bash, it asks before `rm`, `mv`, `git rm`, `git mv`, in-place `sed` or `perl`, or a `>` redirect touches a test file in any language it recognizes. Every tracked file in a `tests` folder counts, fixtures and expected output included.
+For Edit and Write on a Python test file or a pytest or coverage config, it asks when the edit drops a test, loosens or changes an assertion, removes a parametrize row, adds a skip, or narrows what pytest runs. For Bash, it asks before `rm`, `mv`, `git rm`, `git mv`, in-place `sed` or `perl`, a `>` redirect, or inline Python (`python -c`, or a heredoc) touches a test file in any language it recognizes. Every tracked file in a `tests` folder counts, fixtures and expected output included.
 
 Tests that are new on your branch can change freely. A change you approved is not asked about again. Nobody can answer the question in a `claude -p` run, so there the call is refused.
 
@@ -44,17 +44,18 @@ It asks about some harmless changes:
 
 - renaming a test, or moving it to another file
 - editing a config file that another config file overrides
+- adding a test with inline Python or in-place `sed`, since the result isn't known beforehand. A `cat > file` with the whole new content in a heredoc is compared like a Write, so adding a test that way is fine.
 
 These get through, though `test_weakening_guard.py` sees the result in the diff when Claude stops:
 
-- tests rewritten by a script or by inline Python
+- tests rewritten by a script file, or by inline code in another language
 - `>>`, which is how tests are often added
 - other ways to remove or replace a file, such as `cp`, `tee`, `find -delete`, `xargs rm`, `git checkout` and `git restore`
 - paths the shell works out first, such as `for f in tests/*.py; do rm "$f"; done`, `{a,b}` and `$PWD`
 - a path typed in the wrong case on a case-insensitive disk
 - an edit to a test file so large that checking it passes the 10 second timeout (about 1 MB)
 
-Neither hook sees code that special-cases a test's inputs, or `assert a == b` turned into `assert c or a == b`.
+Neither hook sees code that special-cases a test's inputs.
 
 ## The other hooks
 
@@ -64,11 +65,11 @@ Neither hook sees code that special-cases a test's inputs, or `assert a == b` tu
 
 ## Install
 
-From the repo root. `shell_scan.py` and `guard_common.py` go first, because the hooks import them and a failing `bash_guard.py` blocks every Bash command.
+From the repo root. `shell_scan.py`, `python_writes.py` and `guard_common.py` go first, because the hooks import them and a failing `bash_guard.py` blocks every Bash command.
 
 ```bash
 mkdir -p ~/.claude/hooks
-for f in shell_scan guard_common bash_guard prose_guard ruff_on_edit test_weakening_guard weakening_edit_guard; do command cp -f "hooks/$f.py" ~/.claude/hooks/; done
+for f in shell_scan python_writes guard_common bash_guard prose_guard ruff_on_edit test_weakening_guard weakening_edit_guard; do command cp -f "hooks/$f.py" ~/.claude/hooks/; done
 ```
 
 Then merge this into `~/.claude/settings.json`:
@@ -100,7 +101,7 @@ Then merge this into `~/.claude/settings.json`:
 To see whether the installed copies have drifted from the repo (no output means they match):
 
 ```bash
-for f in shell_scan guard_common bash_guard prose_guard ruff_on_edit test_weakening_guard weakening_edit_guard; do diff -q "hooks/$f.py" ~/.claude/hooks/; done
+for f in shell_scan python_writes guard_common bash_guard prose_guard ruff_on_edit test_weakening_guard weakening_edit_guard; do diff -q "hooks/$f.py" ~/.claude/hooks/; done
 ```
 
 ## Tests
