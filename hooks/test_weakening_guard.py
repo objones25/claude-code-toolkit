@@ -5,6 +5,8 @@ Compares test files in the working tree with the point where the branch split fr
 main (or with HEAD when there is no main) and reports:
   - net removal of assertion lines in a file, including a deleted file
   - newly added skip / xfail markers
+  - for Python, what pytest-expert's diff_guard finds, such as a loosened assertion or a
+    changed expected value
 Feedback goes to Claude as additionalContext (non-error), once per distinct
 set of findings per session, so it never loops.
 """
@@ -13,8 +15,10 @@ from __future__ import annotations
 import json
 import re
 import sys
+from pathlib import Path
+from types import ModuleType
 
-from guard_common import TEST_FILE, base_commit, git, once_per_session
+from guard_common import TEST_FILE, base_commit, git, git_bytes, load_diff_guard, once_per_session
 
 ASSERTION = re.compile(r"\bassert\w*\b|\bexpect\(|\bself\.assert|\bpytest\.raises\b|\bassert_\w+\(")
 SKIP = re.compile(
@@ -63,6 +67,24 @@ def findings_for(diff: str) -> list[str]:
     return out
 
 
+def python_findings(detector: ModuleType, root: str, base: str) -> list[str]:
+    """diff_guard on the Python tests and configs that changed, so a large repo stays fast."""
+    changed = git(root, "diff", "--name-only", "--no-renames", "-z", base) or ""
+    untracked = git(root, "ls-files", "--others", "--exclude-standard", "-z") or ""
+    names = {n for n in (changed + untracked).split("\0") if detector.is_test_file(n) or detector.is_config_file(n)}
+    old, new = {}, {}
+    for name in names:
+        blob = git_bytes(root, "cat-file", "blob", f"{base}:{name}")
+        if blob is not None:
+            old[name] = blob
+        if (Path(root) / name).is_file():
+            new[name] = (Path(root) / name).read_bytes()
+    renamed = detector.pair_renames({n: d for n, d in old.items() if n not in new},
+                                    {n: d for n, d in new.items() if n not in old})
+    found = detector.compare({renamed.get(n, n): d for n, d in old.items()}, new)
+    return [f.render() for f in found if f.severity == "error" or f.code == "EXPECTATION_CHANGED"]
+
+
 def main() -> int:
     event = json.load(sys.stdin)
     if event.get("stop_hook_active"):
@@ -77,6 +99,13 @@ def main() -> int:
     if not diff:
         return 0
     findings = findings_for(diff)
+    detector = load_diff_guard()
+    if detector is not None:
+        root = (git(cwd, "rev-parse", "--show-toplevel") or cwd).rstrip("\n")
+        try:
+            findings += python_findings(detector, root, base)
+        except Exception as error:  # noqa: BLE001 - keep the findings above, and say what is missing
+            findings.append(f"Python tests could not be checked by diff_guard ({type(error).__name__}: {error})")
     if not findings or not once_per_session("test-weakening-guard", event.get("session_id") or "unknown",
                                              "\n".join(findings)):
         return 0

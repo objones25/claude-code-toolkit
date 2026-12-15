@@ -22,7 +22,7 @@ import re
 import sys
 from collections import Counter
 from collections.abc import Iterator
-from functools import lru_cache
+from functools import cache
 from pathlib import Path, PurePosixPath
 from types import ModuleType
 
@@ -67,7 +67,7 @@ def findings(detector: ModuleType, name: str, old: bytes | None, new: bytes | No
     return Counter(f"{f.code}: {f.detail}" for f in detector.compare(*versions) if f.code != "SYNTAX")
 
 
-@lru_cache(maxsize=None)
+@cache
 def repo_root(folder: Path) -> Path | None:
     """The checkout a folder is in, or None when there is no repo or it has no commit."""
     root = git(str(folder), "rev-parse", "--show-toplevel")
