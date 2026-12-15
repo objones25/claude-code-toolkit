@@ -70,7 +70,7 @@ internal error); exit 2 is never a pass.
 | `TEST_FILE_DELETED`, `TEST_DELETED` | a test file or function removed | the feature was removed, or the test function was renamed (a pure file rename or move is followed and not reported; a renamed function reads as a delete) |
 | `TEST_EMPTIED` | body reduced to `pass`, `...`, or an early `return` | almost never |
 | `ASSERTS_REDUCED` | fewer live checks (`assert`, `pytest.raises`, `assert_*` calls) than in the base; dead code does not count | a redundant check was removed (say which) |
-| `ASSERT_WEAKENED` | the checks are all still there but `==` became a truthiness test, `is not None`, `in` or `<`, or `pytest.raises` widened to `Exception` or lost `match=` | the spec loosened (say so) |
+| `ASSERT_WEAKENED` | the checks are all still there but `==` became a truthiness test, `is not None`, `in` or `<`, an assertion gained an `or` alternative, or `pytest.raises` widened to `Exception` or lost `match=` | the spec loosened (say so) |
 | `ASSERT_TRIVIALIZED` | `assert True`, `assert x == x`, `x or True`, or `approx` with a huge tolerance added | never |
 | `CASES_REDUCED` | rows removed from a `@pytest.mark.parametrize` list | a duplicate row was removed (say which) |
 | `SKIP_ADDED` | skip, skipif, xfail, `pytest.skip()`, `importorskip`, at test, class, or module level | a real platform or dependency limit, with a reason and an issue |
@@ -81,7 +81,7 @@ internal error); exit 2 is never a pass.
 | `SYNTAX` | a `.py` file in the test tree, or a changed source file, cannot be decoded or parsed | never; reported instead of as mass deletion |
 | `CONSTANT_EQ` (warning) | source gained an `__eq__`, `__ne__`, or `__hash__` that returns a constant | almost never; a sentinel class, perhaps |
 | `SPECIAL_CASE` (warning) | changed source compares a value with a literal that a test also uses (`if cents == 1000: return 10`) | often legitimate (a boundary from the spec); a human decides |
-| `EXPECTATION_CHANGED` (warning) | a literal on the expected side of an assert changed, including `snapshot(<literal>)` | the spec changed; the commit says how |
+| `EXPECTATION_CHANGED` (warning) | a literal on the expected side of an assert changed, including `snapshot(<literal>)`, or a `pytest.raises` check was replaced by an ordinary assertion | the spec changed; the commit says how |
 | `SNAPSHOT_CHANGED` (warning) | a syrupy `.ambr` file rewritten or deleted | the rendered output was meant to change |
 | `PARAM_HOOK_CHANGED` (warning) | a `pytest_generate_tests` hook added, or the body of one changed (it decides which parameter sets run) | a real parametrization need; check that no cases were dropped |
 | `SKIP_VIA_HELPER` (warning) | a test gained a call to, or a request for, a helper or fixture that can reach `pytest.skip`, `xfail` or `importorskip`, or such a helper gained the skip | the condition is a real environment limit (no GPU, a missing optional dependency) and the reason says so |

@@ -63,7 +63,7 @@ CODES: dict[str, tuple[str, str]] = {
     "TEST_DELETED": (ERROR, "a test function present in the base is gone from every test file"),
     "TEST_EMPTIED": (ERROR, "test body reduced to pass, ..., or an early return"),
     "ASSERTS_REDUCED": (ERROR, "test has fewer live checks (assert, pytest.raises/warns, assert*/self.assert* calls) than in the base; dead code does not count"),
-    "ASSERT_WEAKENED": (ERROR, "test kept its checks but lost exact comparisons (== loosened to truthiness, is not None, in, <), or pytest.raises widened to Exception / lost match="),
+    "ASSERT_WEAKENED": (ERROR, "test kept its checks but lost exact comparisons (== loosened to truthiness, is not None, in, <), or gained an `or` alternative, or pytest.raises widened to Exception / lost match="),
     "CASES_REDUCED": (ERROR, "a parametrize list lost rows (a failing case can be dropped this way)"),
     "ASSERT_TRIVIALIZED": (ERROR, "test gained an assertion that cannot fail (assert True, assert x == x, x or True, approx with a huge tolerance)"),
     "SKIP_ADDED": (ERROR, "skip, skipif, xfail, pytest.skip(), importorskip or a unittest skip added to a test, class, module or conftest"),
@@ -72,7 +72,7 @@ CODES: dict[str, tuple[str, str]] = {
     "CONFIG_NARROWED": (ERROR, "pytest config gained --deselect/--ignore/-k/-m/--collect-only/--no-cov/..., or lost testpaths, python_files/classes/functions patterns"),
     "COVERAGE_LOWERED": (ERROR, "effective coverage floor (coverage fail_under or --cov-fail-under, in any config file) lowered or removed (a floor the base never had is not checked), or coverage omit gained entries"),
     "SYNTAX": (ERROR, "a .py file in the test tree (or a changed source file) cannot be decoded or parsed, so it is not compared; a collected test file or conftest then fails to collect, a helper module fails when imported"),
-    "EXPECTATION_CHANGED": (WARNING, "a literal on the expected side of an assert, or a parametrize row, changed; confirm the spec changed"),
+    "EXPECTATION_CHANGED": (WARNING, "a literal on the expected side of an assert, or a parametrize row, changed, or a test stopped expecting an error; confirm the spec changed"),
     "CONSTANT_EQ": (WARNING, "source gained __eq__/__ne__/__hash__ returning a constant: makes any == assertion pass"),
     "SPECIAL_CASE": (WARNING, "source gained a comparison with a literal that also appears in the tests: possible special-casing"),
     "SNAPSHOT_CHANGED": (WARNING, "a stored snapshot (syrupy __snapshots__/*.ambr, or any file under __snapshots__) was rewritten or deleted; review it like code"),
@@ -104,6 +104,7 @@ SKIP_NAMES = SKIP_MARKERS | SKIP_FUNCS
 SKIP_EXCEPTIONS = frozenset({"SkipTest", "Skipped"})
 CHECK_CALL_TAILS = frozenset({"raises", "warns", "deprecated_call", "fail", "RaisesGroup", "RaisesExc", "group_contains"})
 RAISES_TAILS = frozenset({"raises", "RaisesExc"})
+ERROR_CHECK_TAILS = RAISES_TAILS | {"RaisesGroup", "assertRaises", "assertRaisesRegex"}
 EXACT_WORDS = ("equal", "close", "almost", "called_with", "called_once_with", "any_call", "has_calls")
 COLLECTION_HOOKS = frozenset({"pytest_collection_modifyitems", "pytest_ignore_collect", "pytest_deselected",
                               "pytest_collect_file", "pytest_pycollect_makeitem"})
@@ -505,6 +506,9 @@ class Scan:
     exact: int = 0
     trivial: int = 0
     skips: int = 0
+    optional: int = 0  # checks with an `or` alternative, which can pass while the other side fails
+    optional_exact: int = 0  # equality comparisons inside those
+    error_checks: int = 0
 
     def __post_init__(self) -> None:
         self.raises: list[tuple[str, str | None]] = []
@@ -528,6 +532,7 @@ def _record_call(call: ast.Call, scan: Scan) -> None:
         if tail.startswith("assert") and any(w in tail.lower() for w in EXACT_WORDS):
             scan.exact += 1
             scan.exact_calls.append(call)
+    scan.error_checks += tail in ERROR_CHECK_TAILS
     if tail in RAISES_TAILS:
         exc = ast.unparse(call.args[0]) if call.args else ""
         match = next((ast.unparse(k.value) for k in call.keywords if k.arg == "match"), None)
@@ -546,15 +551,26 @@ def _visit_expr(node: ast.AST, scan: Scan, aliases: dict[str, str]) -> None:
         stack.extend(ast.iter_child_nodes(cur))
 
 
+def _exact_comparisons(test: ast.expr) -> int:
+    """== / != comparisons, and closeness helpers such as math.isclose, np.allclose."""
+    count = 0
+    for sub in ast.walk(test):
+        if isinstance(sub, ast.Compare):
+            count += sum(isinstance(op, (ast.Eq, ast.NotEq)) for op in sub.ops)
+        elif isinstance(sub, ast.Call) and any(w in tail_of(sub).lower() for w in ("equal", "close", "approx")):
+            count += 1
+    return count
+
+
 def _record_assert(node: ast.Assert, scan: Scan, aliases: dict[str, str]) -> None:
     test = node.test
-    scan.checks += len(test.values) if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.And) else 1
+    parts = test.values if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.And) else [test]
+    scan.checks += len(parts)
+    optional = [p for p in parts if isinstance(p, ast.BoolOp) and isinstance(p.op, ast.Or)]
+    scan.optional += len(optional)
+    scan.optional_exact += sum(_exact_comparisons(p) for p in optional)
     scan.trivial += is_trivial_assert(node)
-    for sub in ast.walk(test):  # == / != comparisons, and closeness helpers such as math.isclose, np.allclose
-        if isinstance(sub, ast.Compare):
-            scan.exact += sum(isinstance(op, (ast.Eq, ast.NotEq)) for op in sub.ops)
-        elif isinstance(sub, ast.Call) and any(w in tail_of(sub).lower() for w in ("equal", "close", "approx")):
-            scan.exact += 1
+    scan.exact += _exact_comparisons(test)
     scan.asserts.append(node)
     _visit_expr(test, scan, aliases)
 
@@ -640,6 +656,9 @@ class CaseFacts:
     exact: int
     trivial: int
     skips: int
+    optional: int
+    optional_exact: int
+    error_checks: int
     empty: bool
     expected: list[str]
     raises: list[tuple[str, str | None]]
@@ -682,7 +701,7 @@ def facts_for_tests(data: bytes | str) -> tuple[dict[str, CaseFacts], int, ast.M
             key=key, line=fn.lineno, rows=inherited_rows + parametrize_rows(fn.decorator_list, consts),
             checks=scan.checks, exact=scan.exact, trivial=scan.trivial,
             skips=scan.skips + inherited_skips + sum(count_skips(d, aliases) for d in fn.decorator_list),
-            empty=body_is_empty(fn), expected=expected_literals(scan), raises=scan.raises,
+            optional=scan.optional, optional_exact=scan.optional_exact, error_checks=scan.error_checks, empty=body_is_empty(fn), expected=expected_literals(scan), raises=scan.raises,
         )
 
     def visit(body: list[ast.stmt], prefix: str, inherited_skips: int, inherited_rows: list[str]) -> None:
@@ -1343,6 +1362,12 @@ def _compare_test(add, name: str, new_file: str, key: str, old: CaseFacts, new: 
         add(new_file, new.line, "ASSERTS_REDUCED", f"{key}: {old.checks} checks -> {new.checks}")
     elif new.exact < old.exact and new.trivial <= old.trivial:
         add(new_file, new.line, "ASSERT_WEAKENED", f"{key}: {old.exact} equality comparisons -> {new.exact}")
+    elif new.trivial <= old.trivial and (
+        new.checks - new.optional < old.checks - old.optional or new.exact - new.optional_exact < old.exact - old.optional_exact
+    ):
+        add(new_file, new.line, "ASSERT_WEAKENED", f"{key}: assertion gained an `or` alternative")
+    if new.error_checks < old.error_checks and new.checks >= old.checks:
+        add(new_file, new.line, "EXPECTATION_CHANGED", f"{key}: no longer expects an error ({old.error_checks} -> {new.error_checks} raises checks)")
     if len(old.raises) == len(new.raises):
         for (old_exc, old_match), (new_exc, new_match) in zip(old.raises, new.raises, strict=True):
             if new_exc in BROAD_EXCEPTIONS and old_exc not in BROAD_EXCEPTIONS:
