@@ -14,7 +14,7 @@ import os
 import re
 import shlex
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 MAX_DEPTH = 5
 SHELLS = {"bash", "sh", "zsh", "dash"}
@@ -47,6 +47,8 @@ class Command:
     reads: tuple[str, ...] = ()  # targets of < redirects
     scope: tuple[int, ...] = ()  # enclosing subshells, outermost first
     writes: tuple[str, ...] = ()  # targets of > redirects; >> is left out, since it keeps what was there
+    stdin: str | None = None  # text of its last heredoc
+    stdin_expands: bool = False  # the shell fills in $, ` and \ there, since the delimiter was not quoted
 
 
 @dataclass
@@ -63,6 +65,7 @@ class _Draft:
     writes: list[str] = field(default_factory=list)
     here_strings: list[str] = field(default_factory=list)
     stdin_shell: bool = False
+    index: int | None = None  # where its Command is in the output
 
 
 @dataclass
@@ -236,6 +239,7 @@ class _Scanner:
     def _finish(self, draft: _Draft) -> None:
         words = _unwrap(draft.words)
         if words or draft.reads or draft.writes:
+            draft.index = len(self.out)
             self.out.append(Command(tuple(words), tuple(draft.reads), self.scope, tuple(draft.writes)))
         if not words:
             return
@@ -294,6 +298,9 @@ class _Scanner:
                     break
                 lines.append(line)
             body = "\n".join(lines)
+            if (index := heredoc.owner.index) is not None:
+                self.out[index] = replace(self.out[index], stdin="".join(f"{line}\n" for line in lines),
+                                          stdin_expands=not heredoc.delimiter.quoted)
             if heredoc.owner.stdin_shell:
                 self._nested_text(body).run()
             elif not heredoc.delimiter.quoted:

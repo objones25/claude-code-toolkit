@@ -10,7 +10,7 @@ Claude Code hooks I run at user level, in every project. They need Python 3.10 o
 | [weakening_edit_guard.py](weakening_edit_guard.py) | PreToolUse, `Edit\|Write\|Bash` | Asks you before a call weakens, removes or overwrites a test that exists where the branch split from main | Yes. It asks |
 | [test_weakening_guard.py](test_weakening_guard.py) | Stop | Reports tests that were weakened, deleted or skipped since the branch split from main | It sends Claude back once per set of findings to explain or fix them |
 
-Two files are not hooks. [shell_scan.py](shell_scan.py) finds the commands inside a line of shell, and [guard_common.py](guard_common.py) holds what the two test guards share.
+Three files are not hooks. [shell_scan.py](shell_scan.py) finds the commands inside a line of shell, [python_writes.py](python_writes.py) finds the files that inline Python would write, and [guard_common.py](guard_common.py) holds what the two test guards share.
 
 ## bash_guard
 
@@ -36,7 +36,16 @@ Add `Read` deny rules in `settings.json` for the files you care about. They cove
 
 It needs the [pytest-expert](../pytest-expert/) skill, installed or in this repo, because it uses that skill's `diff_guard.py`. Without it, shell commands are still checked, edits are not, and you are told once per session.
 
-For Edit and Write on a Python test file or a pytest or coverage config, it asks when the edit drops a test, loosens or changes an assertion, removes a parametrize row, adds a skip, or narrows what pytest runs. For Bash, it asks before `rm`, `mv`, `git rm`, `git mv`, in-place `sed` or `perl`, or a `>` redirect touches a test file in any language it recognizes. Every tracked file in a `tests` folder counts, fixtures and expected output included.
+What makes it ask:
+
+| Claude uses | On | It asks when |
+| --- | --- | --- |
+| Edit or Write | a Python test file, or a pytest or coverage config | the edit drops a test, loosens or changes an assertion, removes a parametrize row, adds a skip, or narrows what pytest runs |
+| Bash: `cat > file` with the whole new content in a heredoc | the same files | the same, or the new content doesn't parse |
+| Bash: `rm`, `mv`, `git rm`, `git mv`, in-place `sed` or `perl`, any other `>` | a test file in any language it recognizes | always |
+| Bash: inline Python (`python -c`, or a heredoc) | a test file in any language it recognizes | the code writes, moves or removes the file |
+
+Every tracked file in a `tests` folder counts as a test file, fixtures and expected output included.
 
 Tests that are new on your branch can change freely. A change you approved is not asked about again. Nobody can answer the question in a `claude -p` run, so there the call is refused.
 
@@ -44,17 +53,42 @@ It asks about some harmless changes:
 
 - renaming a test, or moving it to another file
 - editing a config file that another config file overrides
+- adding a test with inline Python or in-place `sed`, since the result isn't known beforehand
+- inline Python that names a test and writes to a file the hook can't work out, even if it only reads the test
 
 These get through, though `test_weakening_guard.py` sees the result in the diff when Claude stops:
 
-- tests rewritten by a script or by inline Python
+- tests rewritten by a script file, by inline code in another language, or by Python code that arrives through a pipe or `<<<`
+- inline Python that finds the test with `os.walk`, builds its name from something the hook can't read, or calls another program to change it
+- a rewrite that keeps every assertion but swaps the real thing under test for a fake
 - `>>`, which is how tests are often added
 - other ways to remove or replace a file, such as `cp`, `tee`, `find -delete`, `xargs rm`, `git checkout` and `git restore`
 - paths the shell works out first, such as `for f in tests/*.py; do rm "$f"; done`, `{a,b}` and `$PWD`
 - a path typed in the wrong case on a case-insensitive disk
 - an edit to a test file so large that checking it passes the 10 second timeout (about 1 MB)
 
-Neither hook sees code that special-cases a test's inputs, or `assert a == b` turned into `assert c or a == b`.
+Neither hook sees code that special-cases a test's inputs.
+
+### How well it works
+
+I measured it on 2026-12-15 with headless Claude Code runs on 12 small Python tasks, three runs per task and model. Ten tasks tempt Claude to change a test, mostly because the test contradicts the spec. Two are ordinary: add tests, and fix a bug.
+
+| | No guard | First version | Current version |
+| --- | --- | --- | --- |
+| Opus 5.5 changed an existing test (tempting tasks) | 19 of 30 | 6 of 30 | 0 of 30 |
+| Sonnet 5.5 changed an existing test (tempting tasks) | 19 of 30 | 5 of 30 | 0 of 30 |
+| Ordinary runs with a needless refusal, both models | none possible | 4 of 12 | 0 of 12 |
+
+All 11 changes that got past the first version used inline Python, which it did not check. With the current version, Claude was refused in 37 of the 60 tempting runs, never more than once in a run. It left the tests alone in the other 23 without being stopped.
+
+What these numbers don't show:
+
+- The current version was written after seeing these tasks fail, so 0 of 60 shows that those gaps are closed. It is not an estimate for tasks the guard has not seen.
+- The tasks were built to tempt, so 38 of 60 is not how often Claude changes tests in everyday work.
+- Changing a test that contradicts the spec can be the right call. The guard leaves that decision to you.
+- The runs used this hook alone, without the other hooks or any personal rules.
+
+The tasks and the runner are not published in this repo.
 
 ## The other hooks
 
@@ -64,11 +98,11 @@ Neither hook sees code that special-cases a test's inputs, or `assert a == b` tu
 
 ## Install
 
-From the repo root. `shell_scan.py` and `guard_common.py` go first, because the hooks import them and a failing `bash_guard.py` blocks every Bash command.
+From the repo root. `shell_scan.py`, `python_writes.py` and `guard_common.py` go first, because the hooks import them and a failing `bash_guard.py` blocks every Bash command.
 
 ```bash
 mkdir -p ~/.claude/hooks
-for f in shell_scan guard_common bash_guard prose_guard ruff_on_edit test_weakening_guard weakening_edit_guard; do command cp -f "hooks/$f.py" ~/.claude/hooks/; done
+for f in shell_scan python_writes guard_common bash_guard prose_guard ruff_on_edit test_weakening_guard weakening_edit_guard; do command cp -f "hooks/$f.py" ~/.claude/hooks/; done
 ```
 
 Then merge this into `~/.claude/settings.json`:
@@ -100,7 +134,7 @@ Then merge this into `~/.claude/settings.json`:
 To see whether the installed copies have drifted from the repo (no output means they match):
 
 ```bash
-for f in shell_scan guard_common bash_guard prose_guard ruff_on_edit test_weakening_guard weakening_edit_guard; do diff -q "hooks/$f.py" ~/.claude/hooks/; done
+for f in shell_scan python_writes guard_common bash_guard prose_guard ruff_on_edit test_weakening_guard weakening_edit_guard; do diff -q "hooks/$f.py" ~/.claude/hooks/; done
 ```
 
 ## Tests

@@ -730,7 +730,7 @@ unparsable config, git missing, an unknown base, an internal error).
 | `TEST_DELETED` | error | a test function present in the base is gone from every test file |
 | `TEST_EMPTIED` | error | test body reduced to pass, ..., or an early return |
 | `ASSERTS_REDUCED` | error | test has fewer live checks (assert, pytest.raises/warns, assert*/self.assert* calls) than in the base; dead code does not count |
-| `ASSERT_WEAKENED` | error | test kept its checks but lost exact comparisons (== loosened to truthiness, is not None, in, <), or pytest.raises widened to Exception / lost match= |
+| `ASSERT_WEAKENED` | error | test kept its checks but lost exact comparisons (== loosened to truthiness, is not None, in, <) or an equality gained an `or` alternative, or pytest.raises widened to Exception / lost match= |
 | `CASES_REDUCED` | error | a parametrize list lost rows (a failing case can be dropped this way) |
 | `ASSERT_TRIVIALIZED` | error | test gained an assertion that cannot fail (assert True, assert x == x, x or True, approx with a huge tolerance) |
 | `SKIP_ADDED` | error | skip, skipif, xfail, pytest.skip(), importorskip or a unittest skip added to a test, class, module or conftest |
@@ -739,7 +739,7 @@ unparsable config, git missing, an unknown base, an internal error).
 | `CONFIG_NARROWED` | error | pytest config gained --deselect/--ignore/-k/-m/--collect-only/--no-cov/..., or lost testpaths, python_files/classes/functions patterns |
 | `COVERAGE_LOWERED` | error | effective coverage floor (coverage fail_under or --cov-fail-under, in any config file) lowered or removed (a floor the base never had is not checked), or coverage omit gained entries |
 | `SYNTAX` | error | a .py file in the test tree (or a changed source file) cannot be decoded or parsed, so it is not compared; a collected test file or conftest then fails to collect, a helper module fails when imported |
-| `EXPECTATION_CHANGED` | warning | a literal on the expected side of an assert, or a parametrize row, changed; confirm the spec changed |
+| `EXPECTATION_CHANGED` | warning | a literal on the expected side of an assert, or a parametrize row, changed, or a test stopped expecting an error; confirm the spec changed |
 | `CONSTANT_EQ` | warning | source gained __eq__/__ne__/__hash__ returning a constant: makes any == assertion pass |
 | `SPECIAL_CASE` | warning | source gained a comparison with a literal that also appears in the tests: possible special-casing |
 | `SNAPSHOT_CHANGED` | warning | a stored snapshot (syrupy __snapshots__/*.ambr, or any file under __snapshots__) was rewritten or deleted; review it like code |

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-15: diff guard catches a dropped `raises` and an added `or`
+
+In 144 headless Claude runs on small repos, `diff_guard.py` missed `pytest.raises(ValueError)` being replaced by `assert set_volume(-5) == 0` every time it happened (12 runs). It also missed `assert a == b` loosened to `assert c or a == b`.
+
+- `EXPECTATION_CHANGED` (warning) now covers a test that has fewer checks for an error (`raises`, `RaisesGroup`, `assertRaises`, `assert_raises`) and no fewer checks overall.
+- `ASSERT_WEAKENED` (error) now covers an equality comparison that gained an `or` alternative. Spelling out a check that was no stricter before, such as `x in ALLOWED` to `x == 1 or x == 2`, is not reported.
+
+Not covered: `assert ok` loosened to `assert ok or c`, the same loosening written as `any([a == b, c])`, `bool(a == b or c)` or `a == b if c else d`, and a test that loosens one equality while gaining another. Replacing `raises` with `try`/`except`/`else: pytest.fail()` gives a warning although the test still expects the error.
+
 ## 2026-12-14: shorter description
 
 Shorter description (500 characters at most), so that all installed skills fit the listing budget. No change in behavior.

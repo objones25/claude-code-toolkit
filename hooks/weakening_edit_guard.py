@@ -10,12 +10,14 @@ the user already approved is not asked about again, and small steps still add up
 It never denies. If diff_guard is missing or this script fails, the edit goes through and the
 user is told once per session; test_weakening_guard.py checks again when Claude stops.
 
-For Bash it asks before rm, mv, git rm, git mv, in-place sed or perl, or a > redirect touches a
-test file, in any language, that exists both on disk and at the base.
+For Bash it asks before rm, mv, git rm, git mv, in-place sed or perl, a > redirect, or inline Python
+touches a test file, in any language, that exists both on disk and at the base. When `cat > file`
+has the whole new content in a heredoc, it is compared like a Write.
 """
 from __future__ import annotations
 
 import ast
+import fnmatch
 import glob
 import json
 import os
@@ -39,10 +41,14 @@ from guard_common import (
     load_diff_guard,
     once_per_session,
 )
+from python_writes import written_paths
 from shell_scan import Command, DepthError, ScanError, rough_scan, scan
 
 HOOK = "weakening-edit-guard"
 IN_PLACE = re.compile(r"--in-place|-[nErsuzplaw0]*i")  # sed and perl, alone or after other short options
+
+PYTHON = re.compile(r"python[\d.]*")
+RUNNERS = ("uv", "poetry", "pdm")  # `uv run python -`
 
 
 def after_edit(tool: str, tool_input: dict, before: bytes | None) -> bytes | None:
@@ -131,10 +137,51 @@ def full_path(word: str, cwd: str) -> str:
     return os.path.join(cwd, os.path.expanduser(use_tilde(word)))
 
 
+def new_content(item: Command) -> str | None:
+    """What `cat > file` with a heredoc writes, or None when the text doesn't say."""
+    if item.words not in (("cat",), ("cat", "-")) or item.reads or len(item.writes) != 1 or item.stdin is None:
+        return None
+    if item.stdin_expands and re.search(r"[$`\\]", item.stdin):
+        return None
+    return item.stdin
+
+
+def inline_python(item: Command) -> tuple[str, tuple[str, ...]] | None:
+    """The script and its arguments, when the command gives Python its code directly."""
+    words = item.words
+    start = next((i for i, w in enumerate(words) if PYTHON.fullmatch(os.path.basename(w))), None)
+    if start is None or (start > 0 and os.path.basename(words[0]) not in RUNNERS):
+        return None
+    rest = list(words[start + 1:])
+    while rest and rest[0] != "-":
+        option = rest.pop(0)
+        if not option.startswith("-") or option.endswith("m"):
+            return None  # a script file or a module
+        if not option.startswith("--") and option.endswith("c"):
+            return (rest[0], tuple(rest[1:])) if rest else None
+        if option in ("-X", "-W"):
+            del rest[:1]
+    return None if item.stdin is None else (item.stdin, tuple(rest[1:]))
+
+
+def python_paths(script: str, arguments: tuple[str, ...], cwd: str) -> Iterator[str]:
+    written = written_paths(script, arguments)
+    yield from (full_path(path, cwd) for path in written.folders)
+    for path in written.files:
+        if not os.path.isdir(full_path(path, cwd)):  # copying into a folder leaves its other files alone
+            yield full_path(path, cwd)
+    for path in written.guesses:  # any string at all, so only a file's exact name means something
+        if os.path.isfile(full_path(path, cwd)):
+            yield glob.escape(full_path(path, cwd))
+
+
 def paths_changed(item: Command, cwd: str) -> Iterator[str]:
     """Paths, possibly with globs, that may name a file the command removes, moves or overwrites."""
     for word in item.writes:
         yield full_path(word, cwd)  # the shell opens these, so `git -C` doesn't apply
+    if (python := inline_python(item)) is not None:
+        yield from python_paths(*python, cwd)
+        return
     call = parse_git(item.words, cwd)
     words, cwd = (call.args, call.cwd) if call else (list(item.words), cwd)
     if not words:
@@ -150,9 +197,21 @@ def paths_changed(item: Command, cwd: str) -> Iterator[str]:
         yield from paths
 
 
+def tracked_below(pattern: str) -> list[str]:
+    """Files git tracks that a recursive glob matches. Walking the disk could mean all of node_modules."""
+    top, _, rest = pattern.partition("**")
+    folder = nearest_folder(Path(top))
+    listing = git(str(folder), "ls-files", "-z", "--", ".") or ""
+    name = os.path.basename(rest) or "*"
+    return [os.path.join(folder, f) for f in listing.split("\0") if f and fnmatch.fnmatch(os.path.basename(f), name)]
+
+
 def on_disk(path: str) -> list[Path]:
     """Existing paths this stands for. The last part is not resolved: rm removes a link, not its target."""
-    matches = glob.glob(path) if glob.has_magic(path) else [path]
+    if "**" in path:
+        matches = tracked_below(path)
+    else:
+        matches = glob.glob(path) if glob.has_magic(path) else [path]
     found = (Path(os.path.normpath(match)) for match in matches if os.path.lexists(match))
     return [p.parent.resolve() / p.name for p in found]
 
@@ -175,6 +234,22 @@ def tests_at_base(paths: list[Path]) -> Iterator[tuple[str, str]]:
                 yield found, label
 
 
+def check_rewrite(item: Command, cwd: str) -> tuple[bool, str | None]:
+    """Whether the command is a rewrite that can be compared like a Write, and why to ask about it."""
+    content = new_content(item)
+    if content is None:
+        return False, None
+    path = full_path(item.writes[0], cwd)
+    if not is_python_check(path):
+        return False, None
+    try:
+        if not parses(load_diff_guard(), path, content.encode("utf-8", "surrogateescape")):
+            return False, None  # nothing to compare, and the old tests are gone
+        return True, check_file("Write", {"file_path": path, "content": content})
+    except DetectorUnavailable:
+        return False, None
+
+
 def check_command(command: str, cwd: str) -> str | None:
     """Why the user should look at this command, or None."""
     try:
@@ -190,17 +265,24 @@ def check_command(command: str, cwd: str) -> str | None:
             shells[scope] = shell_for(scope[:-1]).copy()
         return shells[scope]
 
+    reasons: list[str] = []
     paths: list[Path] = []
     for item in commands:
         shell = shell_for(item.scope)
         if item.words[:1] == ("cd",):
             change_folder(item.words, shell)
             continue
+        compared, reason = check_rewrite(item, shell.cwd)
+        if reason:
+            reasons.append(reason)
+        if compared:
+            continue
         for path in paths_changed(item, shell.cwd):
             paths += on_disk(path)
     names = dict(tests_at_base(paths))
     label = next(iter(names.values()), "")
-    return explain(f"This command removes, moves or overwrites tests that exist at the base ({label}):", list(names))
+    touched = explain(f"This command removes, moves or overwrites tests that exist at the base ({label}):", list(names))
+    return "\n\n".join([*reasons, touched] if touched else reasons) or None
 
 
 def explain(title: str, lines: list[str]) -> str | None:

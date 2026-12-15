@@ -129,6 +129,26 @@ def test_rough_scan_never_raises(text):
     assert isinstance(rough_scan(text), list)
 
 
+@pytest.mark.parametrize(("text", "stdin", "expands"), [
+    ("cat > f <<'E'\na $b\nE\nls", "a $b\n", False),
+    ("cat > f <<E\na $b\nE", "a $b\n", True),
+    ("cat <<'E' > f && ls\na\n\nb\nE", "a\n\nb\n", False),
+    ("cat <<-'E'\n\ta\n\tE", "a\n", False),
+    ("cat <<'E'\nE", "", False),
+    ("cat <<'A' <<'B'\n1\nA\n2\nB", "2\n", False),  # the last redirect wins
+    ("cat <<< 'x'", None, False),
+    ("cat f", None, False),
+])
+def test_heredoc_text(text, stdin, expands):
+    command = scan(text)[0]
+    assert (command.stdin, command.stdin_expands) == (stdin, expands)
+
+
+def test_heredoc_text_belongs_to_its_own_command():
+    found = scan("a <<'A'; b; c <<'C'\n1\nA\n3\nC\nd")
+    assert [(c.words[0], c.stdin) for c in found] == [("a", "1\n"), ("b", None), ("c", "3\n"), ("d", None)]
+
+
 @pytest.mark.parametrize(("text", "writes"), [
     ("echo x > tests/test_a.py", ("tests/test_a.py",)),
     ("echo x >| a.py", ("a.py",)),
