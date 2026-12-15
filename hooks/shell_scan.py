@@ -46,6 +46,7 @@ class Command:
     words: tuple[str, ...]  # quotes resolved; keywords, assignments and wrappers removed
     reads: tuple[str, ...] = ()  # targets of < redirects
     scope: tuple[int, ...] = ()  # enclosing subshells, outermost first
+    writes: tuple[str, ...] = ()  # targets of > redirects; >> is left out, since it keeps what was there
 
 
 @dataclass
@@ -59,6 +60,7 @@ class _Draft:
     """A command being read. `stdin_shell` is set once it is known to run its stdin as a script."""
     words: list[_Word] = field(default_factory=list)
     reads: list[str] = field(default_factory=list)
+    writes: list[str] = field(default_factory=list)
     here_strings: list[str] = field(default_factory=list)
     stdin_shell: bool = False
 
@@ -233,8 +235,8 @@ class _Scanner:
 
     def _finish(self, draft: _Draft) -> None:
         words = _unwrap(draft.words)
-        if words or draft.reads:
-            self.out.append(Command(tuple(words), tuple(draft.reads), self.scope))
+        if words or draft.reads or draft.writes:
+            self.out.append(Command(tuple(words), tuple(draft.reads), self.scope, tuple(draft.writes)))
         if not words:
             return
         name = os.path.basename(words[0])
@@ -269,6 +271,8 @@ class _Scanner:
             draft.here_strings.append(target.text)
         elif kind in ("<", "<>"):
             draft.reads.append(target.text)
+        elif kind in (">", ">|"):
+            draft.writes.append(target.text)
 
     def _skip_blanks(self) -> None:
         while self._peek() and self._peek() in " \t":

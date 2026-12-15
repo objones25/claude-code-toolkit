@@ -127,3 +127,16 @@ def test_rough_scan_still_finds_commands():
 @pytest.mark.parametrize("text", ["", "'", "<<", "$(", "\\", "\x00"])
 def test_rough_scan_never_raises(text):
     assert isinstance(rough_scan(text), list)
+
+
+@pytest.mark.parametrize(("text", "writes"), [
+    ("echo x > tests/test_a.py", ("tests/test_a.py",)),
+    ("echo x >| a.py", ("a.py",)),
+    ("make &> out.log", ("out.log",)),
+    ("> a.py", ("a.py",)),
+    ("cat > 'a b.py' <<'EOF'\nx > y\nEOF", ("a b.py",)),
+    ("echo x >> a.py", ()),
+    ("make 2>&1", ()),
+])
+def test_write_targets(text, writes):
+    assert scan(text)[0].writes == writes
