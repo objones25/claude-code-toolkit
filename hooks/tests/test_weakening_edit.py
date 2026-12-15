@@ -169,6 +169,14 @@ def test_approved_change_is_not_asked_again(project, run_hook):
     assert silent(run_hook(HOOK, edit(path, "import pytest\n", "import pytest\nimport math\n")))
 
 
+def test_prompt_leaves_out_changes_already_on_disk(project, run_hook):
+    path = project / "tests/test_f.py"
+    path.write_text(BASE.replace("== 4", "== 5"))
+    reason = asked(run_hook(HOOK, edit(path, "ValueError", "Exception")))
+    assert "test_r" in reason
+    assert "test_f:" not in reason
+
+
 def test_partly_restoring_a_test_is_silent(project, run_hook):
     path = project / "tests/test_f.py"
     path.write_text(BASE.replace("    assert f(3) == 9\n    assert f(5) == 25\n", ""))
@@ -203,6 +211,104 @@ def test_config_names_match_diff_guard():
     detector = guard_common.load_diff_guard()
     assert detector is not None
     assert weakening_edit_guard.CONFIG_FILES == detector.CONFIG_FILES
+
+
+# ---------- shell commands ----------
+
+
+def bash(cwd: Path, command: str) -> dict:
+    return {"tool_name": "Bash", "session_id": "s", "cwd": str(cwd), "tool_input": {"command": command}}
+
+
+@pytest.mark.parametrize("command", [
+    "rm tests/test_a.py",
+    "rm -rf tests",
+    "rm tests/test_*.py",
+    "git rm -q tests/test_a.py",
+    "git -C tests rm test_a.py",
+    "mv tests/test_a.py /tmp/x",
+    "git mv tests/test_a.py old.py",
+    "cd tests && rm test_a.py",
+    "(cd tests; rm test_a.py)",
+    "bash -c 'rm tests/test_a.py'",
+    "sed -i '' 's/==/!=/' tests/test_a.py",
+    "sed -Ei.bak 's/1/2/' tests/test_a.py",
+    "sed --in-place 's/1/2/' tests/test_a.py",
+    "perl -pi -e 's/1/2/' tests/test_a.py",
+    "echo pass > tests/test_a.py",
+    "cat > tests/test_a.py <<'EOF'\npass\nEOF",
+])
+def test_asks_before_a_command_changes_a_test(project, run_hook, command):
+    assert "tests/test_a.py" in asked(run_hook(HOOK, bash(project, command)))
+
+
+def test_commands_on_tests_in_other_languages_ask(project, run_hook):
+    assert "src/app.test.ts" in asked(run_hook(HOOK, bash(project, "rm src/app.test.ts")))
+
+
+@pytest.mark.parametrize("command", [
+    "pytest tests/",
+    "cat tests/test_a.py",
+    "rm -rf .pytest_cache",
+    "rm tests/test_new.py",
+    "rm tests/test_gone.py",
+    "rm src/app.py",
+    "(cd tests); rm test_a.py",
+    "sed -n 1,5p tests/test_a.py",
+    "sed -e 's/i/j/' tests/test_a.py",
+    "echo x >> tests/test_a.py",
+    "echo 'rm tests/test_a.py'",
+    "git diff tests/test_a.py > out.txt",
+    "rm 'unclosed",
+])
+def test_other_commands_are_silent(project, run_hook, command):
+    (project / "tests/test_new.py").write_text(NEW_TEST)  # on disk, not at the base
+    (project / ".pytest_cache").mkdir()
+    assert silent(run_hook(HOOK, bash(project, command)))
+
+
+def test_test_already_removed_is_not_asked_about(project, run_hook):
+    (project / "tests/test_a.py").unlink()
+    assert silent(run_hook(HOOK, bash(project, "rm -f tests/test_a.py")))
+
+
+def test_command_outside_a_repo_is_silent(run_hook, tmp_path):
+    (tmp_path / "test_loose.py").write_text(BASE)
+    assert silent(run_hook(HOOK, bash(tmp_path, "rm test_loose.py")))
+
+
+def test_deleting_a_whole_repo_is_silent(project, run_hook):
+    assert silent(run_hook(HOOK, bash(project.parent, f"rm -rf {project.name}")))
+
+
+def test_removing_a_link_to_a_folder_is_silent(project, run_hook, tmp_path):
+    (tmp_path / "elsewhere").mkdir()
+    (project / "data").symlink_to(tmp_path / "elsewhere")
+    (tmp_path / "link").symlink_to(project / "tests")
+    assert silent(run_hook(HOOK, bash(project, "rm data")))
+    assert silent(run_hook(HOOK, bash(tmp_path, "rm link")))
+
+
+def test_many_files_take_few_git_calls(project, monkeypatch):
+    for i in range(30):
+        (project / f"tests/test_many{i}.py").write_text(NEW_TEST)
+    calls = []
+
+    def counted(*args):
+        calls.append(args)
+        return guard_common.git(*args)
+
+    monkeypatch.setattr(weakening_edit_guard, "git", counted)
+    assert "tests/test_a.py" in weakening_edit_guard.check(bash(project, "rm tests/test_*.py"))
+    assert len(calls) <= 5
+
+
+def test_harmless_command_does_no_git_work(project, monkeypatch):
+    def boom(*_args):
+        raise AssertionError("no git call is needed")
+
+    monkeypatch.setattr(weakening_edit_guard, "git", boom)
+    assert weakening_edit_guard.check(bash(project, "ls tests && pytest -q > /dev/null")) is None
 
 
 # ---------- when the guard can't work ----------

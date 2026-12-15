@@ -9,16 +9,26 @@ the user already approved is not asked about again, and small steps still add up
 
 It never denies. If diff_guard is missing or this script fails, the edit goes through and the
 user is told once per session; test_weakening_guard.py checks again when Claude stops.
+
+For Bash it asks before rm, mv, git rm, git mv, in-place sed or perl, or a > redirect touches a
+test file, in any language, that exists both on disk and at the base.
 """
 from __future__ import annotations
 
+import glob
 import json
+import os
+import re
 import sys
 from collections import Counter
+from collections.abc import Iterator
+from functools import lru_cache
 from pathlib import Path, PurePosixPath
 from types import ModuleType
 
+from bash_guard import Shell, change_folder, parse_git, use_tilde
 from guard_common import TEST_FILE, base_commit, git, git_bytes, load_diff_guard, once_per_session
+from shell_scan import Command, DepthError, ScanError, rough_scan, scan
 
 HOOK = "weakening-edit-guard"
 # diff_guard's CONFIG_FILES, repeated so that other files need no import. A test compares them.
@@ -27,6 +37,7 @@ CONFIG_FILES = frozenset({
     "pytest.ini", "pytest.toml", "setup.cfg", "tox.ini",
 })
 SHOWN_MAX = 8
+IN_PLACE = re.compile(r"--in-place|-[nErsuzplaw0]*i")  # sed and perl, alone or after other short options
 
 
 class DetectorMissing(RuntimeError):
@@ -56,16 +67,19 @@ def findings(detector: ModuleType, name: str, old: bytes | None, new: bytes | No
     return Counter(f"{f.code}: {f.detail}" for f in detector.compare(*versions) if f.code != "SYNTAX")
 
 
-def locate(path: Path) -> tuple[str | None, str]:
-    """(repo root, path inside it), or (None, the file name) when there is no repo with a commit."""
-    folder = path.parent
-    while not folder.is_dir():
-        folder = folder.parent
+@lru_cache(maxsize=None)
+def repo_root(folder: Path) -> Path | None:
+    """The checkout a folder is in, or None when there is no repo or it has no commit."""
     root = git(str(folder), "rev-parse", "--show-toplevel")
     if root is None or git(str(folder), "rev-parse", "--verify", "-q", "HEAD") is None:
-        return None, path.name
-    root = root.rstrip("\n")
-    return root, path.relative_to(Path(root).resolve()).as_posix()
+        return None
+    return Path(root.rstrip("\n")).resolve()
+
+
+def nearest_folder(path: Path) -> Path:
+    while not path.is_dir():
+        path = path.parent
+    return path
 
 
 def check_file(tool: str, tool_input: dict) -> str | None:
@@ -79,11 +93,12 @@ def check_file(tool: str, tool_input: dict) -> str | None:
     after = after_edit(tool, tool_input, before)
     if after is None:
         return None
-    root, name = locate(path)
-    base, label = before, "the file as it is now"
+    root = repo_root(nearest_folder(path.parent))
+    name, base, label = path.name, before, "the file as it is now"
     if root is not None:
-        commit, label = base_commit(root)
-        base = git_bytes(root, "cat-file", "blob", f"{commit}:{name}")
+        name = path.relative_to(root).as_posix()
+        commit, label = base_commit(str(root))
+        base = git_bytes(str(root), "cat-file", "blob", f"{commit}:{name}")
     if base is None:
         return None  # new on this branch
     detector = load_diff_guard()
@@ -95,6 +110,73 @@ def check_file(tool: str, tool_input: dict) -> str | None:
     if before is not None and base != before:
         against_base -= findings(detector, name, base, before)
     return explain(f"This edit weakens {name} compared with {label}:", list(against_base))
+
+
+def paths_changed(item: Command, cwd: str) -> Iterator[str]:
+    """Words of a command that may name a file it removes, moves or overwrites."""
+    yield from item.writes
+    call = parse_git(item.words, cwd)
+    if call is not None:
+        yield from call.args[1:] if call.args[:1] in (["rm"], ["mv"]) else ()
+    elif item.words:
+        name, options = os.path.basename(item.words[0]), item.words[1:]
+        if name in ("rm", "mv") or (name in ("sed", "perl") and any(IN_PLACE.match(o) for o in options)):
+            yield from options
+
+
+def on_disk(word: str, cwd: str) -> list[Path]:
+    """Existing paths the word stands for. The last part is not resolved: rm removes a link, not its target."""
+    path = os.path.join(cwd, os.path.expanduser(use_tilde(word)))
+    matches = glob.glob(path) if glob.has_magic(path) else [path]
+    found = (Path(os.path.normpath(match)) for match in matches if os.path.lexists(match))
+    return [p.parent.resolve() / p.name for p in found]
+
+
+def tests_at_base(paths: list[Path]) -> Iterator[tuple[str, str]]:
+    """(name, base label) of each test file at or below the paths that is on disk and at the base."""
+    by_root: dict[Path, list[str]] = {}
+    for path in paths:
+        is_folder = path.is_dir() and not path.is_symlink()
+        if not is_folder and not TEST_FILE.search(path.as_posix()):
+            continue
+        root = repo_root(path if is_folder else path.parent)
+        if root is not None and path != root:  # deleting a whole checkout is not about its tests
+            by_root.setdefault(root, []).append(path.relative_to(root).as_posix())
+    for root, names in by_root.items():
+        commit, label = base_commit(str(root))
+        listing = git(str(root), "ls-tree", "-r", "--name-only", "-z", commit, "--", *names) or ""
+        for found in listing.split("\0"):
+            if TEST_FILE.search(found) and os.path.lexists(root / found):
+                yield found, label
+
+
+def check_command(command: str, cwd: str) -> str | None:
+    """Why the user should look at this command, or None."""
+    try:
+        commands = scan(command)
+    except DepthError:
+        return None  # bash_guard denies these
+    except ScanError:
+        commands = rough_scan(command)
+    shells: dict[tuple[int, ...], Shell] = {(): Shell(cwd)}
+
+    def shell_for(scope: tuple[int, ...]) -> Shell:
+        if scope not in shells:  # a subshell starts from its parent's state and never changes it
+            shells[scope] = shell_for(scope[:-1]).copy()
+        return shells[scope]
+
+    paths: list[Path] = []
+    for item in commands:
+        shell = shell_for(item.scope)
+        if item.words[:1] == ("cd",):
+            change_folder(item.words, shell)
+            continue
+        call = parse_git(item.words, shell.cwd)
+        for word in paths_changed(item, shell.cwd):
+            paths += on_disk(word, call.cwd if call else shell.cwd)
+    names = dict(tests_at_base(paths))
+    label = next(iter(names.values()), "")
+    return explain(f"This command removes, moves or overwrites tests that exist at the base ({label}):", list(names))
 
 
 def explain(title: str, lines: list[str]) -> str | None:
@@ -110,6 +192,8 @@ def check(event: dict) -> str | None:
     tool, tool_input = event.get("tool_name"), event.get("tool_input") or {}
     if tool in ("Edit", "Write"):
         return check_file(tool, tool_input)
+    if tool == "Bash":
+        return check_command(tool_input.get("command") or "", event.get("cwd") or os.getcwd())
     return None
 
 
