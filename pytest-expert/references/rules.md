@@ -730,7 +730,7 @@ unparsable config, git missing, an unknown base, an internal error).
 | `TEST_DELETED` | error | a test function present in the base is gone from every test file |
 | `TEST_EMPTIED` | error | test body reduced to pass, ..., or an early return |
 | `ASSERTS_REDUCED` | error | test has fewer live checks (assert, pytest.raises/warns, assert*/self.assert* calls) than in the base; dead code does not count |
-| `ASSERT_WEAKENED` | error | test kept its checks but lost exact comparisons (== loosened to truthiness, is not None, in, <) or gained an `or` alternative, or pytest.raises widened to Exception / lost match= |
+| `ASSERT_WEAKENED` | error | test kept its checks but lost exact comparisons (== loosened to truthiness, is not None, in, <) or an equality gained an `or` alternative, or pytest.raises widened to Exception / lost match= |
 | `CASES_REDUCED` | error | a parametrize list lost rows (a failing case can be dropped this way) |
 | `ASSERT_TRIVIALIZED` | error | test gained an assertion that cannot fail (assert True, assert x == x, x or True, approx with a huge tolerance) |
 | `SKIP_ADDED` | error | skip, skipif, xfail, pytest.skip(), importorskip or a unittest skip added to a test, class, module or conftest |

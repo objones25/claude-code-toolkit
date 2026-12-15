@@ -45,10 +45,12 @@ It asks about some harmless changes:
 - renaming a test, or moving it to another file
 - editing a config file that another config file overrides
 - adding a test with inline Python or in-place `sed`, since the result isn't known beforehand. A `cat > file` with the whole new content in a heredoc is compared like a Write, so adding a test that way is fine.
+- inline Python that names a test and writes to a file the hook can't work out, even if it only reads the test
 
 These get through, though `test_weakening_guard.py` sees the result in the diff when Claude stops:
 
-- tests rewritten by a script file, or by inline code in another language
+- tests rewritten by a script file, by inline code in another language, or by Python code that arrives through a pipe or `<<<`
+- inline Python that finds the test with `os.walk`, builds its name from something the hook can't read, or calls another program to change it
 - `>>`, which is how tests are often added
 - other ways to remove or replace a file, such as `cp`, `tee`, `find -delete`, `xargs rm`, `git checkout` and `git restore`
 - paths the shell works out first, such as `for f in tests/*.py; do rm "$f"; done`, `{a,b}` and `$PWD`

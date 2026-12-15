@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import guard_common
@@ -282,7 +283,7 @@ def test_rewrite_that_only_adds_a_test_is_silent(project, run_hook):
 
 @pytest.mark.parametrize("command", [
     "cat > tests/test_f.py <<'E'\n{weaker}E",
-    "cat > tests/test_f.py <<'E'\n{same}$(date)\nE\nrm tests/test_f.py",
+    "cat > tests/test_f.py <<'E'\n{same}def test_broken(:\nE",
     "cat > tests/test_f.py <<E\n{same}# $(date)\nE",  # the shell fills this in, so the result is unknown
     "cat head.txt - > tests/test_f.py <<'E'\n{same}E",
     "sort > tests/test_f.py <<'E'\n{same}E",
@@ -325,6 +326,17 @@ open(p,'w').write(s)
     "python3 -c \"from pathlib import Path; Path('tests/test_a.py').open('r+').truncate()\"",
     "python3 -c \"import os; os.remove('tests/test_a.py')\"",
     "python3 -c \"import shutil; shutil.rmtree('tests')\"",
+    "python3 -c \"import shutil; shutil.move('tests', 'old')\"",
+    "python3 -c \"import shutil; shutil.copy('src/app.py', 'tests/test_a.py')\"",
+    "python3 -c \"from os import replace as r; r('src/app.py', 'tests/test_a.py')\"",
+    "python3 -c \"from pathlib import Path; Path('src/app.py').rename('tests/test_a.py')\"",
+    "python3 -c \"from pathlib import Path\nfor p in Path('.').rglob('test_*.py'): p.write_text('')\"",
+    "python3 -c \"import glob\nfor p in glob.glob('**/test_a.py', recursive=True): open(p, 'w')\"",
+    "python3 -c \"for n in ('a', 'b'): open(f'tests/test_{n}.py', 'w')\"",
+    "python3 -c \"for n in ('a', 'b'): open('tests/test_' + n + '.py', 'w')\"",
+    "python3 -c \"import gzip; gzip.open('tests/test_a.py', 'wt')\"",
+    "python3 -X utf8 -W ignore -c \"open('tests/test_a.py', 'w')\"",
+    "python3 - x tests/test_a.py <<'E'\nimport sys\nopen(sys.argv[2], 'w')\nE",
     "python3 -c \"import glob\nfor p in glob.glob('tests/test_*.py'): open(p, 'w')\"",
 ])
 def test_asks_before_inline_python_writes_a_test(project, run_hook, command):
@@ -338,6 +350,13 @@ def test_asks_before_inline_python_writes_a_test(project, run_hook, command):
     "python - <<'E'\nopen('src/app.py', 'w').write('x')\nE",
     "python - <<'E'\ns = open('tests/test_a.py').read()\nopen('out.txt', 'w').write(s)\nE",
     "python - <<'E'\nopen('tests/test_new.py', 'w').write('x')\nE",
+    "python - <<'E'\nfor n in ('app',):\n  p = f'src/{n}.py'\n  open(p, 'w').write('tests')\nE",
+    "python - <<'E'\np = load()\nprint('*' * 40, 'tests', 'tests/')\nopen(p, 'w')\nE",
+    "python - <<'E'\nImage.open('tests/raw_view.png')\nE",
+    "python - <<'E'\ngzip.open('tests/raw_view.png', 'rt')\nE",
+    "python - <<'E'\nimport shutil\nshutil.copy('src/app.py', 'tests/')\nE",
+    "python - tests/test_a.py out.txt <<'E'\nimport sys\nopen(sys.argv[2], 'w').write(open(sys.argv[1]).read())\nE",
+    "python - <<'E'\nfrom pathlib import Path\nfor p in Path('.').rglob('*.md'): p.write_text('')\nE",
     "python - <<'E'\nopen('tests/test_a.py', 'w'\nE",  # doesn't parse, so it can't run
     "python -m pytest tests/test_a.py",
     "python -m tool - <<'E'\nopen('tests/test_a.py', 'w')\nE",
@@ -345,19 +364,38 @@ def test_asks_before_inline_python_writes_a_test(project, run_hook, command):
     "echo \"python -c open('tests/test_a.py','w')\"",
 ])
 def test_other_inline_python_is_silent(project, run_hook, command):
+    (project / "tests/raw_view.png").write_text("x")
+    git(project, "add", ".")
+    git(project, "commit", "-qm", "data")
+    git(project, "branch", "-f", "main")  # so the picture counts as a test file at the base
     (project / "tests/test_new.py").write_text(NEW_TEST)
     assert silent(run_hook(HOOK, bash(project, command)))
 
 
 def test_unclear_path_falls_back_to_every_string():
     script = "import sys\nfor p in load(sys.argv): open(p, 'w').write('x.py')"
-    assert sorted(written_paths(script, ("tests/test_a.py",))) == ["tests/test_a.py", "w", "x.py"]
+    found = written_paths(script, ("tests/test_a.py",))
+    assert (found.files, found.folders) == (set(), set())
+    assert found.guesses == {"tests/test_a.py", "w", "x.py"}
 
 
 def test_path_combinations_are_bounded():
     names = [f"n{i}" for i in range(100)]
     script = f"from pathlib import Path\nfor a in {names}:\n  for b in {names}:\n    (Path(a) / b).unlink()"
-    assert sorted(written_paths(script)) == sorted(names)
+    found = written_paths(script)
+    assert found.files == set()
+    assert found.guesses == set(names)
+
+
+@pytest.mark.parametrize("script", [
+    "a0 = 'x'\n" + "".join(f"a{i + 1} = [a{i}, a{i}]\n" for i in range(60)) + "open(a60, 'w')",
+    "open(" + "/".join(["p"] * 5000) + ", 'w')",
+    "a = b\nb = a\nopen(a, 'w')",
+])
+def test_awkward_scripts_are_quick_and_do_not_crash(script):
+    start = time.perf_counter()
+    assert written_paths(script).files == set()
+    assert time.perf_counter() - start < 2
 
 
 def test_commands_on_tests_in_other_languages_ask(project, run_hook):

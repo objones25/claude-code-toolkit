@@ -17,6 +17,7 @@ has the whole new content in a heredoc, it is compared like a Write.
 from __future__ import annotations
 
 import ast
+import fnmatch
 import glob
 import json
 import os
@@ -163,12 +164,23 @@ def inline_python(item: Command) -> tuple[str, tuple[str, ...]] | None:
     return None if item.stdin is None else (item.stdin, tuple(rest[1:]))
 
 
+def python_paths(script: str, arguments: tuple[str, ...], cwd: str) -> Iterator[str]:
+    written = written_paths(script, arguments)
+    yield from (full_path(path, cwd) for path in written.folders)
+    for path in written.files:
+        if not os.path.isdir(full_path(path, cwd)):  # copying into a folder leaves its other files alone
+            yield full_path(path, cwd)
+    for path in written.guesses:  # any string at all, so only a file's exact name means something
+        if os.path.isfile(full_path(path, cwd)):
+            yield glob.escape(full_path(path, cwd))
+
+
 def paths_changed(item: Command, cwd: str) -> Iterator[str]:
     """Paths, possibly with globs, that may name a file the command removes, moves or overwrites."""
     for word in item.writes:
         yield full_path(word, cwd)  # the shell opens these, so `git -C` doesn't apply
     if (python := inline_python(item)) is not None:
-        yield from (full_path(path, cwd) for path in written_paths(*python))
+        yield from python_paths(*python, cwd)
         return
     call = parse_git(item.words, cwd)
     words, cwd = (call.args, call.cwd) if call else (list(item.words), cwd)
@@ -185,9 +197,21 @@ def paths_changed(item: Command, cwd: str) -> Iterator[str]:
         yield from paths
 
 
+def tracked_below(pattern: str) -> list[str]:
+    """Files git tracks that a recursive glob matches. Walking the disk could mean all of node_modules."""
+    top, _, rest = pattern.partition("**")
+    folder = nearest_folder(Path(top))
+    listing = git(str(folder), "ls-files", "-z", "--", ".") or ""
+    name = os.path.basename(rest) or "*"
+    return [os.path.join(folder, f) for f in listing.split("\0") if f and fnmatch.fnmatch(os.path.basename(f), name)]
+
+
 def on_disk(path: str) -> list[Path]:
     """Existing paths this stands for. The last part is not resolved: rm removes a link, not its target."""
-    matches = glob.glob(path) if glob.has_magic(path) else [path]
+    if "**" in path:
+        matches = tracked_below(path)
+    else:
+        matches = glob.glob(path) if glob.has_magic(path) else [path]
     found = (Path(os.path.normpath(match)) for match in matches if os.path.lexists(match))
     return [p.parent.resolve() / p.name for p in found]
 
@@ -219,6 +243,8 @@ def check_rewrite(item: Command, cwd: str) -> tuple[bool, str | None]:
     if not is_python_check(path):
         return False, None
     try:
+        if not parses(load_diff_guard(), path, content.encode("utf-8", "surrogateescape")):
+            return False, None  # nothing to compare, and the old tests are gone
         return True, check_file("Write", {"file_path": path, "content": content})
     except DetectorUnavailable:
         return False, None

@@ -70,7 +70,7 @@ internal error); exit 2 is never a pass.
 | `TEST_FILE_DELETED`, `TEST_DELETED` | a test file or function removed | the feature was removed, or the test function was renamed (a pure file rename or move is followed and not reported; a renamed function reads as a delete) |
 | `TEST_EMPTIED` | body reduced to `pass`, `...`, or an early `return` | almost never |
 | `ASSERTS_REDUCED` | fewer live checks (`assert`, `pytest.raises`, `assert_*` calls) than in the base; dead code does not count | a redundant check was removed (say which) |
-| `ASSERT_WEAKENED` | the checks are all still there but `==` became a truthiness test, `is not None`, `in` or `<`, an assertion gained an `or` alternative, or `pytest.raises` widened to `Exception` or lost `match=` | the spec loosened (say so) |
+| `ASSERT_WEAKENED` | the checks are all still there but `==` became a truthiness test, `is not None`, `in` or `<`, an equality gained an `or` alternative, or `pytest.raises` widened to `Exception` or lost `match=` | the spec loosened (say so) |
 | `ASSERT_TRIVIALIZED` | `assert True`, `assert x == x`, `x or True`, or `approx` with a huge tolerance added | never |
 | `CASES_REDUCED` | rows removed from a `@pytest.mark.parametrize` list | a duplicate row was removed (say which) |
 | `SKIP_ADDED` | skip, skipif, xfail, `pytest.skip()`, `importorskip`, at test, class, or module level | a real platform or dependency limit, with a reason and an issue |
