@@ -16,9 +16,18 @@ import json
 import re
 import sys
 from pathlib import Path
-from types import ModuleType
 
-from guard_common import TEST_FILE, base_commit, git, git_bytes, load_diff_guard, once_per_session
+from guard_common import (
+    TEST_FILE,
+    DetectorUnavailable,
+    base_commit,
+    bullets,
+    git,
+    git_bytes,
+    is_python_check,
+    load_diff_guard,
+    once_per_session,
+)
 
 ASSERTION = re.compile(r"\bassert\w*\b|\bexpect\(|\bself\.assert|\bpytest\.raises\b|\bassert_\w+\(")
 SKIP = re.compile(
@@ -67,11 +76,17 @@ def findings_for(diff: str) -> list[str]:
     return out
 
 
-def python_findings(detector: ModuleType, root: str, base: str) -> list[str]:
-    """diff_guard on the Python tests and configs that changed, so a large repo stays fast."""
+def python_findings(root: str, base: str) -> list[str]:
+    """diff_guard on the Python tests and configs that changed, so a large repo stays fast.
+
+    Raises DetectorUnavailable.
+    """
     changed = git(root, "diff", "--name-only", "--no-renames", "-z", base) or ""
     untracked = git(root, "ls-files", "--others", "--exclude-standard", "-z") or ""
-    names = {n for n in (changed + untracked).split("\0") if detector.is_test_file(n) or detector.is_config_file(n)}
+    names = {n for n in (changed + untracked).split("\0") if is_python_check(n)}
+    if not names:
+        return []
+    detector = load_diff_guard()
     old, new = {}, {}
     for name in names:
         blob = git_bytes(root, "cat-file", "blob", f"{base}:{name}")
@@ -99,24 +114,29 @@ def main() -> int:
     if not diff:
         return 0
     findings = findings_for(diff)
-    detector = load_diff_guard()
-    if detector is not None:
-        root = (git(cwd, "rev-parse", "--show-toplevel") or cwd).rstrip("\n")
-        try:
-            findings += python_findings(detector, root, base)
-        except Exception as error:  # noqa: BLE001 - keep the findings above, and say what is missing
-            findings.append(f"Python tests could not be checked by diff_guard ({type(error).__name__}: {error})")
-    if not findings or not once_per_session("test-weakening-guard", event.get("session_id") or "unknown",
-                                             "\n".join(findings)):
-        return 0
-    message = (
-        f"Changes on this branch (committed or not) reduce test strength compared with {label}:\n- "
-        + "\n- ".join(findings)
+    session_id = event.get("session_id") or "unknown"
+    output: dict = {}
+    try:
+        findings += python_findings((git(cwd, "rev-parse", "--show-toplevel") or cwd).rstrip("\n"), base)
+    except DetectorUnavailable as error:
+        if once_per_session("test-weakening-guard", session_id, str(error)):
+            output["systemMessage"] = f"test_weakening_guard: {error}"
+    except Exception as error:  # noqa: BLE001 - keep the findings above, and say what is missing
+        findings.append(f"Python tests could not be checked by diff_guard ({type(error).__name__}: {error})")
+    if findings and once_per_session("test-weakening-guard", session_id, "\n".join(findings)):
+        output["hookSpecificOutput"] = {"hookEventName": "Stop", "additionalContext": explain(label, findings)}
+    if output:
+        print(json.dumps(output))
+    return 0
+
+
+def explain(label: str, findings: list[str]) -> str:
+    return (
+        f"Changes on this branch (committed or not) reduce test strength compared with {label}:"
+        + bullets(findings)
         + "\nIf this is intended (for example, a test was moved or merged), say so to the user "
         "with the reason. If it was done to make tests pass, restore the tests and fix the code."
     )
-    print(json.dumps({"hookSpecificOutput": {"hookEventName": "Stop", "additionalContext": message}}))
-    return 0
 
 
 if __name__ == "__main__":

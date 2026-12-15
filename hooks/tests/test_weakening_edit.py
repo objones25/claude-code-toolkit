@@ -139,6 +139,27 @@ def test_repo_without_commits_compares_with_the_file_on_disk(run_hook, tmp_path)
     assert asked(run_hook(HOOK, edit(path, "== 4", "== 5")))
 
 
+@pytest.mark.parametrize(("broken", "old", "new"), [
+    (BASE.replace("    assert f(2) == 4\n", ""), "def test_f():\n\n", ""),
+    (BASE.replace("def test_f():", "def test_f(:"), "def test_f(:\n    assert f(2) == 4\n", "def test_f():\n    pass\n"),
+])
+def test_weakening_through_a_broken_file_asks(project, run_hook, broken, old, new):
+    path = project / "tests/test_f.py"
+    path.write_text(broken)
+    assert "test_f" in asked(run_hook(HOOK, edit(path, old, new)))
+
+
+def test_weakening_through_a_broken_config_asks(project, run_hook):
+    path = project / "pyproject.toml"
+    path.write_text(path.read_text().replace('"-q"', '"-q'))
+    assert "CONFIG_NARROWED" in asked(run_hook(HOOK, edit(path, '"-q', '"-q -k fast"')))
+
+
+def test_long_values_are_shortened(project, run_hook):
+    reason = asked(run_hook(HOOK, edit(project / "tests/test_f.py", "== 4", f"== '{'x' * 50_000}'")))
+    assert len(reason) < 1_000
+
+
 # ---------- edits that don't ----------
 
 
@@ -187,6 +208,10 @@ def test_half_finished_edit_is_silent(project, run_hook):
     assert silent(run_hook(HOOK, edit(project / "tests/test_f.py", "def test_f():", "def test_f(:")))
 
 
+def test_half_finished_config_edit_is_silent(project, run_hook):
+    assert silent(run_hook(HOOK, edit(project / "pyproject.toml", '"-q"', '"-q')))
+
+
 @pytest.mark.parametrize("old", ["not in the file", "assert"])  # absent, and found more than once
 def test_edit_that_cannot_apply_is_silent(project, run_hook, old):
     assert silent(run_hook(HOOK, edit(project / "tests/test_f.py", old, "")))
@@ -209,8 +234,7 @@ def test_source_file_does_no_work(project, monkeypatch):
 
 def test_config_names_match_diff_guard():
     detector = guard_common.load_diff_guard()
-    assert detector is not None
-    assert weakening_edit_guard.CONFIG_FILES == detector.CONFIG_FILES
+    assert guard_common.CONFIG_FILES == detector.CONFIG_FILES
 
 
 # ---------- shell commands ----------
@@ -237,8 +261,13 @@ def bash(cwd: Path, command: str) -> dict:
     "perl -pi -e 's/1/2/' tests/test_a.py",
     "echo pass > tests/test_a.py",
     "cat > tests/test_a.py <<'EOF'\npass\nEOF",
+    "git -C tests log > tests/test_a.py",
+    "mv src/test_a.py tests",
+    "mv src/test_a.py src/app.py tests/",
+    "rm tests/test_a.py; echo 'unclosed",
 ])
 def test_asks_before_a_command_changes_a_test(project, run_hook, command):
+    (project / "src/test_a.py").write_text(NEW_TEST)
     assert "tests/test_a.py" in asked(run_hook(HOOK, bash(project, command)))
 
 
@@ -260,16 +289,29 @@ def test_commands_on_tests_in_other_languages_ask(project, run_hook):
     "echo 'rm tests/test_a.py'",
     "git diff tests/test_a.py > out.txt",
     "rm 'unclosed",
+    "mv tests/test_new.py tests/unit/",
+    "mv src/app.py tests/",
+    "git mv src/app.py tests",
+    "git -C tests show HEAD:x > test_a.py",
+    "rm -rf tests/unit",
 ])
 def test_other_commands_are_silent(project, run_hook, command):
     (project / "tests/test_new.py").write_text(NEW_TEST)  # on disk, not at the base
     (project / ".pytest_cache").mkdir()
+    (project / "tests/unit").mkdir()
     assert silent(run_hook(HOOK, bash(project, command)))
 
 
 def test_test_already_removed_is_not_asked_about(project, run_hook):
     (project / "tests/test_a.py").unlink()
     assert silent(run_hook(HOOK, bash(project, "rm -f tests/test_a.py")))
+
+
+def test_only_files_still_on_disk_are_named(project, run_hook):
+    (project / "tests/test_a.py").unlink()
+    reason = asked(run_hook(HOOK, bash(project, "rm -rf tests")))
+    assert "tests/test_b.py" in reason
+    assert "tests/test_a.py" not in reason
 
 
 def test_command_outside_a_repo_is_silent(run_hook, tmp_path):
@@ -320,6 +362,16 @@ def test_missing_diff_guard_says_so_once(project, run_hook, tmp_path):
     assert list(json.loads(first.stdout)) == ["systemMessage"]
     assert "diff_guard" in json.loads(first.stdout)["systemMessage"]
     assert silent(run_hook(HOOK, event, DIFF_GUARD_DIR=str(tmp_path)))
+
+
+def test_detector_that_cannot_load_gives_the_reason(project, run_hook, tmp_path):
+    folder = tmp_path / "old-python"
+    folder.mkdir()
+    (folder / "diff_guard.py").write_text("raise TypeError('unsupported operand')\n")
+    result = run_hook(HOOK, edit(project / "tests/test_f.py", "== 4", "== 5"), DIFF_GUARD_DIR=str(folder))
+    message = json.loads(result.stdout)["systemMessage"]
+    assert "unsupported operand" in message
+    assert "Install" not in message
 
 
 def test_crashing_detector_lets_the_edit_through(project, run_hook, tmp_path):

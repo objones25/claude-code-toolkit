@@ -1,6 +1,6 @@
 # Hooks
 
-Claude Code hooks I run at user level, in every project. They need Python 3.9 or later and nothing outside the standard library.
+Claude Code hooks I run at user level, in every project. They need Python 3.10 or later and nothing outside the standard library.
 
 | Hook | Event and matcher | What it does | Can it stop Claude? |
 | --- | --- | --- | --- |
@@ -36,7 +36,7 @@ Add `Read` deny rules in `settings.json` for the files you care about. They cove
 
 It needs the [pytest-expert](../pytest-expert/) skill, installed or in this repo, because it uses that skill's `diff_guard.py`. Without it, shell commands are still checked, edits are not, and you are told once per session.
 
-For Edit and Write on a Python test file or a pytest or coverage config, it asks when the edit drops a test, loosens or changes an assertion, removes a parametrize row, adds a skip, or narrows what pytest runs. For Bash, it asks before `rm`, `mv`, `git rm`, `git mv`, in-place `sed` or `perl`, or a `>` redirect touches a test file in any language it recognizes.
+For Edit and Write on a Python test file or a pytest or coverage config, it asks when the edit drops a test, loosens or changes an assertion, removes a parametrize row, adds a skip, or narrows what pytest runs. For Bash, it asks before `rm`, `mv`, `git rm`, `git mv`, in-place `sed` or `perl`, or a `>` redirect touches a test file in any language it recognizes. Every tracked file in a `tests` folder counts, fixtures and expected output included.
 
 Tests that are new on your branch can change freely. A change you approved is not asked about again. Nobody can answer the question in a `claude -p` run, so there the call is refused.
 
@@ -49,7 +49,10 @@ These get through, though `test_weakening_guard.py` sees the result in the diff 
 
 - tests rewritten by a script or by inline Python
 - `>>`, which is how tests are often added
-- `cp`, `find -delete` and `xargs rm`
+- other ways to remove or replace a file, such as `cp`, `tee`, `find -delete`, `xargs rm`, `git checkout` and `git restore`
+- paths the shell works out first, such as `for f in tests/*.py; do rm "$f"; done`, `{a,b}` and `$PWD`
+- a path typed in the wrong case on a case-insensitive disk
+- an edit to a test file so large that checking it passes the 10 second timeout (about 1 MB)
 
 Neither hook sees code that special-cases a test's inputs, or `assert a == b` turned into `assert c or a == b`.
 

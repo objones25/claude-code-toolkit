@@ -4,7 +4,7 @@
 For Edit and Write on a Python test file or a pytest config, it works out what the file will
 hold after the edit and compares that with the point where the branch split from main, using
 pytest-expert's diff_guard. It asks when the edit both weakens what is on disk and adds a
-finding against the base. So tests that are new on this branch can change freely, a change
+finding against the base (or leaves a broken file working again, but weaker). So tests that are new on this branch can change freely, a change
 the user already approved is not asked about again, and small steps still add up.
 
 It never denies. If diff_guard is missing or this script fails, the edit goes through and the
@@ -15,6 +15,7 @@ test file, in any language, that exists both on disk and at the base.
 """
 from __future__ import annotations
 
+import ast
 import glob
 import json
 import os
@@ -27,21 +28,21 @@ from pathlib import Path, PurePosixPath
 from types import ModuleType
 
 from bash_guard import Shell, change_folder, parse_git, use_tilde
-from guard_common import TEST_FILE, base_commit, git, git_bytes, load_diff_guard, once_per_session
+from guard_common import (
+    TEST_FILE,
+    DetectorUnavailable,
+    base_commit,
+    bullets,
+    git,
+    git_bytes,
+    is_python_check,
+    load_diff_guard,
+    once_per_session,
+)
 from shell_scan import Command, DepthError, ScanError, rough_scan, scan
 
 HOOK = "weakening-edit-guard"
-# diff_guard's CONFIG_FILES, repeated so that other files need no import. A test compares them.
-CONFIG_FILES = frozenset({
-    ".coveragerc", ".coveragerc.toml", ".pytest.ini", ".pytest.toml", "pyproject.toml",
-    "pytest.ini", "pytest.toml", "setup.cfg", "tox.ini",
-})
-SHOWN_MAX = 8
 IN_PLACE = re.compile(r"--in-place|-[nErsuzplaw0]*i")  # sed and perl, alone or after other short options
-
-
-class DetectorMissing(RuntimeError):
-    """diff_guard.py could not be found or loaded."""
 
 
 def after_edit(tool: str, tool_input: dict, before: bytes | None) -> bytes | None:
@@ -63,9 +64,21 @@ def after_edit(tool: str, tool_input: dict, before: bytes | None) -> bytes | Non
 
 @cache  # often asked twice: the file on disk is usually the base version
 def findings(detector: ModuleType, name: str, old: bytes | None, new: bytes | None) -> Counter[str]:
-    """What diff_guard says about one file. A file that doesn't parse yet is not a finding."""
+    """What diff_guard says about one file. Every version given must be parseable."""
     versions = [{} if data is None else {name: data} for data in (old, new)]
-    return Counter(f"{f.code}: {f.detail}" for f in detector.compare(*versions) if f.code != "SYNTAX")
+    return Counter(f"{f.code}: {f.detail}" for f in detector.compare(*versions))
+
+
+def parses(detector: ModuleType, name: str, data: bytes) -> bool:
+    """False for a file that is broken, often because a series of edits is half done."""
+    try:
+        if name.endswith(".py"):
+            ast.parse(data)
+        else:
+            detector.compare({}, {name: data})
+    except (SyntaxError, ValueError, detector.UnreadableError):
+        return False
+    return True
 
 
 @cache
@@ -86,8 +99,7 @@ def nearest_folder(path: Path) -> Path:
 def check_file(tool: str, tool_input: dict) -> str | None:
     """Why the user should look at this edit, or None."""
     requested = PurePosixPath(tool_input["file_path"])
-    is_test = requested.suffix == ".py" and TEST_FILE.search(requested.as_posix())
-    if not is_test and requested.name not in CONFIG_FILES:
+    if not is_python_check(requested.as_posix()):
         return None
     path = Path(requested).resolve()
     before = path.read_bytes() if path.is_file() else None
@@ -103,8 +115,10 @@ def check_file(tool: str, tool_input: dict) -> str | None:
     if base is None:
         return None  # new on this branch
     detector = load_diff_guard()
-    if detector is None:
-        raise DetectorMissing
+    if not parses(detector, name, after) or not parses(detector, name, base):
+        return None
+    if before is not None and not parses(detector, name, before):
+        before = None  # an earlier edit broke it, so only the base can say what this one leaves out
     if before is not None and not findings(detector, name, before, after):
         return None  # this edit weakens nothing that is on disk now
     against_base = findings(detector, name, base, after)
@@ -113,21 +127,31 @@ def check_file(tool: str, tool_input: dict) -> str | None:
     return explain(f"This edit weakens {name} compared with {label}:", list(against_base))
 
 
+def full_path(word: str, cwd: str) -> str:
+    return os.path.join(cwd, os.path.expanduser(use_tilde(word)))
+
+
 def paths_changed(item: Command, cwd: str) -> Iterator[str]:
-    """Words of a command that may name a file it removes, moves or overwrites."""
-    yield from item.writes
+    """Paths, possibly with globs, that may name a file the command removes, moves or overwrites."""
+    for word in item.writes:
+        yield full_path(word, cwd)  # the shell opens these, so `git -C` doesn't apply
     call = parse_git(item.words, cwd)
-    if call is not None:
-        yield from call.args[1:] if call.args[:1] in (["rm"], ["mv"]) else ()
-    elif item.words:
-        name, options = os.path.basename(item.words[0]), item.words[1:]
-        if name in ("rm", "mv") or (name in ("sed", "perl") and any(IN_PLACE.match(o) for o in options)):
-            yield from options
+    words, cwd = (call.args, call.cwd) if call else (list(item.words), cwd)
+    if not words:
+        return
+    name, arguments = os.path.basename(words[0]), words[1:]
+    if name in ("sed", "perl") and not call and any(IN_PLACE.match(a) for a in arguments):
+        yield from (full_path(a, cwd) for a in arguments)
+    elif name in ("rm", "mv"):
+        paths = [full_path(a, cwd) for a in arguments if not a.startswith("-")]
+        if name == "mv" and len(paths) > 1 and os.path.isdir(paths[-1]):
+            folder = paths.pop()  # the folder stays: only files of the same name in it are at risk
+            paths += [os.path.join(folder, os.path.basename(p.rstrip("/"))) for p in paths]
+        yield from paths
 
 
-def on_disk(word: str, cwd: str) -> list[Path]:
-    """Existing paths the word stands for. The last part is not resolved: rm removes a link, not its target."""
-    path = os.path.join(cwd, os.path.expanduser(use_tilde(word)))
+def on_disk(path: str) -> list[Path]:
+    """Existing paths this stands for. The last part is not resolved: rm removes a link, not its target."""
     matches = glob.glob(path) if glob.has_magic(path) else [path]
     found = (Path(os.path.normpath(match)) for match in matches if os.path.lexists(match))
     return [p.parent.resolve() / p.name for p in found]
@@ -172,9 +196,8 @@ def check_command(command: str, cwd: str) -> str | None:
         if item.words[:1] == ("cd",):
             change_folder(item.words, shell)
             continue
-        call = parse_git(item.words, shell.cwd)
-        for word in paths_changed(item, shell.cwd):
-            paths += on_disk(word, call.cwd if call else shell.cwd)
+        for path in paths_changed(item, shell.cwd):
+            paths += on_disk(path)
     names = dict(tests_at_base(paths))
     label = next(iter(names.values()), "")
     return explain(f"This command removes, moves or overwrites tests that exist at the base ({label}):", list(names))
@@ -183,10 +206,7 @@ def check_command(command: str, cwd: str) -> str | None:
 def explain(title: str, lines: list[str]) -> str | None:
     if not lines:
         return None
-    shown = lines[:SHOWN_MAX]
-    if len(lines) > SHOWN_MAX:
-        shown.append(f"and {len(lines) - SHOWN_MAX} more")
-    return "\n- ".join([title, *shown]) + "\nApprove only if you want this test changed."
+    return title + bullets(lines) + "\nApprove only if you want this test changed."
 
 
 def check(event: dict) -> str | None:
@@ -213,9 +233,8 @@ def main() -> int:
         event = json.load(sys.stdin)
         session_id = event.get("session_id") or session_id
         reason = check(event)
-    except DetectorMissing:
-        tell_user_once(session_id, "weakening_edit_guard can't load pytest-expert's diff_guard.py, so it isn't "
-                                   "checking test edits. Install the pytest-expert skill to fix this.")
+    except DetectorUnavailable as error:
+        tell_user_once(session_id, f"weakening_edit_guard: {error}")
         return 0
     except Exception as error:  # noqa: BLE001 - a bug here must not block edits, or pass silently
         tell_user_once(session_id, f"weakening_edit_guard hit an internal error ({type(error).__name__}: {error}) "

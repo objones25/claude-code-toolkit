@@ -1,6 +1,8 @@
 """test_weakening_guard uses pytest-expert's diff_guard for Python tests and configs."""
 from __future__ import annotations
 
+import json
+
 import pytest
 from conftest import git
 from test_weakening import context, event
@@ -64,6 +66,24 @@ def test_regex_findings_survive_without_diff_guard(project, run_hook, tmp_path):
     (project / "tests/test_c.py").write_text("def test_c():\n    assert f(2) == 4\n")
     found = context(run_hook(HOOK, event(project), DIFF_GUARD_DIR=str(tmp_path)))
     assert "tests/test_c.py: 1 fewer assertion line(s)" in found
+
+
+def test_user_is_told_once_when_python_tests_go_unchecked(project, run_hook, tmp_path):
+    (project / "tests/test_c.py").write_text(BODY.replace("== 4", "== 5"))
+    first = run_hook(HOOK, event(project), DIFF_GUARD_DIR=str(tmp_path))
+    assert list(json.loads(first.stdout)) == ["systemMessage"]
+    assert run_hook(HOOK, event(project), DIFF_GUARD_DIR=str(tmp_path)).stdout == ""
+
+
+def test_missing_detector_does_not_matter_without_python_tests(project, run_hook, tmp_path):
+    (project / "notes.txt").write_text("x\n")
+    git(project, "add", "notes.txt")
+    assert run_hook(HOOK, event(project), DIFF_GUARD_DIR=str(tmp_path)).stdout == ""
+
+
+def test_message_stays_under_the_context_limit(project, run_hook):
+    (project / "tests/test_c.py").write_text(BODY.replace("== 4", f"== '{'x' * 50_000}'"))
+    assert len(context(run_hook(HOOK, event(project)))) < 10_000
 
 
 def test_crashing_detector_is_reported(project, run_hook, tmp_path):
