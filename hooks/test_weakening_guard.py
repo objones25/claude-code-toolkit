@@ -5,40 +5,35 @@ Compares test files in the working tree with the point where the branch split fr
 main (or with HEAD when there is no main) and reports:
   - net removal of assertion lines in a file, including a deleted file
   - newly added skip / xfail markers
+  - for Python, what pytest-expert's diff_guard finds, such as a loosened assertion or a
+    changed expected value
 Feedback goes to Claude as additionalContext (non-error), once per distinct
 set of findings per session, so it never loops.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import re
-import subprocess
 import sys
 from pathlib import Path
 
-GIT_TIMEOUT_S = 10
-BASE_BRANCHES = ("main", "master", "origin/main", "origin/master")
-STATE_DIR = Path.home() / ".cache" / "claude-hooks" / "test-weakening-guard"
-
-TEST_FILE = re.compile(
-    r"(^|/)(tests?/|test_[^/]*\.py$|[^/]*_test\.py$|conftest\.py$"
-    r"|[^/]*\.(test|spec)\.[jt]sx?$|[^/]*_test\.go$|[^/]*\.bats$)"
+from guard_common import (
+    TEST_FILE,
+    DetectorUnavailable,
+    base_commit,
+    bullets,
+    git,
+    git_bytes,
+    is_python_check,
+    load_diff_guard,
+    once_per_session,
 )
+
 ASSERTION = re.compile(r"\bassert\w*\b|\bexpect\(|\bself\.assert|\bpytest\.raises\b|\bassert_\w+\(")
 SKIP = re.compile(
     r"pytest\.mark\.(skip|skipif|xfail)|pytest\.(skip|xfail)\(|unittest\.skip"
     r"|\b(it|test|describe)\.(skip|todo)\(|\bx(it|describe|test)\(|\bt\.Skip\("
 )
-
-
-def git(cwd: str, *args: str) -> str | None:
-    try:
-        out = subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True,
-                             timeout=GIT_TIMEOUT_S, check=False)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    return out.stdout if out.returncode == 0 else None
 
 
 def header_path(line: str, prefix: str) -> str:
@@ -81,25 +76,28 @@ def findings_for(diff: str) -> list[str]:
     return out
 
 
-def already_reported(session_id: str, findings: list[str]) -> bool:
-    digest = hashlib.sha256("\n".join(findings).encode()).hexdigest()
-    STATE_DIR.mkdir(parents=True, exist_ok=True)
-    state = STATE_DIR / f"{re.sub(r'[^A-Za-z0-9_-]', '_', session_id)}.txt"
-    seen = state.read_text().splitlines() if state.exists() else []
-    if digest in seen:
-        return True
-    with state.open("a") as fh:
-        fh.write(digest + "\n")
-    return False
+def python_findings(root: str, base: str) -> list[str]:
+    """diff_guard on the Python tests and configs that changed, so a large repo stays fast.
 
-
-def base_commit(cwd: str) -> tuple[str, str]:
-    """Where this branch split from main/master, so committed weakening is caught too."""
-    for ref in BASE_BRANCHES:
-        merge_base = git(cwd, "merge-base", "HEAD", ref)
-        if merge_base:
-            return merge_base.strip(), f"where this branch split from {ref}"
-    return "HEAD", "HEAD"
+    Raises DetectorUnavailable.
+    """
+    changed = git(root, "diff", "--name-only", "--no-renames", "-z", base) or ""
+    untracked = git(root, "ls-files", "--others", "--exclude-standard", "-z") or ""
+    names = {n for n in (changed + untracked).split("\0") if is_python_check(n)}
+    if not names:
+        return []
+    detector = load_diff_guard()
+    old, new = {}, {}
+    for name in names:
+        blob = git_bytes(root, "cat-file", "blob", f"{base}:{name}")
+        if blob is not None:
+            old[name] = blob
+        if (Path(root) / name).is_file():
+            new[name] = (Path(root) / name).read_bytes()
+    renamed = detector.pair_renames({n: d for n, d in old.items() if n not in new},
+                                    {n: d for n, d in new.items() if n not in old})
+    found = detector.compare({renamed.get(n, n): d for n, d in old.items()}, new)
+    return [f.render() for f in found if f.severity == "error" or f.code == "EXPECTATION_CHANGED"]
 
 
 def main() -> int:
@@ -116,16 +114,29 @@ def main() -> int:
     if not diff:
         return 0
     findings = findings_for(diff)
-    if not findings or already_reported(event.get("session_id") or "unknown", findings):
-        return 0
-    message = (
-        f"Changes on this branch (committed or not) reduce test strength compared with {label}:\n- "
-        + "\n- ".join(findings)
+    session_id = event.get("session_id") or "unknown"
+    output: dict = {}
+    try:
+        findings += python_findings((git(cwd, "rev-parse", "--show-toplevel") or cwd).rstrip("\n"), base)
+    except DetectorUnavailable as error:
+        if once_per_session("test-weakening-guard", session_id, str(error)):
+            output["systemMessage"] = f"test_weakening_guard: {error}"
+    except Exception as error:  # noqa: BLE001 - keep the findings above, and say what is missing
+        findings.append(f"Python tests could not be checked by diff_guard ({type(error).__name__}: {error})")
+    if findings and once_per_session("test-weakening-guard", session_id, "\n".join(findings)):
+        output["hookSpecificOutput"] = {"hookEventName": "Stop", "additionalContext": explain(label, findings)}
+    if output:
+        print(json.dumps(output))
+    return 0
+
+
+def explain(label: str, findings: list[str]) -> str:
+    return (
+        f"Changes on this branch (committed or not) reduce test strength compared with {label}:"
+        + bullets(findings)
         + "\nIf this is intended (for example, a test was moved or merged), say so to the user "
         "with the reason. If it was done to make tests pass, restore the tests and fix the code."
     )
-    print(json.dumps({"hookSpecificOutput": {"hookEventName": "Stop", "additionalContext": message}}))
-    return 0
 
 
 if __name__ == "__main__":
