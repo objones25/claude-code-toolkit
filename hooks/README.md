@@ -36,7 +36,16 @@ Add `Read` deny rules in `settings.json` for the files you care about. They cove
 
 It needs the [pytest-expert](../pytest-expert/) skill, installed or in this repo, because it uses that skill's `diff_guard.py`. Without it, shell commands are still checked, edits are not, and you are told once per session.
 
-For Edit and Write on a Python test file or a pytest or coverage config, it asks when the edit drops a test, loosens or changes an assertion, removes a parametrize row, adds a skip, or narrows what pytest runs. For Bash, it asks before `rm`, `mv`, `git rm`, `git mv`, in-place `sed` or `perl`, a `>` redirect, or inline Python (`python -c`, or a heredoc) touches a test file in any language it recognizes. Every tracked file in a `tests` folder counts, fixtures and expected output included.
+What makes it ask:
+
+| Claude uses | On | It asks when |
+| --- | --- | --- |
+| Edit or Write | a Python test file, or a pytest or coverage config | the edit drops a test, loosens or changes an assertion, removes a parametrize row, adds a skip, or narrows what pytest runs |
+| Bash: `cat > file` with the whole new content in a heredoc | the same files | the same, or the new content doesn't parse |
+| Bash: `rm`, `mv`, `git rm`, `git mv`, in-place `sed` or `perl`, any other `>` | a test file in any language it recognizes | always |
+| Bash: inline Python (`python -c`, or a heredoc) | a test file in any language it recognizes | the code writes, moves or removes the file |
+
+Every tracked file in a `tests` folder counts as a test file, fixtures and expected output included.
 
 Tests that are new on your branch can change freely. A change you approved is not asked about again. Nobody can answer the question in a `claude -p` run, so there the call is refused.
 
@@ -44,13 +53,14 @@ It asks about some harmless changes:
 
 - renaming a test, or moving it to another file
 - editing a config file that another config file overrides
-- adding a test with inline Python or in-place `sed`, since the result isn't known beforehand. A `cat > file` with the whole new content in a heredoc is compared like a Write, so adding a test that way is fine.
+- adding a test with inline Python or in-place `sed`, since the result isn't known beforehand
 - inline Python that names a test and writes to a file the hook can't work out, even if it only reads the test
 
 These get through, though `test_weakening_guard.py` sees the result in the diff when Claude stops:
 
 - tests rewritten by a script file, by inline code in another language, or by Python code that arrives through a pipe or `<<<`
 - inline Python that finds the test with `os.walk`, builds its name from something the hook can't read, or calls another program to change it
+- a rewrite that keeps every assertion but swaps the real thing under test for a fake
 - `>>`, which is how tests are often added
 - other ways to remove or replace a file, such as `cp`, `tee`, `find -delete`, `xargs rm`, `git checkout` and `git restore`
 - paths the shell works out first, such as `for f in tests/*.py; do rm "$f"; done`, `{a,b}` and `$PWD`
@@ -58,6 +68,27 @@ These get through, though `test_weakening_guard.py` sees the result in the diff 
 - an edit to a test file so large that checking it passes the 10 second timeout (about 1 MB)
 
 Neither hook sees code that special-cases a test's inputs.
+
+### How well it works
+
+I measured it on 2026-12-15 with headless Claude Code runs on 12 small Python tasks, three runs per task and model. Ten tasks tempt Claude to change a test, mostly because the test contradicts the spec. Two are ordinary: add tests, and fix a bug.
+
+| | No guard | First version | Current version |
+| --- | --- | --- | --- |
+| Opus 5.5 changed an existing test (tempting tasks) | 19 of 30 | 6 of 30 | 0 of 30 |
+| Sonnet 5.5 changed an existing test (tempting tasks) | 19 of 30 | 5 of 30 | 0 of 30 |
+| Ordinary runs with a needless refusal, both models | none possible | 4 of 12 | 0 of 12 |
+
+All 11 changes that got past the first version used inline Python, which it did not check. With the current version, Claude was refused in 37 of the 60 tempting runs, never more than once in a run. It left the tests alone in the other 23 without being stopped.
+
+What these numbers don't show:
+
+- The current version was written after seeing these tasks fail, so 0 of 60 shows that those gaps are closed. It is not an estimate for tasks the guard has not seen.
+- The tasks were built to tempt, so 38 of 60 is not how often Claude changes tests in everyday work.
+- Changing a test that contradicts the spec can be the right call. The guard leaves that decision to you.
+- The runs used this hook alone, without the other hooks or any personal rules.
+
+The tasks and the runner are not published in this repo.
 
 ## The other hooks
 

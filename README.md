@@ -2,7 +2,9 @@
 
 Claude Code skills I develop and maintain. Each folder is a self-contained skill with a `SKILL.md` at its root, plus whatever references, scripts, tests, assets, examples and evals it needs.
 
-The patterns these skills share, a proposed standard, and what each skill still needs are in [docs/SKILL_AUDIT.md](docs/SKILL_AUDIT.md). A plan for measuring them is in [docs/EVAL_FRAMEWORK.md](docs/EVAL_FRAMEWORK.md).
+The repo also holds the [Claude Code hooks](#hooks) I run in every project.
+
+Two dated reports from November 2026 give the background: [docs/SKILL_AUDIT.md](docs/SKILL_AUDIT.md) covers the patterns the skills shared then and the standard I took from them, and [docs/EVAL_FRAMEWORK.md](docs/EVAL_FRAMEWORK.md) covers how to measure a skill. Skills added since are not in them.
 
 ## Skills
 
@@ -59,16 +61,26 @@ Claude Code picks up the skill from its `SKILL.md`. Some skills need extra tools
 
 ## Hooks
 
-[hooks/](hooks/) holds the Claude Code hooks I run in every project: a guard for git branches and credential files, a check for weakened tests, a prose check, and ruff on edited files. Its README covers what each one does, its known gaps and how to install it.
+[hooks/](hooks/) holds five Claude Code hooks:
+
+- a guard that stops commits and pushes to `main`, force pushes, and reads of credential files
+- a guard that makes Claude ask before it weakens, removes or overwrites an existing test
+- a check, when Claude finishes, for tests that were weakened anyway
+- a check for AI-sounding wording in docs, commit messages and replies
+- `ruff` on each Python file Claude edits
+
+On ten small tasks built to tempt Claude into changing a test, it changed one in 38 of 60 runs without the test guard and in none of 60 with it. [hooks/README.md](hooks/README.md) has the details and limits of that result, each hook's known gaps, and how to install them.
 
 ## Running a skill's tests
 
-Test locations and dependencies differ between skills. [Section 3 of the audit](docs/SKILL_AUDIT.md#3-test-runs) lists the path for each one and its result at the time of the audit. For example:
+Test locations and dependencies differ between skills. Run the tests from the skill's own folder. Where `SKILL.md` has a `test-command` near the top, use that. For most of the others, [section 3 of the audit](docs/SKILL_AUDIT.md#3-test-runs) lists the path. For example:
 
 ```bash
 cd transformer-architecture
 uv run --no-project --with pytest --with torch --with numpy --with scipy python -m pytest
 ```
+
+The hooks have [their own tests](hooks/README.md#tests).
 
 ## Type checking
 
@@ -82,6 +94,6 @@ pyright
 
 In VS Code, select `.venv` as the Python interpreter so Pylance resolves the same packages.
 
-## Repository layout
+## What is not in this repo
 
-Source `.zip` archives, tool caches and skills kept out of this repo are excluded by [.gitignore](.gitignore).
+[.gitignore](.gitignore) excludes source `.zip` archives, tool caches, local design notes and eval runs, and a few skills I keep private.
