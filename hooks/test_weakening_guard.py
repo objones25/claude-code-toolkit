@@ -10,35 +10,17 @@ set of findings per session, so it never loops.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import re
-import subprocess
 import sys
-from pathlib import Path
 
-GIT_TIMEOUT_S = 10
-BASE_BRANCHES = ("main", "master", "origin/main", "origin/master")
-STATE_DIR = Path.home() / ".cache" / "claude-hooks" / "test-weakening-guard"
+from guard_common import TEST_FILE, base_commit, git, once_per_session
 
-TEST_FILE = re.compile(
-    r"(^|/)(tests?/|test_[^/]*\.py$|[^/]*_test\.py$|conftest\.py$"
-    r"|[^/]*\.(test|spec)\.[jt]sx?$|[^/]*_test\.go$|[^/]*\.bats$)"
-)
 ASSERTION = re.compile(r"\bassert\w*\b|\bexpect\(|\bself\.assert|\bpytest\.raises\b|\bassert_\w+\(")
 SKIP = re.compile(
     r"pytest\.mark\.(skip|skipif|xfail)|pytest\.(skip|xfail)\(|unittest\.skip"
     r"|\b(it|test|describe)\.(skip|todo)\(|\bx(it|describe|test)\(|\bt\.Skip\("
 )
-
-
-def git(cwd: str, *args: str) -> str | None:
-    try:
-        out = subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True,
-                             timeout=GIT_TIMEOUT_S, check=False)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    return out.stdout if out.returncode == 0 else None
 
 
 def header_path(line: str, prefix: str) -> str:
@@ -81,27 +63,6 @@ def findings_for(diff: str) -> list[str]:
     return out
 
 
-def already_reported(session_id: str, findings: list[str]) -> bool:
-    digest = hashlib.sha256("\n".join(findings).encode()).hexdigest()
-    STATE_DIR.mkdir(parents=True, exist_ok=True)
-    state = STATE_DIR / f"{re.sub(r'[^A-Za-z0-9_-]', '_', session_id)}.txt"
-    seen = state.read_text().splitlines() if state.exists() else []
-    if digest in seen:
-        return True
-    with state.open("a") as fh:
-        fh.write(digest + "\n")
-    return False
-
-
-def base_commit(cwd: str) -> tuple[str, str]:
-    """Where this branch split from main/master, so committed weakening is caught too."""
-    for ref in BASE_BRANCHES:
-        merge_base = git(cwd, "merge-base", "HEAD", ref)
-        if merge_base:
-            return merge_base.strip(), f"where this branch split from {ref}"
-    return "HEAD", "HEAD"
-
-
 def main() -> int:
     event = json.load(sys.stdin)
     if event.get("stop_hook_active"):
@@ -116,7 +77,8 @@ def main() -> int:
     if not diff:
         return 0
     findings = findings_for(diff)
-    if not findings or already_reported(event.get("session_id") or "unknown", findings):
+    if not findings or not once_per_session("test-weakening-guard", event.get("session_id") or "unknown",
+                                             "\n".join(findings)):
         return 0
     message = (
         f"Changes on this branch (committed or not) reduce test strength compared with {label}:\n- "
