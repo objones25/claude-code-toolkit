@@ -7,9 +7,10 @@ Claude Code hooks I run at user level, in every project. They need Python 3.9 or
 | [bash_guard.py](bash_guard.py) | PreToolUse, `Bash` | Checks git commands and reads of credential files | Yes. It denies or asks |
 | [prose_guard.py](prose_guard.py) | PreToolUse, `Write\|Edit\|MultiEdit\|Bash`, and Stop | Flags AI-sounding wording in docs, commit messages and replies | Yes. It denies, asks, or requests a rewrite |
 | [ruff_on_edit.py](ruff_on_edit.py) | PostToolUse, `Edit\|Write` | Runs `ruff check` on an edited Python file, in projects that configure ruff | No |
-| [test_weakening_guard.py](test_weakening_guard.py) | Stop | Reports tests that lost assertions, were deleted, or gained a skip since the branch split from main | No |
+| [weakening_edit_guard.py](weakening_edit_guard.py) | PreToolUse, `Edit\|Write\|Bash` | Asks you before a call weakens, removes or overwrites a test that exists where the branch split from main | Yes. It asks |
+| [test_weakening_guard.py](test_weakening_guard.py) | Stop | Reports tests that were weakened, deleted or skipped since the branch split from main | It sends Claude back once per set of findings to explain or fix them |
 
-[shell_scan.py](shell_scan.py) is not a hook. `bash_guard.py` uses it to find the commands inside a line of shell.
+Two files are not hooks. [shell_scan.py](shell_scan.py) finds the commands inside a line of shell, and [guard_common.py](guard_common.py) holds what the two test guards share.
 
 ## bash_guard
 
@@ -31,29 +32,54 @@ It looks inside quotes, `$(...)`, `bash -c`, `eval` and heredocs, and follows `c
 
 Add `Read` deny rules in `settings.json` for the files you care about. They cover Claude's file tools, which this hook never sees.
 
+## weakening_edit_guard
+
+It needs the [pytest-expert](../pytest-expert/) skill, installed or in this repo, because it uses that skill's `diff_guard.py`. Without it, shell commands are still checked, edits are not, and you are told once per session.
+
+For Edit and Write on a Python test file or a pytest or coverage config, it asks when the edit drops a test, loosens or changes an assertion, removes a parametrize row, adds a skip, or narrows what pytest runs. For Bash, it asks before `rm`, `mv`, `git rm`, `git mv`, in-place `sed` or `perl`, or a `>` redirect touches a test file in any language it recognizes.
+
+Tests that are new on your branch can change freely. A change you approved is not asked about again. Nobody can answer the question in a `claude -p` run, so there the call is refused.
+
+It asks about some harmless changes:
+
+- renaming a test, or moving it to another file
+- editing a config file that another config file overrides
+
+These get through, though `test_weakening_guard.py` sees the result in the diff when Claude stops:
+
+- tests rewritten by a script or by inline Python
+- `>>`, which is how tests are often added
+- `cp`, `find -delete` and `xargs rm`
+
+Neither hook sees code that special-cases a test's inputs, or `assert a == b` turned into `assert c or a == b`.
+
 ## The other hooks
 
 - `prose_guard.py` documents its rules, project config and environment variables in its docstring. It checks every heredoc in a command that contains a commit, so keep unrelated heredocs out of that command.
 - `ruff_on_edit.py` uses the project's `.venv/bin/ruff`, then `ruff` on your `PATH`, and stays silent if neither exists. It does not see files changed through Bash.
-- `test_weakening_guard.py` counts assertion lines with a regex, so it misses an assertion that was loosened but kept. For Python projects, [pytest-expert](../pytest-expert/) has a stricter `diff_guard.py`.
+- `test_weakening_guard.py` counts assertion lines with a regex in every language it recognizes. For Python it adds what pytest-expert's `diff_guard.py` finds, if that skill is there. In other languages it misses an assertion that was loosened but kept.
 
 ## Install
 
-From the repo root. `shell_scan.py` goes first, because `bash_guard.py` fails without it and a failing guard blocks every Bash command.
+From the repo root. `shell_scan.py` and `guard_common.py` go first, because the hooks import them and a failing `bash_guard.py` blocks every Bash command.
 
 ```bash
 mkdir -p ~/.claude/hooks
-for f in shell_scan bash_guard prose_guard ruff_on_edit test_weakening_guard; do command cp -f "hooks/$f.py" ~/.claude/hooks/; done
+for f in shell_scan guard_common bash_guard prose_guard ruff_on_edit test_weakening_guard weakening_edit_guard; do command cp -f "hooks/$f.py" ~/.claude/hooks/; done
 ```
 
 Then merge this into `~/.claude/settings.json`:
 
 ```json
 {
+  "permissions": {
+    "ask": ["Edit(~/.claude/settings.json)", "Edit(~/.claude/hooks/**)"]
+  },
   "hooks": {
     "PreToolUse": [
       {"matcher": "Bash", "hooks": [{"type": "command", "command": "python3 \"$HOME/.claude/hooks/bash_guard.py\"", "timeout": 15, "onFailure": "block"}]},
-      {"matcher": "Write|Edit|MultiEdit|Bash", "hooks": [{"type": "command", "command": "python3 \"$HOME/.claude/hooks/prose_guard.py\"", "timeout": 10}]}
+      {"matcher": "Write|Edit|MultiEdit|Bash", "hooks": [{"type": "command", "command": "python3 \"$HOME/.claude/hooks/prose_guard.py\"", "timeout": 10}]},
+      {"matcher": "Edit|Write|Bash", "hooks": [{"type": "command", "command": "python3 \"$HOME/.claude/hooks/weakening_edit_guard.py\"", "timeout": 10}]}
     ],
     "PostToolUse": [
       {"matcher": "Edit|Write", "hooks": [{"type": "command", "command": "python3 \"$HOME/.claude/hooks/ruff_on_edit.py\"", "timeout": 30}]}
@@ -66,12 +92,12 @@ Then merge this into `~/.claude/settings.json`:
 }
 ```
 
-`onFailure` needs Claude Code 2.1.295 or later.
+`onFailure` needs Claude Code 2.1.295 or later. The two `ask` rules make Claude Code ask you before Claude's file tools change the hooks or their settings, even in auto mode.
 
 To see whether the installed copies have drifted from the repo (no output means they match):
 
 ```bash
-for f in shell_scan bash_guard prose_guard ruff_on_edit test_weakening_guard; do diff -q "hooks/$f.py" ~/.claude/hooks/; done
+for f in shell_scan guard_common bash_guard prose_guard ruff_on_edit test_weakening_guard weakening_edit_guard; do diff -q "hooks/$f.py" ~/.claude/hooks/; done
 ```
 
 ## Tests

@@ -61,6 +61,7 @@ def after_edit(tool: str, tool_input: dict, before: bytes | None) -> bytes | Non
     return text.replace(old, new).encode("utf-8", "surrogateescape")
 
 
+@cache  # often asked twice: the file on disk is usually the base version
 def findings(detector: ModuleType, name: str, old: bytes | None, new: bytes | None) -> Counter[str]:
     """What diff_guard says about one file. A file that doesn't parse yet is not a finding."""
     versions = [{} if data is None else {name: data} for data in (old, new)]
@@ -108,7 +109,7 @@ def check_file(tool: str, tool_input: dict) -> str | None:
         return None  # this edit weakens nothing that is on disk now
     against_base = findings(detector, name, base, after)
     if before is not None and base != before:
-        against_base -= findings(detector, name, base, before)
+        against_base = against_base - findings(detector, name, base, before)
     return explain(f"This edit weakens {name} compared with {label}:", list(against_base))
 
 
