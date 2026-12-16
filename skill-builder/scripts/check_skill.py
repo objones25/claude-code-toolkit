@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import posixpath
 import re
 import sys
 from dataclasses import asdict, dataclass
@@ -329,6 +330,8 @@ class Checker:
         if (len(ids) != len(cases) or len(set(map(str, ids))) != len(ids)
                 or not all((isinstance(i, int) and not isinstance(i, bool)) or (isinstance(i, str) and i) for i in ids)):
             return "every case needs a unique id, an integer or a name"
+        files_in_zip = [p.relative_to(self.root) for p in self.clean_files()]
+        packaged = {p.as_posix() for f in files_in_zip for p in (f, *f.parents)} - {"."}
         for case in cases:
             if not case.get("prompt"):
                 return f"case {case.get('id')} has no prompt"
@@ -341,9 +344,8 @@ class Checker:
             if not isinstance(files, list) or not all(isinstance(f, str) for f in files):
                 return f"case {case.get('id')}: files must be a list of paths"
             for name in files:
-                target = (self.root / name).resolve()
-                if not target.exists() or not target.is_relative_to(self.root.resolve()):
-                    return f"case {case.get('id')} lists {name}, which is not in the skill folder"
+                if posixpath.normpath(name) not in packaged:
+                    return f"case {case.get('id')} lists {name[:100]!r}, which is missing or would be left out of the packaged skill"
         return ""
 
     def check_junk(self) -> None:

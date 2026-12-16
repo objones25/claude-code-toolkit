@@ -77,9 +77,13 @@ See `docs/EVAL_FRAMEWORK.md` in the `my-skills` repository for the full comparis
 
 `agents/skill-grader.md` is a read-only subagent. Copy it to `.claude/agents/` or `~/.claude/agents/` to use it by name, or give a fresh subagent its text as instructions. Pass it the expectations, the path to the transcript and the folder of output files.
 
-It answers with JSON, so take everything from the first `{` to the last `}` in case it adds words around it. Save that as `grading.json` if you want skill-creator's benchmark and viewer to read it.
+Pipe its reply into `save_grading.py`, which works out `passed` and the totals and writes the `grading.json` that skill-creator's benchmark and viewer read:
 
-- `unverified` means the run's files can't settle the expectation. It counts as not passed, but the thing to fix is the eval, not the skill.
+```bash
+python3 <this-skill>/scripts/save_grading.py RUN/grading.json < reply.txt
+```
+
+- `unverified` means the transcript and files can't settle the expectation. It counts as not passed. Reword the expectation, or have the run do the check.
 - Expectations are graded as worded, so a run can pass them all and still be wrong. Read `problems` before you trust a pass rate.
 - It can't run anything. For an expectation such as "the checker reports no errors", have the run itself execute the check so that the transcript shows the result.
 

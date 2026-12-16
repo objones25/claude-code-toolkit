@@ -180,7 +180,8 @@ def test_sb010_does_not_count_a_repeated_prompt(skill, codes):
     5,
     None,
     [{"query": ["not text"], "should_trigger": True}],
-    [{"query": "p", "should_trigger": "yes"}] * 16,
+    [{"query": f"p{i}", "should_trigger": "yes" if i % 2 else False} for i in range(16)],
+    [{"query": " " * i, "should_trigger": i % 2 == 0} for i in range(16)],
 ])
 def test_sb010_malformed_trigger_evals(skill, codes, cases):
     (skill / "evals" / "trigger_evals.json").write_text(json.dumps(cases), encoding="utf-8")
@@ -482,10 +483,22 @@ def test_sb011_expectations_must_be_text(skill, codes, expectations):
     assert "SB011" in codes(skill)
 
 
-@pytest.mark.parametrize("files", [["evals/files/missing.py"], ["../outside.txt"], "evals/files/a.py", [1]])
-def test_sb011_listed_files_must_be_in_the_skill(skill, codes, files):
+@pytest.mark.parametrize("files", [
+    ["evals/files/missing.py"], ["../outside.txt"], "evals/files/a.py", [1], ["."],
+    ["evals/files/config.env"], ["evals/files/empty"],  # exist here, but package_skill.py leaves them out
+    ["x = 1\n" * 500], ["a\0b"], ["\ud800"],
+])
+def test_sb011_listed_files_must_be_packaged_with_the_skill(skill, codes, files):
     (skill.parent / "outside.txt").write_text("x", encoding="utf-8")
+    (skill / "evals" / "files" / "empty").mkdir(parents=True)
+    (skill / "evals" / "files" / "a.py").write_text("x = 1\n", encoding="utf-8")
+    (skill / "evals" / "files" / "config.env").write_text("x\n", encoding="utf-8")
     write_case(skill, files=files)
+    assert "SB011" in codes(skill)
+
+
+def test_sb011_rejects_an_absolute_path(skill, codes):
+    write_case(skill, files=[str(skill / "SKILL.md")])
     assert "SB011" in codes(skill)
 
 
@@ -497,7 +510,8 @@ def test_sb011_names_the_missing_file(skill, run_script):
 def test_sb011_accepts_files_and_folders_that_exist(skill, codes):
     (skill / "evals" / "files" / "project").mkdir(parents=True)
     (skill / "evals" / "files" / "a.py").write_text("x = 1\n", encoding="utf-8")
-    write_case(skill, files=["evals/files/a.py", "evals/files/project"])
+    (skill / "evals" / "files" / "project" / "b.py").write_text("x = 1\n", encoding="utf-8")
+    write_case(skill, files=["evals/files/a.py", "./evals/files/project/"])
     assert "SB011" not in codes(skill)
 
 

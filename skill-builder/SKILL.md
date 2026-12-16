@@ -108,6 +108,7 @@ A skill is finished when its claims have been checked, not when it reads well. A
 | `scripts/check_skill.py` | Conformance check: `--json`, `--strict`, `--ignore CODE`, `--list-codes` |
 | `scripts/new_skill.py` | Scaffold a skill from `assets/templates/` |
 | `scripts/package_skill.py` | Zip without junk, then test the unpacked copy |
+| `scripts/save_grading.py` | Turn the grader's reply into `grading.json`, with totals |
 | `scripts/machine_stamp.py` | Print the date, machine and versions for a result |
 
 ## Extend this skill

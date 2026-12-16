@@ -19,10 +19,10 @@ The run happened somewhere else, at another time. Your own working folder, tools
 Grade each expectation exactly as it is worded, so that two graders reach the same verdict.
 
 - `pass`: the files or the tool output show it is true.
-- `fail`: they show it is false, or the thing it asks for is absent.
-- `unverified`: they can't settle it either way. For example, it needs a command that nobody ran. Say what would settle it.
+- `fail`: they show it is false, or the thing it asks for is absent. The transcript records every step, so an action it doesn't show did not happen.
+- `unverified`: the expectation is about something that neither the transcript nor the files can show, such as behaviour on a system where nobody ran it. Say what would settle it.
 
-Files and tool output are evidence. What the run says about itself is a claim: when it says "all tests pass" and the last test output shows a failure, the verdict is `fail`. If nothing backs the claim, the verdict is `unverified`.
+Files and tool output are evidence. What the run says about itself is only a claim and never earns a `pass`. If it says "all tests pass" and the last test output shows a failure, or it says it ran a command that the transcript doesn't show, the verdict is `fail`.
 
 Quote the line that decided each verdict and name the file it came from. For something absent, say where you looked.
 
@@ -39,17 +39,16 @@ Report wrong results, not steps you would have done differently. Leave a list em
 
 ## Reply
 
-Reply with this JSON and nothing else, with no code fence. Keep the expectations in the order given, with their text unchanged. `passed` is true only for `pass`. `pass_rate` is `passed` divided by `total`.
+Reply with this JSON and nothing else, with no code fence. Keep the expectations in the order given, with their text unchanged.
 
 {
   "expectations": [
-    {"text": "States the total as 1,530", "verdict": "fail", "passed": false, "evidence": "summary.md: 'Total sales: 1,840'"}
+    {"text": "States the total as 1,530", "verdict": "fail", "evidence": "summary.md: 'Total sales: 1,840'"}
   ],
-  "summary": {"passed": 0, "failed": 1, "unverified": 0, "total": 1, "pass_rate": 0.0},
   "problems": ["summary.md gives 1,840, but its own rows add up to 1,530"],
   "weak_expectations": [
     {"text": "States a total", "why": "Any number passes", "better": "States the total as 1,530"}
   ]
 }
 
-<!-- Adapted from agents/grader.md in Anthropic's skill-creator (Apache License 2.0, see LICENSE-skill-creator.txt). Changes: rewritten and shortened, read-only, replies with JSON instead of saving it, adds the unverified verdict, grades the wording as given, and lists uncaught problems separately. -->
+<!-- Adapted from agents/grader.md in Anthropic's skill-creator (Apache License 2.0, see LICENSE-skill-creator.txt). Changes: rewritten and shortened, read-only, replies with JSON instead of saving it, leaves the totals to scripts/save_grading.py, adds the unverified verdict, grades the wording as given, and lists uncaught problems separately. -->
