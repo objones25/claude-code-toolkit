@@ -2,7 +2,7 @@
 name: skill-builder
 description: "Create a new Claude Code skill, or bring an existing one up to standard, with evals, tests, a changelog and a conformance check. Use when the user asks to build, write, scaffold, audit, update, harden or fix a skill, says a skill is stale or will not trigger, or asks what a skill is missing. Not for tuning a description or benchmarking through repeated runs; use skill-creator."
 metadata:
-  version: 0.3.0
+  version: 0.4.0
   test-command: "uv run --no-project --with pytest --with pyyaml python -m pytest tests"
 ---
 
@@ -50,7 +50,7 @@ A skill is finished when its claims have been checked, not when it reads well. A
 8. **Get an independent review, once the tests pass.** Give a fresh agent that wrote nothing the skill's files, and ask it to break the claims. Wait for its full report. Check each finding yourself, since reviewers are sometimes wrong. Record the results in `AUDIT.md`, including what was not verified.
    *Done when:* every finding is fixed or rejected with a reason.
 
-9. **Evaluate and record.** Run the evals with and without the skill, following `references/evals.md`, on the reviewed version. Add the results to the CHANGELOG with the output of `machine_stamp.py`.
+9. **Evaluate and record.** Run the evals with and without the skill, following `references/evals.md`, on the reviewed version. Grade each run with the read-only subagent in `agents/skill-grader.md`. Add the results to the CHANGELOG with the output of `machine_stamp.py`.
    *Done when:* the CHANGELOG states the results with date and machine, or says that evals were not run.
 
 10. **Run the final gate last.** Any change after this step means running it again.
@@ -98,6 +98,7 @@ A skill is finished when its claims have been checked, not when it reads well. A
 | `references/provenance.md` | Recording sources, or stating results and self-claims |
 | `references/patterns.md` | Looking for a proven way to do something, with examples to copy |
 | `references/sources.md` | Checking where this skill's facts came from |
+| `agents/skill-grader.md` | Grading an eval run against its expectations |
 | `examples/README.md` | Seeing what a finished run looks like |
 
 ## Scripts
