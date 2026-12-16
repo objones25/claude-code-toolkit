@@ -23,8 +23,11 @@ Three numbers per block:
                      references/stability.md).
 
 Also reports OLMo 2's growth exponent, lambda = (1/L) * log(||x_L||/||x_1||),
-where 0 means the stream neither explodes nor collapses across depth. OLMo 2 used
-it to compare initializations; no threshold for trained models is established.
+where 0 means the stream neither explodes nor collapses across depth. OLMo 2 computed
+it at random initialization, on the norm of the averaged activation vector, to compare
+init schemes. Here it is the mean per-token norm of whatever model you pass, so compare
+the number between your own runs and not with the paper's. No threshold for trained
+models is established.
 
 Prior work and caveats. 1 - cos(x_in, x_out) is ShortGPT's Block Influence
 (Men et al., 2024), and Gromov et al. (2024) prune by the related angular

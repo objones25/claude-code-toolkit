@@ -124,7 +124,7 @@ def apply_rope(q, k, cos, sin):
       halves     pairs dim i with dim i + head_dim/2   <- used here, and by
                  Hugging Face Llama, so checkpoints are compatible
       interleaved pairs dim 2i with dim 2i+1           <- the RoFormer paper,
-                 and some from-scratch codebases
+                 DeepSeek-V2/V3 checkpoints, and some from-scratch codebases
     Either is a valid rotation and either trains fine from scratch. Mixing
     them silently destroys a pretrained checkpoint: the model still runs and
     the loss is merely bad, not NaN, which is what makes it expensive to find.
@@ -416,6 +416,12 @@ def verify() -> int:
                         torch.isfinite(xz.grad).all().item(),
                         "sqrt has an infinite derivative at 0; eps must be under it")
 
+    v = torch.randn(64, c.d_model).bfloat16()
+    exact = v.double() / torch.sqrt(v.double().pow(2).mean(-1, keepdim=True) + c.norm_eps)
+    same = (n(v).bfloat16() == exact.bfloat16()).float().mean().item()
+    fails += not _check("bf16 input is squared in fp32", same > 0.99,
+                        f"{same:.1%} of outputs equal the exact value rounded to bf16")
+
     print("\nRoPE")
     cos, sin = rope_tables(c.head_dim, 64, c.rope_theta)
     q = torch.randn(1, 1, 1, c.head_dim)
@@ -436,6 +442,17 @@ def verify() -> int:
     fails += not _check("rotation preserves norm",
                         torch.allclose(apply_rope(q, k, cos[7:8], sin[7:8])[0].norm(),
                                        q.norm(), atol=1e-5))
+    half = c.head_dim // 2
+    expected = torch.empty(c.head_dim)
+    for i in range(half):
+        angle = 7 * c.rope_theta ** (-2 * i / c.head_dim)
+        a, b = q[0, 0, 0, i].item(), q[0, 0, 0, i + half].item()
+        expected[i] = a * math.cos(angle) - b * math.sin(angle)
+        expected[i + half] = a * math.sin(angle) + b * math.cos(angle)
+    off = (apply_rope(q, k, cos[7:8], sin[7:8])[0].flatten() - expected).abs().max().item()
+    fails += not _check("pairs dimension i with i + head_dim/2, turning by +angle", off < 1e-5,
+                        f"max abs diff {off:.2e} from Hugging Face Llama's layout; any other layout trains "
+                        "but cannot load its checkpoints")
 
     print("\nGQA")
     fails += not _check("repeat_kv maps kv head j to query heads [j*n_rep, (j+1)*n_rep)",
@@ -535,10 +552,13 @@ def verify() -> int:
                         f"loss {loss.item():.4f}, "
                         + (f"dead: {dead[:3]}" if dead else f"ln(vocab)={math.log(c.vocab):.4f}"))
 
-    print("\nBug detectors (each check above must FAIL on the bug it targets)")
-    for name, detect in BUG_DETECTORS.items():
-        caught, detail = detect()
-        fails += not _check(f"{name}: caught", caught, detail)
+    if IMPL_SWAPPED:
+        print("\nBug detectors: skipped, they test this file's own checks, not your code")
+    else:
+        print("\nBug detectors (each check above must FAIL on the bug it targets)")
+        for name, detect in BUG_DETECTORS.items():
+            caught, detail = detect()
+            fails += not _check(f"{name}: caught", caught, detail)
 
     print(f"\n{'all checks passed' if not fails else f'{fails} CHECK(S) FAILED'}")
     return fails

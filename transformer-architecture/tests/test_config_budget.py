@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 
 import pytest
+import torch
 
 CONFIGS = "assets/hf-configs"
 
@@ -183,3 +186,118 @@ def test_gated_shared_expert_is_refused(budget, tmp_path):
 
 def test_self_test_passes(budget, capsys):
     assert budget.self_test() == 0
+
+
+# --- configs the script does not model must be refused, not miscounted ------------
+
+LLAMA_KEYS = {"hidden_size": 2048, "num_hidden_layers": 4, "num_attention_heads": 16,
+              "num_key_value_heads": 4, "vocab_size": 32000, "intermediate_size": 5632}
+
+
+def write_config(tmp_path, **keys):
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps(keys))
+    return str(path)
+
+
+@pytest.mark.parametrize("extra", [
+    {"model_type": "ernie4_5_moe", "moe_num_experts": 64, "moe_k": 6},
+    {"model_type": "nemotron_h", "hybrid_override_pattern": "M-M*"},
+    {"model_type": "starcoder2", "hidden_act": "gelu_pytorch_tanh"},
+    {"model_type": "gpt_neox"},
+    {"model_type": "deepseek_v32", "index_topk": 2048},
+    {},
+])
+def test_an_architecture_that_is_not_modeled_is_refused(budget, tmp_path, extra):
+    with pytest.raises(ValueError, match="not modeled"):
+        budget.from_hf(write_config(tmp_path, **LLAMA_KEYS, **extra))
+
+
+def test_other_models_with_gpt2_key_names_are_refused(budget, tmp_path):
+    path = write_config(tmp_path, model_type="gptj", n_embd=4096, n_layer=28, n_head=16, vocab_size=50400)
+    with pytest.raises(ValueError, match="gptj"):
+        budget.from_hf(path)
+
+
+def test_a_refused_config_ends_without_a_traceback(skill_root, tmp_path):
+    path = write_config(tmp_path, model_type="opt", hidden_size=2048, num_hidden_layers=24)
+    proc = subprocess.run([sys.executable, str(skill_root / "scripts" / "config_budget.py"),
+                           "--from-hf-config", path], capture_output=True, text=True)
+    assert proc.returncode == 2
+    assert "not modeled" in proc.stderr and "Traceback" not in proc.stderr
+
+
+@pytest.mark.parametrize(("preset", "hub_total"), [
+    ("llama3.2-1b", 1_235_814_400), ("mistral-7b", 7_241_732_096)])
+def test_the_two_presets_outside_the_self_test_are_exact_too(budget, preset, hub_total):
+    assert budget.param_breakdown(budget.PRESETS[preset])["total"] == hub_total
+
+
+def notes(budget, path):
+    c = budget.from_hf(path)
+    return " ".join(m for s, m in budget.validate(c, budget.param_breakdown(c), None) if s == "NOTE")
+
+
+def test_parts_left_out_of_the_total_are_named(budget, skill_root, tmp_path):
+    assert "multi-token-prediction" in notes(budget, str(skill_root / CONFIGS / "deepseek-v3.json"))
+    text = {**LLAMA_KEYS, "model_type": "mistral"}
+    wrapped = write_config(tmp_path, model_type="mistral3", text_config=text, vision_config={})
+    assert "vision" in notes(budget, wrapped)
+    plain = write_config(tmp_path, **text)
+    assert "multi-token" not in notes(budget, plain) and "vision" not in notes(budget, plain)
+
+
+def test_a_capped_context_length_is_named(budget, tmp_path):
+    path = write_config(tmp_path, **LLAMA_KEYS, model_type="llama", max_position_embeddings=131072)
+    assert budget.from_hf(path).seq_len == 32768
+    assert "131,072" in notes(budget, path)
+
+
+def test_rope_theta_is_read_from_the_nested_form(budget, tmp_path):
+    path = write_config(tmp_path, **LLAMA_KEYS, model_type="llama",
+                        rope_parameters={"rope_type": "default", "rope_theta": 500000.0})
+    assert budget.from_hf(path).rope_theta == 500000.0
+
+
+# --- activation memory ----------------------------------------------------------------
+
+def saved_elements(module, x):
+    """Distinct elements autograd keeps for the backward pass, parameters excluded."""
+    own = {p.untyped_storage().data_ptr() for p in module.parameters()}
+    kept = {}
+
+    def pack(t):
+        if t.untyped_storage().data_ptr() not in own:
+            kept[t.untyped_storage().data_ptr()] = t.untyped_storage().nbytes() // t.element_size()
+        return t
+
+    with torch.autograd.graph.saved_tensors_hooks(pack, lambda t: t):
+        module(x)
+    return sum(kept.values())
+
+
+def test_activation_estimate_counts_every_mlp_tensor_autograd_keeps(budget, block):
+    cfg = block.Cfg()
+    tokens = 8
+    x = torch.randn(1, tokens, cfg.d_model)
+    per_token = (saved_elements(block.SwiGLU(cfg), x) - x.numel()) / tokens
+    assert per_token == 4 * cfg.d_ff
+    narrow, wide = (budget.Config(d_model=64, n_layers=1, n_heads=4, vocab=128, d_ff=w, seq_len=1)
+                    for w in (128, 192))
+    added = budget.activation_memory(wide, 1, False) - budget.activation_memory(narrow, 1, False)
+    assert added == 2 * 4 * (192 - 128)              # bf16: two bytes per element
+
+
+def test_activation_estimate_is_close_to_a_measured_llama(budget):
+    """43.0 MiB per layer for 1,024 tokens: saved tensors of transformers 5.27.1's Llama
+    (bf16, sdpa, CPU, not compiled), measured 2026-12-16."""
+    c = budget.Config(d_model=960, n_layers=1, n_heads=15, n_kv_heads=5, d_ff=2560,
+                      vocab=49152, seq_len=1024, tie_embeddings=True)
+    assert budget.activation_memory(c, 1, False) == pytest.approx(43.0 * 2**20, rel=0.15)
+
+
+def test_logits_have_their_own_memory_row(budget):
+    c = budget.Config(d_model=960, n_layers=32, n_heads=15, n_kv_heads=5, d_ff=2560,
+                      vocab=49152, seq_len=2048, tie_embeddings=True)
+    assert budget.logits_memory(c, 8) == 8 * 2048 * 49152 * 4
+    assert "| logits and loss |" in budget.report(c, None, 8, False)
