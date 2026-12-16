@@ -32,7 +32,7 @@ The audit is stdlib-only; nothing here needs Claude:
 
 ```bash
 python observability-expert/scripts/audit_observability.py src/
-python observability-expert/scripts/audit_observability.py --list-codes .
+python observability-expert/scripts/audit_observability.py --list-codes
 python observability-expert/scripts/audit_observability.py src/ --format json
 python observability-expert/scripts/audit_observability.py a.py b.py   # several paths
 ```
@@ -62,9 +62,9 @@ PYTHONPATH=observability-expert/assets python -m pytest \
 
 | Variable | Effect |
 |---|---|
-| `LOG_LEVEL` | Console handler level. Default `INFO`. |
+| `LOG_LEVEL` | Lowest level printed to the console. Default `INFO`. |
 | `LOG_FORMAT` | `console` (human) or `json` (JSON Lines). Default `console`. |
-| `LOG_FILE` | Also write a rotating JSON file at this path. |
+| `LOG_FILE` | Also write a rotating JSON file at this path, from DEBUG up. |
 | `LOG_QUEUE` | `0` disables the background-thread queue. Default on (Python 3.12+). |
 | `SERVICE_NAME` / `SERVICE_VERSION` / `ENVIRONMENT` | Stamped on every JSON record. |
 
@@ -74,9 +74,10 @@ W&B reads its own: `WANDB_API_KEY`, `WANDB_MODE`, `WANDB_PROJECT`, `WANDB_ENTITY
 
 ### Adjust before committing
 
-- The `library_levels` dict in `obslog/setup.py`: add the libraries that are noisy in
-  your stack, remove the ones you do not use.
-- `extra_keys` on `RedactingFilter` for field names specific to your domain.
+- `DEFAULT_LIBRARY_LEVELS` in `obslog/setup.py`: add the libraries that are noisy in
+  your stack, or pass `library_levels={...}`, which adds to it.
+- `extra_keys` on `RedactingFilter` for field names specific to your domain. `configure()`
+  has no argument for it: edit the `"redact"` filter in `build_config`.
 - `--entrypoint` globs for any module that legitimately configures logging or prints.
 - On Python 3.9-3.11 call `configure_queue_manually([...])` if you want the queue; the
   dictConfig auto-wiring is 3.12+.
@@ -105,20 +106,23 @@ observability-expert/
 │   ├── stdlib-logging.md           pipeline, dictConfig, context, queues, testing
 │   ├── wandb.md                    runs, config, metrics, artifacts, sweeps, offline
 │   ├── services.md                 request-scoped logging and framework wiring
+│   ├── service-metrics.md          rates, errors, latency, labels, alerts
 │   ├── ml-training.md              what to log from a training loop, and how often
 │   └── verified-behavior.md        the surprising behaviors, with real output
 ├── assets/
 │   ├── obslog/                     setup · json_formatter · context · redact · wandb_run
 │   ├── examples/                   train_example · service_example · bad_example
-│   └── tests/test_obslog.py        43 tests (43 passed 2026-11-03, macOS arm64, py3.13)
-└── scripts/audit_observability.py  17-check AST audit; exit 1 on any finding
+│   └── tests/                      tests for the package and the audit script
+├── evals/                          prompts and fixtures for checking the skill itself
+└── scripts/audit_observability.py  17-check AST audit; exit 1 on a finding, 2 if nothing was read
 ```
 
 ## Verified against
 
-Python 3.11.17, 3.12.13, 3.13.16 and 3.14.6; wandb 0.31.0 (and 0.28.2). October 2026.
+Python 3.11, 3.13 and 3.15.2 (the test suite, December 2026), 3.12 and 3.14 (the behavior
+notes); wandb 0.31.3, with parts also on 0.31.0 and 0.28.2. All on macOS, arm64. Python 3.9
+and 3.10 were not run.
 
-API signatures were introspected from the installed packages rather than recalled, both
-examples run clean, the test suite passes on 3.11 to 3.14 (and 3.15.0b4), and each of the
-17 audit codes was confirmed to fire exactly once on `assets/examples/bad_example.py` and
-not at all on the shipped code.
+Each of the 17 audit codes fires exactly once on `assets/examples/bad_example.py` and not on
+the rest of the shipped code. If you vendor the whole skill into a repo, leave that file out
+of the audit.

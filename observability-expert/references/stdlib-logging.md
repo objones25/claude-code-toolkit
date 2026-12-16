@@ -1,8 +1,8 @@
 # stdlib logging: the mechanics that decide whether output appears
 
 Read this when configuring logging, or when output is missing, duplicated, or unparseable.
-Everything here is stdlib (no dependencies) and was executed on Python 3.11.17, 3.12.13,
-3.13.16 and 3.14.6.
+Everything here is stdlib (no dependencies) and was executed on Python 3.11 to 3.15
+(3.15.2, December 2026).
 
 Contents: [The pipeline](#the-pipeline) · [Levels](#levels) · [Configuration](#configuration) ·
 [Context on every record](#context-on-every-record) · [Structured output](#structured-output) ·
@@ -59,9 +59,12 @@ third-party libraries get the same treatment as your code.
 | ERROR | 40 | An operation failed |
 | CRITICAL | 50 | The process cannot continue |
 
-A logger or handler at INFO passes INFO and above. Two independent gates: set the root
-logger to DEBUG and let each handler pick its own cutoff; a root level above a handler's
-level silently vetoes that handler, which is a confusing failure to debug.
+A logger or handler at INFO passes INFO and above. These are two independent gates, and a
+root level above a handler's level silently vetoes that handler, which is confusing to
+debug. Set root to the lowest level any handler wants, and no lower. A `debug()` call that
+stops at the logger costs about 0.07 µs. With root at DEBUG and an INFO handler behind a
+queue it cost about 15 µs, because each record was built, filtered and queued before being
+dropped (measured on one machine). `build_config()` follows this rule.
 
 `logger.setLevel(logging.NOTSET)` (the default for a new logger) means "inherit from the
 nearest ancestor with a level set", which is how per-subsystem verbosity works:
@@ -125,15 +128,18 @@ Real JSON output (`assets/examples/service_example.py`, three concurrent request
 
 The second line comes from a function three frames down that takes no id argument.
 
-Where the context does **not** follow on its own (verified on 3.11 to 3.14, default builds;
+Where the context does **not** follow on its own (verified on 3.11 to 3.15, default builds;
 full table in `verified-behavior.md` section 13):
 
 - **A new thread or a thread pool.** `threading.Thread`, `ThreadPoolExecutor.submit`, and
   `loop.run_in_executor` start the worker in an empty context, so records from it carry no
   `request_id`. `asyncio.to_thread` *does* copy the context. To carry it into a pool:
   `pool.submit(contextvars.copy_context().run, fn, *args)`, or bind the id again in the
-  worker. (On the free-threaded 3.14 build, or with `-X thread_inherit_context=1`, new
-  threads inherit a copy of the caller's context.)
+  worker with `with log_context(...)`. Don't use a bare `bind_log_context(...)` there: the
+  pool reuses its threads, so the id stays and labels the next job's records.
+  With `-X thread_inherit_context=1` (the default on the free-threaded 3.14 build) a new
+  thread starts with a copy of the caller's context. In a pool that makes things worse: a
+  worker keeps the id of whoever submitted its *first* job. Use `copy_context().run` there too.
 - **A task created before the value was bound.** Tasks copy the context at creation, so a
   background task started at startup never sees a later request's id.
 - **Another process.** Context is per process; pass the id in the job payload and bind it
@@ -167,8 +173,9 @@ What it does beyond dumping the message:
   blob.
 - `static={"service": ..., "version": ..., "env": ...}` is stamped on every record; log
   backends group by these, and setting them once here beats passing them at call sites.
-- `json.dumps(..., default=str)` so one unserializable object degrades a field rather than
-  raising inside the logging call.
+- A value JSON cannot hold degrades one field and never costs the record: objects become
+  their `str()`, NaN and infinity become strings (a bare `NaN` is not JSON, and strict
+  parsers reject the line), and a cycle is cut with a marker.
 
 Third-party alternatives, when a project already has one: `python-json-logger` (a
 formatter, same shape as this), `structlog` (a whole logging front end built around
@@ -196,7 +203,7 @@ Python 3.12+ wires the listener from `dictConfig` when the handler entry carries
         "respect_handler_level": True,
     },
 },
-"root": {"level": "DEBUG", "handlers": ["queue"]},
+"root": {"level": "INFO", "handlers": ["queue"]},
 ```
 
 Three details that are easy to get wrong:
@@ -207,7 +214,9 @@ Three details that are easy to get wrong:
    in the queue at shutdown are lost. `configure()` does both, and `ContextQueueHandler`
    also starts its listener on first use, so frameworks that call `dictConfig` themselves
    (Django `LOGGING`, gunicorn `logconfig_dict`) still produce output. Calling `stop()`
-   twice raises `AttributeError` on 3.12 (fixed in 3.13); `_stop_once` guards it.
+   twice raises `AttributeError` on 3.11 and 3.12 (fixed in 3.13); `_stop_once` guards it.
+   Records logged after the listener has stopped, by an `atexit` hook or a `__del__`, are
+   written directly.
 2. **`respect_handler_level` defaults to False**, meaning the listener sends every record
    to every handler regardless of that handler's level. Set it to True unless you want
    DEBUG in the file *and* on the console.
@@ -244,9 +253,9 @@ on Linux changed from `fork` to `forkserver` in Python 3.14 (verified: on 3.14 a
 started with the default method had no root handlers), so code that relied on inherited
 logging config in `multiprocessing` workers or `DataLoader(num_workers>0)` loses its
 output there. Configure logging in the worker itself (`Pool(initializer=...)`,
-`DataLoader(worker_init_fn=...)`). A forked child also inherits a
-queue whose listener thread does *not* survive the fork, so call
-`configure(..., force=True)` in the child. File handlers shared across processes
+`DataLoader(worker_init_fn=...)`). A forked child also inherits a queue whose listener
+thread does *not* survive the fork, so with a plain `QueueHandler` its records vanish.
+`obslog` gives the child a new queue and listener. File handlers shared across processes
 interleave.
 
 The cookbook pattern: each worker gets a `QueueHandler`-only configuration pointing at a
@@ -289,6 +298,8 @@ line breaks when you add a column to the format string, which is not a regressio
 | uvicorn/gunicorn lines bypass your JSON, or print twice | The server installs its own handlers on `uvicorn.*`/`gunicorn.*` loggers with `propagate=False`. See `services.md`. |
 | Context fields missing in some records but not others | That code runs in a thread pool or a task created before the bind; see "Context on every record". |
 | No output at all on 3.12+ under Django/gunicorn | A stock `QueueHandler` whose listener nobody started. `ContextQueueHandler` starts its own. |
+| A forked worker logs nothing once the parent has logged | The queue listener's thread did not survive the fork. See "Multiple processes". |
+| `setLevel(DEBUG)` on a logger changes nothing | A handler still has a higher level of its own. |
 | Worker processes log nothing on 3.14 | The default start method is now `forkserver`, so workers do not inherit handlers. Configure in the worker. |
 
 `logging.getLogger().manager.loggerDict` lists every logger that exists, and

@@ -1,6 +1,9 @@
 ---
 name: observability-expert
-description: "Logging and experiment tracking for Python: stdlib logging, JSON logs, request and run ids, Weights & Biases. Use when the user asks to add or configure logging, replace prints, tag records with an id, fix missing or duplicated log output, instrument a training loop, or use wandb (init, log, sweeps, artifacts, resumed runs). Also use when writing a training script or service whose failures will need diagnosing. Not for diagnosing why a model won't learn (pytorch)."
+description: "Logging, metrics and experiment tracking for Python: stdlib logging, JSON logs, request ids, service metrics, Weights & Biases. Use when the user asks to add or fix logging, replace prints, find missing or duplicated log output, measure request rate, errors or latency, instrument a training loop, or use wandb (init, log, sweeps, artifacts, resumed runs). Also use when writing a training script or service whose failures will need diagnosing. Not for diagnosing why a model won't learn (pytorch)."
+metadata:
+  version: 0.2.0
+  test-command: "uv run --no-project --with pytest --with wandb python -m pytest -o pythonpath=assets assets/tests -q"
 ---
 
 # Observability Expert
@@ -11,8 +14,8 @@ invisible: prints that vanish under a process manager, exceptions logged without
 tracebacks, W&B runs with metrics but no hyperparameters. This skill makes that state
 loud instead of quiet.
 
-Verified against **Python 3.11.17, 3.12.13, 3.13.16 and 3.14.6** and **wandb 0.31.0**
-(also 0.28.2), October 2026. The behavior claims were executed, not recalled; the
+Verified against **Python 3.11 to 3.15** and **wandb 0.31.3**, December 2026 (parts also on
+wandb 0.28.2). The behavior claims were executed, not recalled; the
 surprising ones are in `references/verified-behavior.md` with their output. Read that
 file before telling a user how W&B behaves on an older or newer release.
 
@@ -48,6 +51,7 @@ metrics in a log file are unreadable, and prose events in W&B are unsearchable.
 | How did a number move over time? | W&B history (`run.log`) | metric name -> value per step |
 | What produced this result? | W&B config + artifacts | hyperparameters, data version, checkpoint |
 | Which run was best? | W&B summary | one value per metric per run |
+| How often does a service fail, and how slow is it? | a metrics system (Prometheus, OpenTelemetry) | counters and histograms with few labels |
 
 A training script needs both: the log says "run started, resumed from step 4000, hit NaN
 at 4200, aborted"; W&B says the loss curve was flat for 200 steps before that. Neither
@@ -85,11 +89,12 @@ complete working loop.
 
 ```bash
 python scripts/audit_observability.py src/            # exit 1 on any finding
-python scripts/audit_observability.py --list-codes .  # what each code means
+python scripts/audit_observability.py --list-codes    # what each code means
 PYTHONPATH=assets python -m pytest assets/tests -q    # the plumbing's own tests
 ```
 
-The work is done when the audit exits 0 (or every remaining finding is reported to the
+Exit 2 means a path was wrong or held no Python, so nothing was checked. The work is done
+when the audit exits 0 (or every remaining finding is reported to the
 user with a reason), and you have run the program and seen each record you added appear
 once, at the level you chose, with the fields you expected. Instrumentation is the one
 kind of code whose bugs are invisible in every test that does not look at the output.
@@ -105,7 +110,7 @@ fixture.
 | LOG001 | Pass values as arguments (`logger.info("order %s", oid)`), not f-strings or `.format()`. The message is then built only if the level passes. |
 | LOG002 | Log through `logging.getLogger(__name__)`, not the module-level `logging.info(...)`, which is the root logger and merges your messages with everyone else's. |
 | LOG003 | Name every logger; `logging.getLogger()` with no name returns root. |
-| LOG004 | No `print` for diagnostics. It has no level, no timestamp, no routing, and it disappears under most process supervisors. |
+| LOG004 | No `print` for diagnostics. It has no level, no timestamp and no routing, and its last lines are lost in a hard kill. |
 | LOG005 | Only entry points configure logging. A library that calls `basicConfig`/`dictConfig` on import silently overrides its host application. |
 | LOG006 | Inside `except`, log with `logger.exception(...)` or `exc_info=True`. A traceback cannot be reconstructed later; the message can. |
 | LOG007 | An `except` block must log, re-raise, or return a fallback; one that does none of these deletes the failure. |
@@ -116,12 +121,13 @@ fixture.
 | WB001 | Always pass `project=` to `wandb.init()`. Without it W&B guesses from the git repo or script name and falls back to "uncategorized", so the same experiment scatters by working directory. The first positional argument is `entity`, not `project`. |
 | WB002 | Always pass the whole `config=`. Metrics without the hyperparameters that produced them are not an experiment record. |
 | WB003 | Use `with wandb.init(...) as run:`. Any exception inside the block then marks the run **failed** right there. Without it, an uncaught crash is still marked failed (wandb hooks `sys.excepthook`), but an exception caught further up (a sweep agent, a retry loop, a notebook) leaves the run open and it ends up **finished**, exit 0. |
-| WB004 | Hold the run object instead of module-level `wandb.log`/`wandb.summary`/`wandb.run`. Those target an implicit global run, raise after `finish()`, and a second `wandb.init()` while a run is open returns the *same* run (its config ignored) unless `reinit` says otherwise. |
+| WB004 | Hold the run object instead of module-level `wandb.log`/`wandb.summary`/`wandb.run.*`. Those target an implicit global run, raise after `finish()`, and a second `wandb.init()` while a run is open returns the *same* run (its config ignored) unless `reinit` says otherwise. |
 | WB005 | No W&B credential in source. Use `wandb login` or the `WANDB_API_KEY` environment variable. |
 | WB006 | Log your counter as a metric and make it the x-axis with `define_metric`, instead of passing `step=` to `run.log`. A step lower than the current one is dropped with no exception (wandb 0.31 prints a terminal warning; 0.27 to 0.30 printed nothing offline). |
 
 Deliberate exceptions are marked in the source, where they are visible in review:
-`# obs: allow LOG003 (reaching root on purpose)`. Test suites that exercise the
+`# obs: allow LOG003 (reaching root on purpose)`, on the first or last line of the call, or on
+the `except` line. Test suites that exercise the
 violations need these; application code rarely should.
 
 ## Reference files
@@ -136,6 +142,8 @@ Read the one that matches the work:
   x-axes, summary, artifacts, sweeps, offline and resumed runs, distributed runs.
 - `references/services.md`: read when the code handles requests or jobs: request ids,
   access logs, FastAPI/uvicorn/gunicorn/Django/Celery wiring, volume control.
+- `references/service-metrics.md`: read when a service needs request rates, latency
+  percentiles or alerts, or when choosing labels or between a log, a metric and a trace.
 - `references/ml-training.md`: read when writing or reviewing a training loop: what to
   log, how often, and what goes to the log versus the run.
 - `references/verified-behavior.md`: the surprising behaviors, with the commands and real
@@ -147,7 +155,8 @@ Read the one that matches the work:
 observability-expert/
 ├── SKILL.md                       this file
 ├── INSTALL.md                     how to install and wire it up
-├── references/                    the six documents above
+├── CHANGELOG.md                   what changed, and what to know when upgrading
+├── references/                    the seven documents above
 ├── assets/
 │   ├── obslog/                    the drop-in package
 │   │   ├── setup.py               dictConfig builder, queue wiring, excepthook
@@ -159,6 +168,7 @@ observability-expert/
 │   │   ├── train_example.py       instrumented training loop (runs offline)
 │   │   ├── service_example.py     request-scoped logging under concurrency
 │   │   └── bad_example.py         every rule violated once, on purpose
-│   └── tests/test_obslog.py       43 tests (43 passed 2026-11-03, macOS arm64, py3.13)
-└── scripts/audit_observability.py 17-check AST audit; exit 1 on any finding
+│   └── tests/                     tests for the package and the audit script
+├── evals/                         prompts and fixtures for checking the skill itself
+└── scripts/audit_observability.py 17-check AST audit; exit 1 on a finding, 2 if nothing was read
 ```

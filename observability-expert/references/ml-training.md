@@ -103,7 +103,7 @@ run_id = id_file.read_text().strip()
 with start_run(project=..., config=..., run_id=run_id, resume="allow") as run:
     start_epoch, global_step = 0, 0
     if ckpt_path.exists():                     # the checkpoint decides, not run.resumed
-        state = torch.load(ckpt_path)
+        state = torch.load(ckpt_path, map_location="cpu", weights_only=True)
         start_epoch, global_step = state["epoch"] + 1, state["global_step"]
         logger.info("resumed run %s from epoch %d, step %d (wandb resumed=%s)",
                     run.id, start_epoch, global_step, run.resumed)
@@ -112,6 +112,9 @@ with start_run(project=..., config=..., run_id=run_id, resume="allow") as run:
 Branch on the checkpoint, not on `run.resumed`: offline, `run.resumed` is always False
 (`verified-behavior.md` section 9), so a resume keyed on it silently restarts training
 from epoch 0.
+
+`weights_only=True` refuses to run code from the file. It accepts tensors, numbers, strings
+and containers of them, so save the config with `asdict(cfg)`, not as an object.
 
 Checkpoint contents that make resumption real: model state, optimizer state, scheduler
 state, epoch, global step, RNG states, and the config. A checkpoint missing the optimizer
