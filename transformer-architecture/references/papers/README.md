@@ -24,7 +24,7 @@ One file per paper or tightly linked pair, written on 2026-11-02 from the arXiv 
 Known caveats from the distillation pass:
 - Three papers were posted after June 2026 (2608.30320, 2609.08574, 2609.22005). They are read from the PDF only, have no independent replication, and two of them are small-scale (1M-350M parameters). Their headers say so.
 - Almost every large-model paper here is a lab benchmarking its own model on its own harness (DeepSeek, Qwen, Kimi, OpenAI). Single-variable ablations inside a paper are more trustworthy than headline comparisons with other labs.
-- Several tables were images or lost alignment in extraction: Cohere's Table 2 (RoPE vs QK-Norm vs NoPE) was not read; Qwen3.8-Next Tables 2, 3, 7-11 are quoted only where the text restates the numbers.
-- Qwen3-Next and Llama 4 have no technical paper (Qwen3-Next: blog; Llama 4: Meta release materials; arXiv 2601.11659 is a third-party compilation). SmolLM3's NoPE choice is from a blog not read here.
+- Several tables were images or lost alignment in extraction: Qwen3.8-Next Tables 2, 3, 7-11 are quoted only where the text restates the numbers.
+- Qwen3-Next and Llama 4 have no technical paper (Qwen3-Next: blog; Llama 4: Meta release materials; arXiv 2601.11659 is a third-party compilation). SmolLM3's NoPE choice is in its released config and blog.
 - The gpt-oss model card was read only for §2 (architecture); it has no ablations of the learned sink.
 - Appendices were mostly not read; where a hyperparameter lives only in an appendix (Dr. GRPO App. G, mHC App. A.1, DeepSeekMoE App. A) the digest says so instead of filling it in.

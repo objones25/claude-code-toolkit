@@ -81,7 +81,7 @@ Dr. GRPO's hyperparameters are in its Appendix G (not read).
 - GRPO on DeepSeekMath-Instruct 7B: GSM8K 82.9 to 88.2, MATH 46.8 to 51.7, CMATH 84.6 to 88.8 [DSMath §1.1]. RL improved Maj@K but not Pass@K, which the authors read as sharpening the output distribution rather than adding capability [§5.2.2].
 - DAPO ablation, AIME24 avg@32 on Qwen2.5-32B: naive GRPO 30; + overlong filtering 36; + clip-higher 38; + soft overlong punishment 41; + token-level loss 42; + dynamic sampling 50; DeepSeek-R1-Zero-Qwen-32B 47 [DAPO Table 1]. Reached 50 in half of R1-Zero-Qwen-32B's steps [§4.2].
 - Dr. GRPO vs GRPO (Qwen2.5-1.5B, MATH questions): similar reward; GRPO keeps growing response length after reward plateaus and produces longer incorrect answers; Dr. GRPO does not [§3.2, Fig. 5; plot only]. Minimal recipe: Qwen2.5-Math-7B, MATH levels 3-5, 27 hours on 8×A100 [§1].
-- Dr. GRPO reports that trl, OpenRLHF, verl, SimpleRL-Zero and Open-Reasoner-Zero PPO losses all normalize by response or batch length [Table 2].
+- Dr. GRPO reports that trl, OpenRLHF, verl, SimpleRL-Zero and Open-Reasoner-Zero PPO losses all normalize by response or batch length [Table 2]. That was early 2025; trl 1.20.0 also offers a constant denominator (`loss_type="dr_grpo"`).
 - GSPO vs GRPO on Qwen3-30B-A3B: better training reward and AIME24 / LiveCodeBench / CodeForces curves at equal compute [Fig. 1; plots only, no table]. GSPO clips about two orders of magnitude more tokens yet learns faster [§5.2]. About 10% of activated experts change after one gradient update on the 48-layer Qwen3-30B-A3B, which destabilizes token ratios; GRPO needed Routing Replay to converge, GSPO did not [§5.3].
 - DeepSeek-V3.2 stabilizers: an importance-weighted k3 KL estimate that is unbiased under π_old sampling; Off-Policy Sequence Masking; "Keep Routing" (reuse inference-time expert routes in training, called crucial for MoE RL and used since DeepSeek-V3-0324); "Keep Sampling Mask" (apply the top-p/top-k truncation mask from sampling to π_θ) [DSV3.2 §3.1]. Post-training compute exceeded 10% of pretraining [§1].
 
@@ -90,7 +90,7 @@ Dr. GRPO's hyperparameters are in its Appendix G (not read).
 - Loss normalization is an implementation detail with real effects: per-response mean (GRPO), per-batch token mean (DAPO, verl), and constant normalization (Dr. GRPO) give different length dynamics [Dr. GRPO §3.1].
 - With a token-level ratio and a sampling engine whose numerics differ from the trainer, π_old should be recomputed by the trainer (GSPO §5.4) or the mismatch handled explicitly (DeepSeek-V3.2 masking, truncated importance sampling in Kimi Linear §5.4.2).
 - MoE: either keep routing fixed between sampling and training (DeepSeek "Keep Routing", Qwen "Routing Replay") or use a sequence-level ratio (GSPO).
-- GSPO's clip range is around 1e-4 scale because s_i is a geometric mean; do not reuse GRPO's 0.2 [GSPO §4.1, §5.1].
+- GSPO's clip range is around 1e-4 scale; the paper says its ratio and GRPO's have different magnitudes, and the likely reason is that s_i is a geometric mean over tokens [inference]. Do not reuse GRPO's 0.2 [GSPO §4.1, §5.1].
 - DAPO's dynamic sampling makes each batch cost a variable number of rollouts; the paper says wall-clock was not much affected because long-tail generation dominates [§3.2].
 - Base-model and template effects can masquerade as RL gains: Qwen2.5-Math base models answer well without any template, and templates can destroy the ability RL then "recovers" [Dr. GRPO §2.2, §3.3].
 

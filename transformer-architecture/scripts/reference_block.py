@@ -416,7 +416,7 @@ def verify() -> int:
                         torch.isfinite(xz.grad).all().item(),
                         "sqrt has an infinite derivative at 0; eps must be under it")
 
-    v = torch.randn(64, c.d_model).bfloat16()
+    v = torch.randn(64, c.d_model, generator=torch.Generator().manual_seed(1)).bfloat16()
     exact = v.double() / torch.sqrt(v.double().pow(2).mean(-1, keepdim=True) + c.norm_eps)
     same = (n(v).bfloat16() == exact.bfloat16()).float().mean().item()
     fails += not _check("bf16 input is squared in fp32", same > 0.99,

@@ -120,7 +120,7 @@ def test_blank_cells_do_not_crash_the_growth_fit(spikes, tmp_path):
 def test_a_log_with_nothing_to_check_is_an_error(skill_root, tmp_path, text, message):
     log = tmp_path / "run.csv"
     log.write_text(text)
-    proc = subprocess.run([sys.executable, str(skill_root / "scripts" / "spike_monitor.py"), str(log)],
+    proc = subprocess.run([sys.executable, str(skill_root / "scripts" / "spike_monitor.py"), str(log)], check=False,
                           capture_output=True, text=True)
     assert proc.returncode == 2
     assert message in proc.stderr and "Traceback" not in proc.stderr

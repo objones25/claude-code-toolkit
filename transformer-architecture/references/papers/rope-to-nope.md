@@ -1,6 +1,6 @@
 # Rope to Nope and Back Again: A New Hybrid Attention Strategy (plus NoPE evidence elsewhere)
 
-Bowen Yang, Bharat Venkitesh, Dwarak Talupuru, Hangyu Lin, David Cairuz, Phil Blunsom, Acyr Locatelli (Cohere). arXiv:2501.18795 (v2, 22 Oct 2025; v1 30 Jan 2025). No venue on the arXiv page. Checked: full text of §1-6 from the arXiv HTML. Table 2 (the RoPE / QK-Norm / NoPE comparison) is an image in both renderings, so its numbers were not read.
+Bowen Yang, Bharat Venkitesh, Dwarak Talupuru, Hangyu Lin, David Cairuz, Phil Blunsom, Acyr Locatelli (Cohere). arXiv:2501.18795 (v2, 22 Oct 2025; v1 30 Jan 2025). No venue on the arXiv page. Checked: full text of §1-6 from the arXiv HTML. Table 2 (the RoPE / QK-Norm / NoPE comparison) is an image in the HTML; its numbers come from the PDF's text.
 
 ## The idea
 
@@ -39,7 +39,16 @@ At 8B parameters, the authors compare pure RoPE, RoPE with QK-Norm, and NoPE (no
 
 - RNoPE hybrid with θ raised at SFT: needles-128K score 8.04 (θ 10k), 7.46 (100k), 7.02 (2M), 6.20 (4M); RoPE baseline 7.40; RNoPE-10k with 8K SWA on the RoPE layers 9.56 [Table 3].
 - In the NoPE layers, needle attention mass fell from 0.0765 to 0.0369 as θ rose from 10k to 4M [§2.2.3].
-- QK-Norm model was worst on long context in the §2 comparison; NoPE alone lagged on short benchmarks [§2.2.1] (numbers in an image).
+- QK-Norm model was worst on long context in the §2 comparison; NoPE alone lagged on short benchmarks [§2.2.1]. SFT models [Table 2]:
+
+  | | RoPE | QK-Norm | NoPE |
+  |---|---|---|---|
+  | validation loss | 1.52 | 1.53 | 1.58 |
+  | MMLU | 48.55 | 48.21 | 47.61 |
+  | HellaSwag | 73.74 | 73.68 | 72.16 |
+  | ARC-E | 81.05 | 80.54 | 76.94 |
+  | needles, 65K | 9.82 | 7.93 | 9.03 |
+
 - Final models, short benchmarks after SFT (baseline / RNoPE-SWA): MMLU 57.5 / 59.5, GSM8K 40.9 / 42.7, ARC-E 84.6 / 82.5 [Table 4].
 - Long context: needles-256K 8.25 vs 9.97; RULER retrieval at 256K 57.1 vs 74.8, RULER QA 30.0 vs 42.5 [Tables 5-7].
 - Speed: about 50% faster training at 64K and nearly 2x at 128K; 44% lower latency at 132K input and about 70% at 990K input [§5.3].
@@ -53,7 +62,7 @@ At 8B parameters, the authors compare pure RoPE, RoPE with QK-Norm, and NoPE (no
 ## Other NoPE / iRoPE evidence (not papers, or not read)
 
 - Kimi Linear uses NoPE in all its global MLA layers (3:1 with KDA) and reports better 128K results than the same model with RoPE (54.5 vs 51.8 average) [KL Table 5]; see `kimi-linear.md`.
-- SmolLM3 (Hugging Face) removing RoPE from every fourth layer: blog, not paper; not read for this digest.
+- SmolLM3 (Hugging Face) removing RoPE from every fourth layer: the released config has `no_rope_layer_interval: 4`. Its blog says this "improves long context performance without affecting short context capabilities", a self-report with no numbers read here.
 - Llama 4 "iRoPE" (interleaved NoPE layers): Meta published release materials, not a paper. arXiv 2601.11659 is a third-party compilation of public Llama 4 details (abstract only seen); do not cite it as Meta's own account.
 - Theory: arXiv 2609.38109 argues local mixing layers (SWA or gated linear attention) induce a recency bias that global NoPE layers can read (abstract only).
 

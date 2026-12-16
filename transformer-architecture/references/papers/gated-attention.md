@@ -82,7 +82,7 @@ In the dense experiments the FFN width is reduced so gated and baseline models h
 
 ## Connections
 
-- Components: a drop-in change to the attention block, after SDPA and before W_o. Works with GQA, RoPE and FlashAttention unchanged since the gate is outside the kernel. Qwen3.8-Next keeps "the attention output gate (Qiu et al., 2025b)" [Q38 §3.1] (see `qwen38-next-design.md`); Qwen3-Next's use of it is stated only in a third-party abstract (arXiv 2605.16640), not checked against a Qwen source.
+- Components: a drop-in change to the attention block, after SDPA and before W_o. Works with GQA, RoPE and FlashAttention unchanged since the gate is outside the kernel. Qwen3.8-Next keeps "the attention output gate (Qiu et al., 2025b)" [Q38 §3.1] (see `qwen38-next-design.md`); Qwen3-Next uses it too: transformers 5.27.1's `modeling_qwen3_next.py` takes the gate from a double-width `q_proj` and multiplies the attention output by its sigmoid before `o_proj`.
 - Stability: a fourth lever next to QK-norm, z-loss and softcapping. QK-norm bounds attention logits; the gate bounds what attention writes to the residual stream and cut massive activations about 11x [Table 4]. The skill's probe skips position 0 because of massive activations; gated models may not need that.
 - Long context: relevant to the skill's rope_theta / YaRN step. Models that rely on sinks lost more under YaRN [Table 5].
 - Sinks: alternative to gpt-oss's learned sink logit and to StreamingLLM's kept sink tokens (see `attention-sinks.md`).

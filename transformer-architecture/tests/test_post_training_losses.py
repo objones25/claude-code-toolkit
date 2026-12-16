@@ -88,6 +88,7 @@ def test_policy_loss_equals_the_equation_written_as_a_loop(losses, variant):
         a.backward()
         b.backward()
         assert a.item() == pytest.approx(b.item(), abs=1e-12)
+        assert ours.grad is not None and theirs.grad is not None
         assert torch.allclose(ours.grad, theirs.grad, atol=1e-12)
 
 
@@ -96,6 +97,7 @@ def test_a_step_on_the_loss_makes_the_better_response_more_likely(losses, varian
     logp = torch.zeros(2, 4, requires_grad=True)
     losses.policy_loss(logp, torch.zeros(2, 4), torch.tensor([1.0, -1.0]), torch.ones(2, 4),
                        variant, **VARIANTS[variant]).backward()
+    assert logp.grad is not None
     assert (logp.grad[0] < 0).all() and (logp.grad[1] > 0).all()
 
 

@@ -19,6 +19,8 @@ One outside it needs a reason you can say out loud.
 
 `n_kv` = `num_key_value_heads`. `hd` = declared `head_dim`. Bias column is
 attention bias. "tied" = `tie_word_embeddings`.
+The multimodal Gemma 3 models (4B, 12B) are counted without their vision tower, so the
+Hub totals are higher (4.30B and 12.19B).
 
 | Model | params | d_model | L | heads | n_kv | hd | d_ff | vocab | rope_theta | norm eps | tied | bias | sliding window |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -41,7 +43,7 @@ attention bias. "tied" = `tie_word_embeddings`.
 | Llama-3.2-3B | 3.21B | 3072 | 28 | 24 | 8 | 128 | 8192 | 128256 | 500000 | 1e-5 | yes | none | none |
 | Phi-3-mini | 3.82B | 3072 | 32 | 32 | 32 | 96 | 8192 | 32064 | 10000 | 1e-5 | no | none | 2047 |
 | Phi-4-mini | 3.84B | 3072 | 32 | 24 | 8 | 128 | 8192 | 200064 | 10000 + LongRoPE | 1e-5 | yes | none | off |
-| Gemma3-4B | 3.88B | 2560 | 34 | 8 | 4 | 256 | 10240 | 262144 | 1e6 / 1e4 local | 1e-6 | yes | none | 1024, 5:1 |
+| Gemma3-4B | 3.88B | 2560 | 34 | 8 | 4 | 256 | 10240 | 262208 | 1e6 / 1e4 local | 1e-6 | yes | none | 1024, 5:1 |
 | Qwen3-4B | 4.02B | 2560 | 36 | 32 | 8 | 128 | 9728 | 151936 | 1000000 | 1e-6 | yes | none | none |
 | Mistral-7B v0.1 | 7.24B | 4096 | 32 | 32 | 8 | 128 | 14336 | 32000 | 10000 | 1e-5 | no | none | 4096, every layer |
 | OLMo2-7B | 7.30B | 4096 | 32 | 32 | 32 | 128 | 11008 | 100352 | 500000 | 1e-6 | no | none | none |
@@ -49,7 +51,7 @@ attention bias. "tied" = `tie_word_embeddings`.
 | Llama-3.1-8B | 8.03B | 4096 | 32 | 32 | 8 | 128 | 14336 | 128256 | 500000 | 1e-5 | no | none | none |
 | Qwen3-8B | 8.19B | 4096 | 36 | 32 | 8 | 128 | 12288 | 151936 | 1000000 | 1e-6 | no | none | none |
 | Gemma2-9B | 9.24B | 3584 | 42 | 16 | 8 | 256 | 14336 | 256000 | 10000 | 1e-6 | yes | none | 4096, 1:1 |
-| Gemma3-12B | 11.8B | 3840 | 48 | 16 | 8 | 256 | 15360 | 262144 | 1e6 / 1e4 local | 1e-6 | yes | none | 1024, 5:1 |
+| Gemma3-12B | 11.8B | 3840 | 48 | 16 | 8 | 256 | 15360 | 262208 | 1e6 / 1e4 local | 1e-6 | yes | none | 1024, 5:1 |
 | OLMo2-13B | 13.7B | 5120 | 40 | 40 | 40 | 128 | 13824 | 100352 | 500000 | 1e-6 | no | none | none |
 | Qwen2.5-14B | 14.8B | 5120 | 48 | 40 | 8 | 128 | 13824 | 152064 | 1000000 | 1e-5 | no | qkv | off |
 | Qwen3-14B | 14.8B | 5120 | 40 | 40 | 8 | 128 | 17408 | 151936 | 1000000 | 1e-6 | no | none | none |

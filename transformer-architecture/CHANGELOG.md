@@ -1,5 +1,44 @@
 # Changelog
 
+## 1.3.0, 2026-12-16: calling TRL, and fixes from a partial audit
+
+Four reviewers each audited one area (TRL, post-training claims, architecture scripts, stability). Their serious findings were rechecked before anything changed. It was a partial audit: the DeepSeek-V2, V3 and MoE digests were not rechecked, nothing ran on a GPU, and the new evals have not been run against a model.
+
+### Added
+
+- `references/post-training.md`: "Calling TRL for SFT, DPO and GRPO", with the GRPO reward function's arguments, TRL's defaults against the paper's, settings for Dr. GRPO, DAPO and GSPO, and what each trainer logs. Its three code blocks were run as printed.
+- `references/stability.md`: "Finding the source of a NaN".
+- Four evals: a TRL reward function, GSPO's clip range, a refused config, a sudden NaN.
+
+### Fixed in the scripts
+
+| Problem | Fix |
+|---|---|
+| `spike_monitor.py` reported no problems after a NaN, gave wrong step numbers when cells were blank, and crashed on empty logs | non-finite values are reported first, rows keep their step, unreadable logs exit 2 |
+| It missed loss that rose and stayed up, and misread resumed runs | loss-level check; a step going backwards is reported as a resume |
+| It warned about attention logits only past 1e4, where published runs had already diverged | warns at 1,000 (`--logit-limit`) |
+| `config_budget.py --from-hf-config` gave wrong totals for architectures it doesn't model (ERNIE 4.5 came out 85% low) | refuses any `model_type` it was not checked on |
+| Activation memory was about 2.5 times too low, and logits were not counted | recounted, with a separate row for logits and loss |
+| `reference_block.py --verify --impl` passed a RoPE with the wrong layout or direction, and an RMSNorm that squares in bf16 | two new checks |
+| `post_training_losses.py` let Dr. GRPO and GSPO run with unsuitable defaults | `max_tokens` and `eps` are required; empty responses and groups of one raise |
+
+### Corrected in the docs
+
+| Was | Now |
+|---|---|
+| DPO LR 5 to 20 times below SFT | usually 6 to 40 times; start at 5e-7 to 1e-6 and sweep |
+| beta 0.1 near-universal | for standard DPO; Tulu 3's length-normalized DPO uses 5 |
+| Do not over-train SFT before DPO | evidence is mixed; compare after the next stage |
+| k3 KL unbiased under the current policy | its value is; its gradient is that of the other KL direction |
+| DAPO fixes GRPO's std bias | it keeps the group std; only Dr. GRPO drops it |
+| NaN in bf16 is a norm-placement and init question | find the first bad tensor first |
+| OLMo 2 found higher LRs better early on | adds that lower LRs overtook them later |
+| Peri-LN measured activations past fp16 range | the paper has no such measurement |
+| Interleaved RoPE is only in some from-scratch code | DeepSeek-V2 and V3 checkpoints use it |
+| Example 01 fits 24 GB without checkpointing | it doesn't by the corrected estimate; it also shows what a slower card can train |
+
+Muon's claimed savings now carry the counter-evidence. Two facts marked unread are settled: Cohere's QK-norm table and SmolLM3's NoPE layers.
+
 ## 1.2.2, 2026-12-14: shorter SKILL.md
 
 `SKILL.md` was long enough that compaction could cut off its end. "What not to do" now comes right after the rules. The evidence behind the eight sizing decisions and the defaults table moved, unchanged, to the new `references/sizing.md`; `SKILL.md` keeps one line per decision.

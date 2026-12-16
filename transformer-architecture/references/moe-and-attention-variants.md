@@ -86,6 +86,8 @@ What changed on top of the dense block between 2024 and 2026, how each piece wor
 
 **Why RoPE gets its own key.** Step 4 needs nothing position-dependent between `W_UK` and `c`. RoPE is a rotation `R_t` that depends on position, and `q . (R_t W_UK c)` cannot be rewritten as `(something) . c`. So RoPE is applied only to the small shared key `k_R`, which is cached directly. Applying RoPE to `k_C` trains fine (the explicit path is self-consistent) and breaks absorbed decode; `modern_blocks.py` detects it.
 
+**Loading DeepSeek weights.** DeepSeek-V2 and V3 lay RoPE's pairs out interleaved (dim `2i` with `2i+1`); transformers 5.27.1 has a separate `apply_rotary_pos_emb_interleave` for them, and `rope_interleave` defaults to True. `modern_blocks.py` uses the halves layout, so a port built on it has the right shapes and gives wrong outputs with DeepSeek's weights.
+
 **Costs.** Parameters per layer are in `config_budget.py --show-work`; the latent and query norms add `kv_lora_rank` (+ `q_lora_rank`) gains. A Hugging Face-style implementation that caches expanded K and V gives up the memory saving; check what your serving stack caches.
 
 ## Gated attention
@@ -131,5 +133,5 @@ memory per replica is the binding constraint ───────────�
 FLOPs (training or serving) bind, memory is pooled ───────► MoE, fine-grained, measure active/total
 long context, many concurrent sequences ──────────────────► MLA, or sliding-window / hybrid layers
 heads collapsing onto token 0, sink-driven outliers ──────► gated attention or learned sinks
-training with Muon ───────────────────────────────────────► QK-clip or QK-norm from step 0
+training with Muon ───────────────────────────────────────► QK-norm, or QK-clip (MLA), from step 0
 ```

@@ -58,16 +58,16 @@ they showed, not by their titles.
 | 3D-Properties | 2406.07327 | Gradient ratio `-pi_chosen/pi_rejected` explains the rejected-side blowup and chosen-side vanishing; probability disperses to unseen responses; on-policy pairs are mildest; asymmetric beta |
 | SimPO | 2405.14734 | Length-normalized reference-free reward; length normalization on DPO helps Mistral-Base (15.1 to 21.0 LC) and hurts Mistral-Instruct (26.8 to 21.7) |
 | IPO | 2310.12036 | Identity transform keeps the optimum regularized under near-deterministic preferences |
-| KTO | 2402.01306 | Unpaired binary feedback via a Kahneman-Tversky loss; "the default LR for DPO is 5e-7" |
+| KTO | 2402.01306 | Unpaired binary feedback via a Kahneman-Tversky loss; "the default learning rate for DPO at the 8B parameter scale is 5e-7" |
 | ORPO | 2403.07691 | Reference-free odds-ratio penalty fused with SFT; SFT alone raises the rejected response's likelihood in lockstep with the chosen |
 | Llama 2 | 2307.09288 | SFT 2e-5 cosine, batch 64, 2 epochs, seq 4096; prompt-token loss zeroed; stopped at 27,540 SFT annotations |
 | Llama 3 Herd | 2407.21783 | 6 iterative SFT-then-DPO rounds with on-policy refresh; DPO LR 1e-5, beta 0.1, plus NLL alpha 0.2; cross-document attention masking; batch-size ramping during the run |
 | Zephyr | 2310.16944 | 1 SFT epoch then 3 DPO epochs is optimal; more SFT epochs cause DPO regression; skipping SFT gives MT-Bench 4.76 vs 7.00 |
-| Tulu 2 | 2311.10702 | QLoRA at SFT underperforms full FT by 10-20% on AlpacaEval, narrowing to 3% at 70B |
+| Tulu 2 | 2311.10702 | QLoRA at SFT is 10% worse than full fine-tuning on average at 7B and 3% worse at 70B; on AlpacaEval alone 20% worse on average, 78.6 vs 86.6 at 70B |
 | LIMA | 2305.11206 | Superficial Alignment Hypothesis; 1000 curated examples; the explicit EOT token to avoid conflating with the pretrained EOS |
 | Does Prompt Loss Matter? | 2401.13586 | Small non-zero prompt-loss weight beats full masking on short-completion data; irrelevant on long-completion data |
 | Length-Controlled AlpacaEval | 2404.04475 | Regression debiasing of pairwise win rate for the length confound |
-| TR-DPO | 2404.09656 | EMA-updating the reference model every k steps beats freezing it |
+| TR-DPO | 2404.09656 | Updating the reference during training, by mixing in the policy (soft) or replacing it (hard), beats freezing it |
 | Efficient Sequence Packing without Cross-contamination | 2107.02027 | Up to 50% of tokens can be padding; a document mask recovers packing's throughput with no accuracy loss |
 | LoRA | 2106.09685 | `W = W_0 + BA` with tiny rank; original paper applied it to attention only |
 | LoRA Without Regret (Thinking Machines, 2025; vendor blog, not peer reviewed) | thinkingmachines.ai/blog/lora | LoRA on all layers, especially MLP, beats attention-only at matched parameters; ~10x the full fine-tuning LR; larger penalty at large batch. The vendor's Tinker docs also say 20-100x |
@@ -98,6 +98,8 @@ Rows below carry a fourth column saying how each paper was read (main body from 
 | Paper | arXiv | What it establishes | Checked |
 |---|---|---|---|
 | Muon is Scalable for LLM Training (Moonlight) | 2502.16982 | Muon needs AdamW-style decoupled weight decay at scale and a per-matrix update scale 0.2·sqrt(max(A,B)) to match AdamW's update RMS, then reuses AdamW's LR and wd; ~52% of AdamW's FLOPs at compute-optimal (399M-1.5B dense); Muon-pretrained models fine-tune worse with AdamW (MMLU 50.2 vs 52.0) | Full text §1-5 |
+| Fantastic Pretraining Optimizers and Where to Find Them (v3, Oct 2026) | 2509.02046 | With every optimizer tuned, speedups over AdamW are smaller than claimed: 1.4x at 0.1B, 1.1x at 1.2B | Abstract |
+| The Best Optimizer Depends on Batch Size (v2, Oct 2026; preprint) | 2610.08975 | "No principled scaling rule for Muon works consistently across training settings"; the best optimizer changes with batch size | Abstract |
 | On the Design of Qwen3.8-Next Architecture (posted Aug 2026) | 2608.30320 | Muon + gated architecture shift the optimum: 156B-A7B optimum B 8.4M, η 1.76e-3 vs previous 4.2M, 6.8e-4 (7.8e-3 loss gap); optimum flat over sqrt(2) in η; batch-size warmup no better and 18.8% more steps | Full text (PDF) |
 
 ### Stability
@@ -120,13 +122,17 @@ Rows below carry a fourth column saying how each paper was read (main body from 
 | Understanding R1-Zero-Like Training (Dr. GRPO) | 2503.20783 | GRPO's 1/\|o_i\| and per-group std create length and difficulty biases; remove both and normalize by a constant; common PPO repos (trl, OpenRLHF, verl) carry the length bias | §1, §3 |
 | Group Sequence Policy Optimization (GSPO) | 2507.18071 | Sequence-level, length-normalized importance ratio and clipping (ε 3e-4 / 4e-4); MoE RL converges without routing replay; ~10% of activated experts change per update on Qwen3-30B-A3B | Full text |
 | DeepSeek-V3.2 | 2512.02556 | DSA: lightning indexer + top-2048 token selection retrofitted to a 128K MLA model (2.1B-token indexer warm-up, 943.7B sparse tokens); GRPO with R − mean advantage, importance-corrected k3 KL, off-policy negative-sequence masking, keep-routing and keep-sampling-mask for MoE RL | §1-3.1 |
+| The Art of Scaling Reinforcement Learning Compute for LLMs (ScaleRL, preprint) | 2510.13786 | Three advantage normalizations performed about the same; loss aggregation, normalization and off-policy algorithm "primarily modulate compute efficiency without materially shifting the asymptote"; prompt-level averaging had the best asymptote of three | §3-4, read in part |
+| Tang and Munos on KL gradient estimation in RL (preprint) | 2506.09477 | Differentiating a KL estimate as a loss is "generally incorrect" and does not give the desired KL gradient | Abstract |
+| From SFT to RL: Demystifying the Post-Training Pipeline for LLM-based Vulnerability Detection (preprint) | 2602.14012 | More SFT epochs helped DPO and ORPO and shrank GRPO's gain; GRPO from a 5-epoch checkpoint scored 9.1% below GRPO from a 3-epoch one | SFT-epoch section |
+| Quagmires in SFT-RL Post-Training: When High SFT Scores Mislead and What to Use Instead (preprint) | 2510.01624 | Training on repeated examples for up to 8 epochs raised the SFT score and gave a "visibly worse outcome after RL" | Introduction |
 
 ### Efficiency and long context
 
 | Paper | arXiv | What it establishes | Checked |
 |---|---|---|---|
 | YaRN | 2309.00071 | NTK-by-parts (leave fast RoPE dims, interpolate slow ones, ramp α = 1 to β = 32) plus attention temperature sqrt(1/t) = 0.1 ln s + 1; Llama 2 to 128K with 400+200 steps on 64K data; LLaMA 7B MMLU 35.7 → 30.0 after 16x extension | Full text §1-6 |
-| Rope to Nope and Back Again (Cohere) | 2501.18795 | Interleaved NoPE/RoPE layers split retrieval (NoPE) and local work (RoPE); raising θ in the hybrid hurts retrieval (needles 8.04 → 6.20); RNoPE-SWA (3 RoPE SWA-4K : 1 NoPE full, no QK-norm) RULER retrieval at 256K 74.8 vs 57.1 | Full text §1-6 (Table 2 is an image) |
+| Rope to Nope and Back Again (Cohere) | 2501.18795 | Interleaved NoPE/RoPE layers split retrieval (NoPE) and local work (RoPE); raising θ in the hybrid hurts retrieval (needles 8.04 → 6.20); RNoPE-SWA (3 RoPE SWA-4K : 1 NoPE full, no QK-norm) RULER retrieval at 256K 74.8 vs 57.1 | Full text §1-6 (Table 2 from the PDF text) |
 | Native Sparse Attention | 2502.11089 | Compressed + selected-block + sliding-window branches with sigmoid gates, trained from scratch; 27B/3B MoE: general avg 0.456 vs 0.443, LongBench 0.469 vs 0.437; 9.0x forward kernel speedup and 11.6x expected decode memory reduction at 64K | Full text §2-6 |
 | DeepSeek-V3.2 | 2512.02556 | (see Post-training) DSA cuts main attention to O(Lk); no substantial regression claimed vs V3.1-Terminus | §2 |
 | Kimi Linear | 2510.26692 | (see Architecture) KV cache up to 75% smaller with 3:1 hybrids | Full text §1-5 |

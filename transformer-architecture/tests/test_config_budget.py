@@ -221,7 +221,7 @@ def test_other_models_with_gpt2_key_names_are_refused(budget, tmp_path):
 
 def test_a_refused_config_ends_without_a_traceback(skill_root, tmp_path):
     path = write_config(tmp_path, model_type="opt", hidden_size=2048, num_hidden_layers=24)
-    proc = subprocess.run([sys.executable, str(skill_root / "scripts" / "config_budget.py"),
+    proc = subprocess.run(check=False, args=[sys.executable, str(skill_root / "scripts" / "config_budget.py"),
                            "--from-hf-config", path], capture_output=True, text=True)
     assert proc.returncode == 2
     assert "not modeled" in proc.stderr and "Traceback" not in proc.stderr

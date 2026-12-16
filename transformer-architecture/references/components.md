@@ -161,8 +161,8 @@ percent worse, which is small enough to blame on the data. Split heads first.
 
 | Convention | Pairs | Used by |
 |---|---|---|
-| interleaved | dim `2i` with dim `2i+1` | the RoFormer paper, some from-scratch code |
-| halves | dim `i` with dim `i + head_dim/2` | Hugging Face Llama, and therefore most checkpoints |
+| interleaved | dim `2i` with dim `2i+1` | the RoFormer paper, DeepSeek-V2 and V3 checkpoints, some from-scratch code |
+| halves | dim `i` with dim `i + head_dim/2` | Hugging Face Llama, and the checkpoints converted to its layout |
 
 Both are valid rotations. Training from scratch works either way and nothing
 errors. It only bites when you load or export a checkpoint, where the weights
@@ -355,11 +355,10 @@ of the model. Gemma3-270M is 63% embedding; Qwen2.5-0.5B is 28%. Press and Wolf
 from 78.4 to 74.3 while cutting the model from 66M to 51M parameters, with
 training perplexity going *up*, which is what less overfitting looks like.
 
-**When models stop.** The better predictor is embedding share, not parameter
-count. Above roughly 10% share, models tie. Below, most untie. Gemma keeps
-tying to 12B because its 262k vocabulary keeps the share above the threshold at
-sizes where its peers have stopped. OLMo2-1B unties at 13.8% share and
-Phi-4-mini ties at 16%, so it is a soft rule.
+**When models stop.** Every model in the reference table with an embedding share
+above 21% ties. Below that, size predicts better than share: "tie under about 5B
+parameters" matches 28 of 32 configs, and a 10% share rule 25 of 32. The exceptions
+follow the family: Gemma ties at 9B and 12B, OLMo2-1B and Phi-3-mini untie.
 
 **What to watch.** Press and Wolf's analysis of the update dynamics found that
 in a tied model, every row of the shared matrix gets updated each step in a way
