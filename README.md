@@ -41,7 +41,7 @@ Two dated reports from November 2026 give the background: [docs/SKILL_AUDIT.md](
 
 | Skill | What it does |
 | --- | --- |
-| [skill-builder](skill-builder/) | Creates new skills and brings existing ones up to standard, with a conformance checker, templates and a packaging check that tests the unpacked zip. |
+| [skill-builder](skill-builder/) | Creates new skills and brings existing ones up to standard, with a conformance checker, templates, a read-only subagent that grades eval runs, and a packaging check that tests the unpacked zip. |
 | [audit-skill](audit-skill/) | Fact-checks a skill without changing it: tests its claims, scripts and citations against code, docs and papers, and writes a report that cites a source or command output for every verdict. |
 | [scriptify](scriptify/) | Turns repeated tasks into tested scripts behind one runner with dry runs, drift checks and a registry, plus a session-start hook that lists them. |
 | [building-effective-agents](building-effective-agents/) | Diagnoses and designs LLM agents and their harnesses, routing each symptom to a starting reference, with mostly stdlib scripts and an A/B eval set. |

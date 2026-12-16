@@ -38,6 +38,18 @@ Date: 2026-11-03. Reviewers: two fresh agents that wrote none of this skill, one
 
 The review suggested that eval ids must be integers, as skill-creator's schema states. Calibration showed most existing skills use string ids, so the checker accepts both, and the template uses integers.
 
+## Review of 0.4.0, 2026-12-15
+
+One fresh agent that wrote none of the change reviewed it. The fixes below did not get a second review.
+
+| Claim or behaviour | Evidence | Fix |
+|---|---|---|
+| The grader's JSON works in skill-creator's viewer | Some replies left out `passed`, and the viewer marks such a pass as a failure. The author's own scoring read only `verdict` and missed it | `save_grading.py` works out `passed` and the totals |
+| The verdict rules are unambiguous | An action the run claims but the transcript lacks fitted both `fail` and `unverified` | It is `fail`. A fourth expectation in the `cart` run covers it |
+| SB011 accepts only files that ship | It passed `.env` files, empty folders and absolute paths, which the zip leaves out or breaks | Compare with the files the packager keeps |
+| Bad `files` values give a finding | A very long name, a NUL or a lone surrogate crashed the checker or blamed `SKILL.md` | No file access for these names |
+| The tests pin the new rules | 4 of 20 deliberate breaks survived | Tests added or corrected |
+
 ## How things were checked
 
 - The script and template fixes were written test-first, and the suite runs with and without PyYAML.

@@ -34,10 +34,13 @@ def add_core_files(skill: Path) -> None:
         "evals": [{"id": 1, "prompt": "Inspect this widget", "expected_output": "A verdict",
                    "files": [], "expectations": ["States whether the widget is damaged"]}],
     }), encoding="utf-8")
-    (evals / "trigger_evals.json").write_text(json.dumps([
-        {"query": "is this widget broken", "should_trigger": True},
-        {"query": "fix my gadget", "should_trigger": False},
-    ]), encoding="utf-8")
+    write_trigger_evals(skill, should=8, should_not=8)
+
+
+def write_trigger_evals(skill: Path, should: int, should_not: int) -> None:
+    cases = [{"query": f"is widget {i} broken", "should_trigger": True} for i in range(should)]
+    cases += [{"query": f"fix gadget {i}", "should_trigger": False} for i in range(should_not)]
+    (skill / "evals" / "trigger_evals.json").write_text(json.dumps(cases), encoding="utf-8")
 
 
 @pytest.fixture

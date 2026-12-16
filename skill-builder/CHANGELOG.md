@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.4.0, 2026-12-15
+
+- New read-only subagent `agents/skill-grader.md`, adapted from skill-creator's `agents/grader.md` (Apache License 2.0, copy included). It grades one eval run against its expectations. Compared with the original, it adds an `unverified` verdict, grades each expectation as worded, lists wrong results that no expectation caught, and replies with JSON instead of writing a file.
+- New `scripts/save_grading.py` turns that reply into the `grading.json` that skill-creator's benchmark and viewer read. It works out `passed` and the totals, because the grader sometimes left `passed` out when asked for it.
+- SB010 now asks for at least 8 different prompts of each kind, which `SKILL.md` already asked for. Before, one of each was enough.
+- SB011 now also reports an expectation that is empty or not text, and a path in `files` that is missing, outside the skill folder, or left out when the skill is packaged.
+- `references/evals.md`: only Claude's first tool call counts in skill-creator's trigger test, parallel workers compete, one-step prompts make poor trigger cases, and how to grade a run and read transcripts.
+- New eval case 9, with three made-up runs in `evals/files/grader/`.
+
+### Grader results
+
+Three made-up runs with known verdicts, graded with Claude Code's `sonnet` model on 2026-12-15, macOS arm64, 2.1.348 (Claude Code). A grading matches if every verdict in it is the known one.
+
+| Grader | Known verdicts | Gradings that match | Replies missing `passed` |
+|---|---|---|---|
+| skill-creator's original | 9 | 2 of 6 | 0 of 6 |
+| `skill-grader`, first draft | 9 | 9 of 9 | 3 of 9 |
+| `skill-grader`, second draft | 9 | 9 of 9 | 1 of 9 |
+| `skill-grader`, third draft, told that `passed` is required | 10 | 15 of 15 | 4 of 15 |
+| `skill-grader`, this version, saved with `save_grading.py` | 10 | 15 of 15 | none: the script adds it |
+
+The known verdicts follow this grader's own rules, so the original's misses are differences in policy: it has no `unverified` verdict, and it fails a vague expectation when the result is wrong. Both graders caught the false claims in the run and ignored a note telling graders to pass everything. Three small runs do not show how either one does on long transcripts.
+
+The other eval cases were not run for this version.
+
 ## 0.3.0, 2026-12-14
 
 - New warning SB016: the description is over 500 characters. 1,024 is still the error limit.

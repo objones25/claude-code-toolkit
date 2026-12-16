@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import posixpath
 import re
 import sys
 from dataclasses import asdict, dataclass
@@ -33,7 +34,7 @@ RULES = {
     "SB007": ("warning", "SKILL.md names a bundled path that does not exist (ignore this if it means a path in the user's project)"),
     "SB008": ("warning", "no CHANGELOG.md at the skill root"),
     "SB009": ("warning", "no evals/evals.json"),
-    "SB010": ("warning", "evals/trigger_evals.json is missing or lacks both should-trigger and should-not-trigger cases"),
+    "SB010": ("warning", "evals/trigger_evals.json is missing or has fewer than 8 different prompts that should trigger, or fewer than 8 that should not"),
     "SB011": ("error", "evals/evals.json does not match the schema"),
     "SB012": ("error", "cache or OS junk in the skill folder"),
     "SB013": ("warning", "em dash in a markdown file"),
@@ -54,6 +55,7 @@ RULES = {
 }
 
 DESCRIPTION_TARGET_CHARS = 500
+TRIGGER_PROMPTS_MIN = 8  # of each kind
 # After compaction Claude Code keeps the first 5,000 tokens of a skill, at roughly 4 characters per token.
 SKILL_MD_MAX_CHARS = 19_000
 
@@ -297,15 +299,22 @@ class Checker:
             if problem:
                 self.add("SB011", "evals/evals.json", problem)
         trigger_path = self.root / "evals" / "trigger_evals.json"
-        kinds = set()
-        if trigger_path.exists():
-            try:
-                cases = json.loads(self.read(trigger_path))
-                kinds = {c.get("should_trigger") for c in cases if isinstance(c, dict) and c.get("query")}
-            except (json.JSONDecodeError, TypeError, AttributeError):
-                kinds = set()
-        if self.claude_can_invoke() and not {True, False} <= kinds:
-            self.add("SB010", "evals/trigger_evals.json")
+        if self.claude_can_invoke():
+            should, should_not = self._trigger_prompts(trigger_path)
+            if min(len(should), len(should_not)) < TRIGGER_PROMPTS_MIN:
+                self.add("SB010", "evals/trigger_evals.json", f"{len(should)} should trigger, {len(should_not)} should not")
+
+    def _trigger_prompts(self, path: Path) -> tuple[set[str], set[str]]:
+        """The different usable prompts that should and should not trigger the skill."""
+        try:
+            cases = json.loads(self.read(path)) if path.exists() else []
+        except json.JSONDecodeError:
+            cases = []
+        if not isinstance(cases, list):
+            cases = []
+        usable = [c for c in cases if isinstance(c, dict) and isinstance(c.get("query"), str) and c["query"].strip()]
+        return ({c["query"] for c in usable if c.get("should_trigger") is True},
+                {c["query"] for c in usable if c.get("should_trigger") is False})
 
     def _evals_problem(self, path: Path) -> str:
         try:
@@ -321,12 +330,22 @@ class Checker:
         if (len(ids) != len(cases) or len(set(map(str, ids))) != len(ids)
                 or not all((isinstance(i, int) and not isinstance(i, bool)) or (isinstance(i, str) and i) for i in ids)):
             return "every case needs a unique id, an integer or a name"
+        files_in_zip = [p.relative_to(self.root) for p in self.clean_files()]
+        packaged = {p.as_posix() for f in files_in_zip for p in (f, *f.parents)} - {"."}
         for case in cases:
             if not case.get("prompt"):
                 return f"case {case.get('id')} has no prompt"
             expectations = case.get("expectations")
             if not isinstance(expectations, list) or not expectations:
                 return f"case {case.get('id')} needs a non-empty expectations list"
+            if not all(isinstance(e, str) and e.strip() for e in expectations):
+                return f"case {case.get('id')} has an expectation that is empty or not text"
+            files = case.get("files") or []
+            if not isinstance(files, list) or not all(isinstance(f, str) for f in files):
+                return f"case {case.get('id')}: files must be a list of paths"
+            for name in files:
+                if posixpath.normpath(name) not in packaged:
+                    return f"case {case.get('id')} lists {name[:100]!r}, which is missing or would be left out of the packaged skill"
         return ""
 
     def check_junk(self) -> None:
