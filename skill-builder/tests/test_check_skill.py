@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 
 import pytest
-from conftest import GOOD_DESCRIPTION, write_skill
+from conftest import GOOD_DESCRIPTION, write_skill, write_trigger_evals
 
 
 def test_conforming_skill_has_no_findings(skill, codes):
@@ -157,8 +157,33 @@ def test_sb010_not_needed_when_claude_cannot_invoke_the_skill(skill, codes):
     assert "SB010" not in codes(skill)
 
 
-def test_sb010_trigger_evals_need_both_kinds(skill, codes):
-    (skill / "evals" / "trigger_evals.json").write_text(json.dumps([{"query": "a", "should_trigger": True}]), encoding="utf-8")
+@pytest.mark.parametrize(("should", "should_not"), [(8, 0), (0, 8), (7, 8), (8, 7)])
+def test_sb010_trigger_evals_need_eight_of_each_kind(skill, codes, should, should_not):
+    write_trigger_evals(skill, should, should_not)
+    assert "SB010" in codes(skill)
+
+
+def test_sb010_says_how_many_prompts_there_are(skill, run_script):
+    write_trigger_evals(skill, should=8, should_not=3)
+    assert "8 should trigger, 3 should not" in run_script("check_skill.py", skill).stdout
+
+
+def test_sb010_does_not_count_a_repeated_prompt(skill, codes):
+    cases = [{"query": "is this widget broken", "should_trigger": True}] * 8
+    cases += [{"query": f"fix gadget {i}", "should_trigger": False} for i in range(8)]
+    (skill / "evals" / "trigger_evals.json").write_text(json.dumps(cases), encoding="utf-8")
+    assert "SB010" in codes(skill)
+
+
+@pytest.mark.parametrize("cases", [
+    {"query": "not a list"},
+    5,
+    None,
+    [{"query": ["not text"], "should_trigger": True}],
+    [{"query": "p", "should_trigger": "yes"}] * 16,
+])
+def test_sb010_malformed_trigger_evals(skill, codes, cases):
+    (skill / "evals" / "trigger_evals.json").write_text(json.dumps(cases), encoding="utf-8")
     assert "SB010" in codes(skill)
 
 
@@ -444,6 +469,36 @@ def test_sb003_reserved_names(tmp_path, codes, name):
 def test_sb011_id_must_be_an_integer_or_a_name(skill, codes, cases):
     (skill / "evals" / "evals.json").write_text(json.dumps({"skill_name": "demo-skill", "evals": cases}), encoding="utf-8")
     assert "SB011" in codes(skill)
+
+
+def write_case(skill, **fields):
+    case = {"id": 1, "prompt": "p", "expectations": ["e"], **fields}
+    (skill / "evals" / "evals.json").write_text(json.dumps({"skill_name": "demo-skill", "evals": [case]}), encoding="utf-8")
+
+
+@pytest.mark.parametrize("expectations", [["e", ""], ["  "], [{"text": "e"}], [None]])
+def test_sb011_expectations_must_be_text(skill, codes, expectations):
+    write_case(skill, expectations=expectations)
+    assert "SB011" in codes(skill)
+
+
+@pytest.mark.parametrize("files", [["evals/files/missing.py"], ["../outside.txt"], "evals/files/a.py", [1]])
+def test_sb011_listed_files_must_be_in_the_skill(skill, codes, files):
+    (skill.parent / "outside.txt").write_text("x", encoding="utf-8")
+    write_case(skill, files=files)
+    assert "SB011" in codes(skill)
+
+
+def test_sb011_names_the_missing_file(skill, run_script):
+    write_case(skill, files=["evals/files/missing.py"])
+    assert "evals/files/missing.py" in run_script("check_skill.py", skill).stdout
+
+
+def test_sb011_accepts_files_and_folders_that_exist(skill, codes):
+    (skill / "evals" / "files" / "project").mkdir(parents=True)
+    (skill / "evals" / "files" / "a.py").write_text("x = 1\n", encoding="utf-8")
+    write_case(skill, files=["evals/files/a.py", "evals/files/project"])
+    assert "SB011" not in codes(skill)
 
 
 def test_sb011_accepts_named_ids(skill, codes):
