@@ -207,3 +207,30 @@ def test_the_credential_check_never_prompts_or_calls_the_server(monkeypatch):
     monkeypatch.setattr(wandb, "login", lambda **kwargs: seen.update(kwargs) or True)
     wandb_run.resolve_mode()
     assert seen == {"prompt": False, "verify": False}
+
+
+@pytest.mark.parametrize("settings", [wandb.Settings(mode="shared"), {"mode": "shared"}], ids=["Settings", "dict"])
+def test_a_mode_in_settings_is_used(init_calls, settings):
+    calls, _ = init_calls
+    with start(mode=None, settings=settings):
+        pass
+    assert calls[0]["mode"] == "shared"
+
+
+def test_an_explicit_mode_wins_over_settings(init_calls):
+    calls, _ = init_calls
+    with start(mode="disabled", settings=wandb.Settings(mode="shared")):
+        pass
+    assert calls[0]["mode"] == "disabled"
+
+
+@pytest.mark.parametrize(("env_mode", "warned"), [("offline", False), (None, True)])
+def test_missing_credentials_are_blamed_only_when_they_are_missing(init_calls, monkeypatch, caplog, env_mode, warned):
+    monkeypatch.delenv("WANDB_API_KEY", raising=False)
+    monkeypatch.delenv("WANDB_MODE", raising=False)
+    monkeypatch.setattr(wandb_run, "_has_credentials", lambda: False)
+    if env_mode:
+        monkeypatch.setenv("WANDB_MODE", env_mode)
+    with caplog.at_level(logging.WARNING), start(mode=None, settings=wandb.Settings()):
+        pass
+    assert ("no W&B credentials found" in caplog.text) is warned

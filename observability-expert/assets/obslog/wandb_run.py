@@ -73,6 +73,13 @@ def resolve_mode(requested: str | None = None) -> str:
     return "offline"
 
 
+def _mode_in(settings: Any) -> str | None:
+    """The mode the caller set in `settings`, or None if they left it alone."""
+    if isinstance(settings, Mapping):
+        return settings.get("mode")
+    return settings.mode if "mode" in getattr(settings, "model_fields_set", ()) else None
+
+
 @contextmanager
 def start_run(
     *,
@@ -111,7 +118,8 @@ def start_run(
             preempted job continue the same run instead of starting a new one.
             Online only: in offline mode `run.resumed` is False and `run.step`
             restarts at 0, so take the resume point from your checkpoint.
-        settings: a `wandb.Settings`, passed to `wandb.init` as it is.
+        settings: a `wandb.Settings` or dict, passed to `wandb.init` as it is.
+            A mode set in it counts as `mode=`, which wins if both are given.
         step_metrics: metric name -> x-axis metric name, e.g.
             {"val/loss": "epoch"}. Lets each metric carry its own x-axis so you
             never have to pass `step=` to `log()`.
@@ -121,8 +129,9 @@ def start_run(
     import wandb  # imported lazily so `import obslog` never needs wandb
     from wandb.errors import AuthenticationError, CommError
 
+    mode = mode or _mode_in(settings)
     resolved_mode = resolve_mode(mode)
-    if resolved_mode == "offline" and mode is None:
+    if resolved_mode == "offline" and mode is None and not os.getenv("WANDB_MODE"):
         logger.warning(
             "no W&B credentials found; running offline. sync later with "
             "`wandb sync wandb/offline-run-*`"

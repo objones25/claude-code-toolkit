@@ -34,6 +34,8 @@ import os
 import re
 import sys
 import tokenize
+from collections import deque
+from collections.abc import Callable, Iterator
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -50,6 +52,7 @@ SECRET_WORDS = frozenset(
         "password", "passwords", "passwd", "pass", "pwd", "secret", "secrets",
         "token", "apikey", "apikeys", "credential", "credentials",
         "authorization", "auth", "cookie", "ssn", "sessionid", "bearer",
+        "passphrase", "passphrases",
     }
 )
 SECRET_BIGRAMS = frozenset(
@@ -57,7 +60,8 @@ SECRET_BIGRAMS = frozenset(
         ("api", "key"), ("access", "key"), ("private", "key"), ("secret", "key"),
         ("api", "keys"), ("access", "keys"), ("private", "keys"),
         ("access", "tokens"), ("refresh", "tokens"), ("auth", "tokens"),
-        ("api", "tokens"), ("session", "id"), ("card", "number"),
+        ("api", "tokens"), ("hf", "tokens"), ("github", "tokens"), ("bearer", "tokens"),
+        ("session", "id"), ("card", "number"),
         # `key` alone is usually a dict or sort key, so it needs an owner.
         ("openai", "key"), ("anthropic", "key"), ("wandb", "key"), ("hf", "key"),
         ("stripe", "key"), ("encryption", "key"), ("signing", "key"), ("ssh", "key"),
@@ -66,11 +70,21 @@ SECRET_BIGRAMS = frozenset(
 # Words that make the word before or after them harmless: `pad_token` and
 # `token_budget` are a vocabulary entry and a count, not credentials.
 _HARMLESS_BEFORE = {
-    "token": frozenset({"pad", "eos", "bos", "unk", "sep", "cls", "mask", "next", "special"}),
+    "token": frozenset(
+        {
+            "pad", "eos", "bos", "unk", "sep", "cls", "mask", "next", "special",
+            "stop", "class", "image", "audio", "video", "per",
+        }
+    ),
     "pass": frozenset({"forward", "backward", "first", "second"}),
 }
 _HARMLESS_AFTER = {
-    "token": frozenset({"id", "ids", "count", "len", "type", "budget", "limit"}),
+    "token": frozenset(
+        {
+            "id", "ids", "count", "len", "type", "budget", "limit", "index", "accuracy",
+            "loss", "embedding", "embeddings", "logits", "logprob", "logprobs",
+        }
+    ),
     "auth": frozenset({"method", "type", "mode", "enabled", "required"}),
 }
 WORD_RE = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
@@ -157,6 +171,10 @@ class Finding:
 
     def render(self) -> str:
         return f"{self.path}:{self.line}:{self.col}: {self.code} {self.message}"
+
+
+_HIDES_ARGUMENT = frozenset({"len", "bool", "type", "isinstance"})
+_IS_THE_VALUE = frozenset({"value", "text", "data", "raw"})  # secret.value is the secret
 
 
 def attr_chain(node: ast.AST) -> str:
@@ -616,8 +634,26 @@ class Auditor(ast.NodeVisitor):
                 "the hyperparameters that produced them",
             )
 
+    def _logged_nodes(self, node: ast.Call) -> Iterator[ast.AST]:
+        """The expressions whose value reaches the call, outermost first.
+
+        Leaves out the logger's own name, `len(token)`, and the object in
+        `auth.user_id`, where only the attribute is logged.
+        """
+        todo = deque[ast.AST]([*node.args, *node.keywords])
+        while todo:
+            child = todo.popleft()
+            if isinstance(child, ast.Call) and self.dotted(child.func) in _HIDES_ARGUMENT:
+                continue
+            yield child
+            if isinstance(child, ast.Attribute) and child.attr not in _IS_THE_VALUE:
+                continue
+            if isinstance(child, ast.Call) and isinstance(child.func, ast.Attribute):
+                todo.append(child.func.value)  # api_key.strip()
+            todo.extend(ast.iter_child_nodes(child))
+
     def _check_secret_args(self, node: ast.Call) -> None:
-        for child in ast.walk(node):
+        for child in self._logged_nodes(node):
             name = ""
             if isinstance(child, ast.Name):
                 name = child.id
@@ -708,15 +744,15 @@ class Auditor(ast.NodeVisitor):
                 )
 
 
-def iter_python_files(root: Path) -> list[Path]:
+def iter_python_files(root: Path, on_error: Callable[[OSError], None]) -> list[Path]:
     if root.is_file():
         return [root]
     files: list[Path] = []
-    for folder, subfolders, names in os.walk(root):
+    for folder, subfolders, names in os.walk(root, onerror=on_error):
         subfolders[:] = [
             name
             for name in subfolders
-            if name not in SKIP_DIR_PARTS and not Path(folder, name, "pyvenv.cfg").exists()
+            if name not in SKIP_DIR_PARTS and not os.path.exists(Path(folder, name, "pyvenv.cfg"))
         ]
         files += [Path(folder, name) for name in names if name.endswith(".py")]
     return sorted(files)
@@ -830,8 +866,9 @@ def main(argv: list[str] | None = None) -> int:
 
     findings: list[Finding] = []
     seen: set[Path] = set()
+    unreadable: list[OSError] = []
     for root in args.paths:
-        for path in iter_python_files(root):
+        for path in iter_python_files(root, unreadable.append):
             if path in seen:
                 continue
             seen.add(path)
@@ -839,7 +876,13 @@ def main(argv: list[str] | None = None) -> int:
                 f for f in audit_file(path, entry_globs) if f.code not in ignored
             )
 
-    if not seen:
+    if "UNREAD" not in ignored:
+        findings += [
+            Finding("UNREAD", str(exc.filename), 0, 0, f"could not open the folder: {exc.strerror}")
+            for exc in unreadable
+        ]
+
+    if not seen and not findings:
         print("no Python files found, so nothing was checked", file=sys.stderr)
         return 2
 

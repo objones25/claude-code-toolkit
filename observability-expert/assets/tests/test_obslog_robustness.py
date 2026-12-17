@@ -5,7 +5,10 @@ Each test here reproduces a fault found in the December 2026 audit.
 
 from __future__ import annotations
 
+import argparse
 import collections
+import collections.abc
+import dataclasses
 import json
 import logging
 import logging.config
@@ -17,7 +20,13 @@ from pathlib import Path
 import pytest
 from obslog.context import ContextFilter, bind_log_context, log_context
 from obslog.json_formatter import JSONFormatter
-from obslog.redact import REDACTED, RedactingFilter, is_secret_name, redact_mapping
+from obslog.redact import (
+    REDACTED,
+    RedactingFilter,
+    is_secret_name,
+    redact_mapping,
+    redact_text,
+)
 from obslog.setup import DEFAULT_LIBRARY_LEVELS, build_config
 
 ASSETS = Path(__file__).resolve().parents[1]
@@ -371,3 +380,176 @@ def test_reconfiguring_stops_the_previous_listener_thread():
         "log.info('%d', threading.active_count())\n"
     ))
     assert got[-1]["message"] == "2"
+
+
+# --- findings of the second review ------------------------------------------
+
+
+@dataclasses.dataclass
+class Connection:
+    host: str = "db"
+    password: str = "fake"
+
+
+class LazyMapping(collections.abc.Mapping):
+    """A mapping that is not a dict, as OmegaConf's DictConfig is."""
+
+    def __init__(self, data: dict) -> None:
+        self.data = data
+
+    def __getitem__(self, key):
+        return self.data[key]
+
+    def __iter__(self):
+        return iter(self.data)
+
+    def __len__(self) -> int:
+        return len(self.data)
+
+
+CONFIG_OBJECTS = [Connection(), argparse.Namespace(host="db", password="fake"), LazyMapping({"host": "db", "password": "fake"})]
+
+
+@pytest.mark.parametrize("value", CONFIG_OBJECTS, ids=lambda v: type(v).__name__)
+def test_config_objects_are_searched_like_dicts(value):
+    found: list[str] = []
+    assert redact_mapping({"db": [value]}, found) == {"db": [{"host": "db", "password": REDACTED}]}
+    assert found == ["db.0.password"]
+
+
+@pytest.mark.parametrize("value", CONFIG_OBJECTS, ids=lambda v: type(v).__name__)
+def test_config_objects_in_extra_are_searched(value):
+    record = make_record(db=value)
+    RedactingFilter().filter(record)
+    assert record.__dict__["db"] == {"host": "db", "password": REDACTED}
+
+
+def test_an_object_without_secrets_is_logged_as_it_is():
+    point = dataclasses.make_dataclass("Pt", ["x"])(1)
+    record = make_record("%s", (point,), where=point)
+    RedactingFilter().filter(record)
+    assert record.getMessage() == "Pt(x=1)"
+    assert record.__dict__["where"] is point
+
+
+def test_a_dataclass_exception_still_has_its_traceback():
+    @dataclasses.dataclass
+    class LoginError(Exception):
+        password: str
+
+    record = make_record()
+    record.exc_info = (LoginError, LoginError("fake"), None)
+    RedactingFilter().filter(record)
+    assert isinstance(record.exc_info[1], LoginError)
+
+
+def test_an_entry_that_cannot_be_read_costs_only_itself():
+    class Partial(LazyMapping):
+        def __getitem__(self, key):
+            if key == "data_dir":
+                raise RuntimeError("missing mandatory value")
+            return super().__getitem__(key)
+
+    config = {"cfg": Partial({"lr": 0.1, "data_dir": "???", "password": "fake"})}
+    assert redact_mapping(config) == {"cfg": {"lr": 0.1, "data_dir": "<could not be read>", "password": REDACTED}}
+
+
+def test_a_sequence_that_is_not_a_list_is_searched():
+    assert redact_mapping({"dbs": collections.UserList([{"password": "fake"}])}) == {"dbs": [{"password": REDACTED}]}
+
+
+@needs_queue
+@needs_fork
+def test_a_child_forked_while_another_thread_held_the_lock_can_log():
+    got = messages(SETUP + (
+        "import os, signal, obslog.setup as setup\n"
+        "with setup._listener_lock:\n"
+        "    pid = os.fork()\n"
+        "    if pid == 0:\n"
+        "        signal.alarm(10)\n"
+        "        log.info('child')\n"
+        "        raise SystemExit(0)\n"
+        "    os.waitpid(pid, 0)\n"
+    ))
+    assert got == ["child"]
+
+
+@pytest.mark.parametrize("text", [
+    "Authorization: Token fake9", "Authorization: ApiKey fake9", 'Authorization: Digest username="u", response="fake9"',
+    "authorization: bearer fakefakefake", r'{"password": "ab\"fake9"}', "password=ab&fake9", "auth_tokens=['a', 'fake9']",
+    "api_keys: [a, fake9]", "Cookie: a=b; sid=fake9",
+    'password="fake9 cut off', "credentials: {'a': 'fake9'}",
+])
+def test_message_scan_removes_the_whole_value(text):
+    assert "fake" not in redact_text(text)
+
+
+def test_message_scan_keeps_the_next_query_parameter_and_the_next_line():
+    assert redact_text("GET /x?token=fake&page=2") == f"GET /x?token={REDACTED}&page=2"
+    assert redact_text("Authorization: Token fake\nAccept: text/html") == f"Authorization: {REDACTED}\nAccept: text/html"
+
+
+@pytest.mark.parametrize("name", ["token_accuracy", "image_token_index", "stop_token", "per_token_loss", "token_embedding", "class_token"])
+def test_more_ml_names_are_not_secret(name):
+    assert not is_secret_name(name)
+
+
+@pytest.mark.parametrize("name", ["hf_tokens", "github_tokens", "passphrase", "ssh_passphrases"])
+def test_more_credential_names_are_secret(name):
+    assert is_secret_name(name)
+
+
+class BrokenStr(ValueError):
+    def __str__(self) -> str:
+        raise RuntimeError("no string for you")
+
+
+def test_an_exception_that_cannot_be_printed_still_leaves_a_record():
+    record = make_record("failed")
+    record.exc_info = (BrokenStr, BrokenStr(), None)
+    out = strict_loads(JSONFormatter().format(record))
+    assert out["message"] == "failed"
+    assert out["exception"]["type"] == "BrokenStr"
+
+
+def test_a_huge_integer_does_not_cost_the_record():
+    out = strict_loads(JSONFormatter().format(make_record(big=10**5000, small=1)))
+    assert out["small"] == 1
+    assert "bits" in out["big"]
+
+
+def test_a_library_level_the_caller_asked_for_is_kept():
+    levels = build_config(level="INFO", library_levels={"httpx": "DEBUG"})["loggers"]
+    assert levels["httpx"] == {"level": "DEBUG"}
+
+
+def test_an_unknown_library_level_is_refused():
+    with pytest.raises(ValueError, match="LOUD"):
+        build_config(library_levels={"httpx": "LOUD"})
+
+
+def test_an_explicit_extra_wins_over_the_context():
+    record = make_record(request_id="explicit")
+    with log_context(request_id="ambient", user="u"):
+        ContextFilter().filter(record)
+    assert (record.__dict__["request_id"], record.__dict__["user"]) == ("explicit", "u")
+
+
+@needs_queue
+@needs_fork
+@pytest.mark.parametrize("method", ["fork", "spawn", "forkserver"])
+def test_a_child_of_a_program_that_configures_on_import_keeps_its_records(tmp_path, method):
+    """Python 3.12's forkserver children leave through os._exit and clear earlier exit hooks."""
+    program = tmp_path / "program.py"
+    program.write_text(SETUP + (
+        "import multiprocessing as mp\n"
+        "def work():\n"
+        "    for i in range(200):\n"
+        "        log.info('child %d', i)\n"
+        "if __name__ == '__main__':\n"
+        f"    p = mp.get_context('{method}').Process(target=work)\n"
+        "    p.start(); p.join()\n"
+    ))
+    proc = subprocess.run([sys.executable, str(program)], capture_output=True, text=True, timeout=60, check=False,
+                          env={"PYTHONPATH": str(ASSETS), "PATH": ""})
+    assert proc.stdout.count("child ") == 200, proc.stderr

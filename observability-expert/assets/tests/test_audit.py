@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -303,3 +304,31 @@ def test_entrypoints_may_print(tmp_path):
     assert audit.main([str(target)]) == 1
     assert audit.main([str(target), "--entrypoint", "tools/report.py"]) == 0
     assert codes(tmp_path, "print(1)\n", name="main.py") == []
+
+
+@pytest.mark.parametrize("source", [
+    "auth_logger = logging.getLogger('auth')\nauth_logger.info('ready')",
+    LOG + "logger.info('%d characters', len(token))",
+    LOG + "logger.info('%s', auth.user_id)",
+])
+def test_names_that_do_not_reach_the_log_are_not_findings(tmp_path, source):
+    assert codes(tmp_path, source if source.startswith("import") else "import logging\n" + source) == []
+
+
+@pytest.mark.parametrize("value", ["auth.password", "api_key.strip()", "auth.get_token()", "str(password)", "api_key.value"])
+def test_values_that_do_reach_the_log_still_are(tmp_path, value):
+    assert codes(tmp_path, LOG + f"logger.info('%s', {value})") == ["LOG008"]
+
+
+@pytest.mark.skipif(not hasattr(os, "geteuid") or os.geteuid() == 0, reason="needs a folder this user cannot open")
+def test_a_folder_that_cannot_be_opened_is_a_finding(tmp_path, capsys):
+    (tmp_path / "ok.py").write_text("x = 1\n")
+    locked = tmp_path / "locked"
+    locked.mkdir()
+    locked.chmod(0)
+    try:
+        status = audit.main([str(tmp_path)])
+    finally:
+        locked.chmod(0o700)
+    assert status == 1
+    assert "UNREAD" in capsys.readouterr().out

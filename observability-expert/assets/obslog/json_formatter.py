@@ -112,7 +112,7 @@ class JSONFormatter(logging.Formatter):
             exc_type, exc_value, _ = record.exc_info
             out["exception"] = {
                 "type": exc_type.__name__,
-                "message": str(exc_value),
+                "message": _text(exc_value),
                 "traceback": self.formatException(record.exc_info),
             }
         elif record.exc_text:
@@ -145,7 +145,13 @@ def _plain(value: Any, parents: tuple[int, ...] = ()) -> Any:
     Only used after the fast path failed. json.dumps would write NaN as a bare
     `NaN`, which is not JSON and makes strict parsers reject the whole line.
     """
-    if value is None or isinstance(value, (bool, int)):
+    if value is None or isinstance(value, bool):
+        return value
+    if isinstance(value, int):
+        try:
+            str(value)
+        except ValueError:  # over sys.get_int_max_str_digits(), json.dumps fails too
+            return f"<integer of {value.bit_length()} bits>"
         return value
     if isinstance(value, float):
         return value if math.isfinite(value) else str(value)

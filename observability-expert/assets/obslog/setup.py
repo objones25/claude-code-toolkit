@@ -135,13 +135,23 @@ def build_config(
     inspected, diffed, or dumped to YAML in a test.
 
     `library_levels` adds to `DEFAULT_LIBRARY_LEVELS` and wins where both name a
-    library.
+    library. The defaults never go below the root level; yours are used as given.
     """
     # The root level is the lowest level any sink wants, so a suppressed debug()
     # stops at the logger and costs almost nothing. Without a file the console has
     # no cutoff of its own: that is what lets `getLogger("app.db").setLevel("DEBUG")`
     # turn one module up while the process runs.
     root_level = min(level, file_level, key=_level_number) if log_file else level
+
+    # Never below the root level: wandb at INFO must not print when the caller
+    # asked for ERROR.
+    levels = {
+        name: max(lvl, root_level, key=_level_number)
+        for name, lvl in DEFAULT_LIBRARY_LEVELS.items()
+    }
+    for name, lvl in (library_levels or {}).items():
+        _level_number(lvl)  # refuses an unknown name
+        levels[name] = lvl
 
     static: dict[str, Any] = {}
     if service:
@@ -221,12 +231,7 @@ def build_config(
         "filters": filters,
         "formatters": formatters,
         "handlers": handlers,
-        "loggers": {
-            # Never below the root level: wandb at INFO must not print when the
-            # caller asked for ERROR.
-            name: {"level": max(lvl, root_level, key=_level_number)}
-            for name, lvl in {**DEFAULT_LIBRARY_LEVELS, **(library_levels or {})}.items()
-        },
+        "loggers": {name: {"level": lvl} for name, lvl in levels.items()},
         "root": {"level": root_level, "handlers": root_handlers},
     }
 
@@ -329,8 +334,19 @@ def _start_listener(listener: logging.handlers.QueueListener) -> None:
         atexit.register(_stop_once, listener)
         # A multiprocessing child leaves through os._exit, which skips atexit.
         util = sys.modules.get("multiprocessing.util")
-        if util is not None and sys.modules["multiprocessing.process"].parent_process():
-            util.Finalize(None, _stop_once, args=(listener,), exitpriority=0)
+        if util is None:
+            return
+        if sys.modules["multiprocessing.process"].parent_process():
+            _stop_at_child_exit(listener)
+        # A forkserver child imports the main module first and clears its exit
+        # hooks afterwards, so a listener started by that import registers again.
+        util.register_after_fork(listener, _stop_at_child_exit)
+
+
+def _stop_at_child_exit(listener: logging.handlers.QueueListener) -> None:
+    sys.modules["multiprocessing.util"].Finalize(
+        None, _stop_once, args=(listener,), exitpriority=0
+    )
 
 
 def _restart_queues_after_fork() -> None:

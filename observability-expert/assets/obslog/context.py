@@ -103,9 +103,8 @@ class ContextFilter(logging.Filter):
         self.defaults = defaults or {}
 
     def filter(self, record: logging.LogRecord) -> bool:
-        for key, value in self.defaults.items():
+        # In order of precedence: `extra` from the call, the context, the defaults.
+        for key, value in {**self.defaults, **_log_context.get()}.items():
             if not hasattr(record, key):
                 setattr(record, key, value)
-        for key, value in _log_context.get().items():
-            setattr(record, key, value)
         return True
