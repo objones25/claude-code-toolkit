@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-17: install guide
+
+`INSTALL.md` starts with the `objones-core` plugin, and copying the folder uses its new place in the repo. No change in behavior.
+
 ## 2026-12-17: partial audit, weak and failing properties, a faster Stop gate
 
 Four reviewers checked the parts of the skill that had not been verified before: the core rules, the property and mutation testing docs, the shipped config and workflows, and the paper digests. Findings were rerun before anything changed. It was a partial audit; what was not checked is listed at the end.

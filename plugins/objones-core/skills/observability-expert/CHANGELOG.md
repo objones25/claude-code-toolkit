@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1, 2026-12-17
+
+`INSTALL.md` starts with the `objones-core` plugin, and copying the folder uses its new place in the repo. No change in behavior.
+
 ## 0.2.0, 2026-12-17
 
 This version follows a partial audit: four reviewers each took one area (the logging package, W&B and training, the audit script, services and metrics). It did not check every claim in the skill.

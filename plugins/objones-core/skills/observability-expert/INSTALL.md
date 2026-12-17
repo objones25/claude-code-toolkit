@@ -5,12 +5,23 @@ use on their own.
 
 ## Claude Code (a skill Claude loads automatically)
 
+Install the `objones-core` plugin. It also brings the other Python skills and hooks that run
+in every project, so read the repo's README first:
+
+```text
+/plugin install objones-core --marketplace objones25/claude-code-toolkit
+```
+
+Or copy only this folder. From the folder that contains `observability-expert/`, which is
+`plugins/objones-core/skills/` in the repo:
+
 ```bash
 # available in every project
 cp -r observability-expert ~/.claude/skills/
 
-# available only in this repo, and committable so a team shares it
-mkdir -p .claude/skills && cp -r observability-expert .claude/skills/
+# available only in one project, and committable so a team shares it
+mkdir -p /path/to/project/.claude/skills
+cp -r observability-expert /path/to/project/.claude/skills/
 ```
 
 Restart Claude Code, or run `/doctor` to confirm it loaded. Claude picks it up on any
@@ -18,7 +29,7 @@ request about logging setup, structured logs, replacing prints, request ids, ins
 a training loop, or W&B.
 
 ```bash
-ls ~/.claude/skills/observability-expert/SKILL.md   # confirm it registered
+ls ~/.claude/skills/observability-expert/SKILL.md   # if you copied it: confirm it is there
 ```
 
 ## Claude Cowork / claude.ai

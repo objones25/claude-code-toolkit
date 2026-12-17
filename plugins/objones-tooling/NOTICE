@@ -1,0 +1,9 @@
+claude-code-toolkit
+Copyright 2026 objones25
+
+Licensed under the Apache License, Version 2.0. See LICENSE.
+
+skills/skill-builder/agents/skill-grader.md is adapted from agents/grader.md in
+Anthropic's skill-creator skill (https://github.com/anthropics/skills), Apache
+License 2.0. The original license is in
+skills/skill-builder/agents/LICENSE-skill-creator.txt.

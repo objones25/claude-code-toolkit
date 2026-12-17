@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.3 (2026-12-17)
+
+### Changed
+
+- The repository is now called `claude-code-toolkit`. Two mentions of its old name are updated.
+
 ## 1.0.2 (2026-12-14)
 
 ### Changed

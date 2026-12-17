@@ -1,6 +1,6 @@
 {
   "skill_name": "design-patterns-expert",
-  "note": "Regression set. Expectations marked [auto] are scored by evals/grade.py (python3 evals/grade.py ID ANSWER_FILE [--transcript FILE]); the others are graded by reading the reply. Facts behind the expectations were checked in the 2026-11-16 audit (audits/design-patterns-expert/2026-11-16.md in the My_Skills repo).",
+  "note": "Regression set. Expectations marked [auto] are scored by evals/grade.py (python3 evals/grade.py ID ANSWER_FILE [--transcript FILE]); the others are graded by reading the reply. Facts behind the expectations were checked in the 2026-11-16 audit (audits/design-patterns-expert/2026-11-16.md in the claude-code-toolkit repo).",
   "evals": [
     {
       "id": 1,

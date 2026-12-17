@@ -71,11 +71,11 @@ Seen on one skill on 2026-11-03 on macOS arm64 with Claude Code 2.1.317. Small s
 - **Its regex graders do not accept `(?i)`.** Use `flags: i`.
 - **Point `tool_used: Skill` at your skill with `input_match`,** otherwise any skill counts.
 
-See `docs/EVAL_FRAMEWORK.md` in the `my-skills` repository for the full comparison.
+See `docs/EVAL_FRAMEWORK.md` in the `claude-code-toolkit` repository for the full comparison.
 
 ### Grading a run
 
-`agents/skill-grader.md` is a read-only subagent. Copy it to `.claude/agents/` or `~/.claude/agents/` to use it by name, or give a fresh subagent its text as instructions. Pass it the expectations, the path to the transcript and the folder of output files.
+`agents/skill-grader.md` is a read-only subagent. With the `objones-tooling` plugin it is called `objones-tooling:skill-grader`, and the short name doesn't work. Without the plugin, copy it to `.claude/agents/` or `~/.claude/agents/` and call it `skill-grader`, or give a fresh subagent its text as instructions. Pass it the expectations, the path to the transcript and the folder of output files.
 
 Pipe its reply into `save_grading.py`, which works out `passed` and the totals and writes the `grading.json` that skill-creator's benchmark and viewer read:
 

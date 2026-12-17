@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.6, 2026-12-17
+
+The test that checks the planted errors against pytest-expert finds that skill in the repo's plugin folders. It now fails in the repo if the skill is missing, and skips only when audit-skill was copied out on its own.
+
 ## 0.1.5, 2026-12-14
 
 Shorter description (500 characters at most), so that all installed skills fit the listing budget. No change in behavior.

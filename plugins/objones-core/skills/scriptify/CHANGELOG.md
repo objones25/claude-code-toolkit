@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2, 2026-12-17
+
+`INSTALL.md` starts with the `objones-core` plugin, and copying the folder uses its new place in the repo. No change in behavior. The plugin registers the session-start hook.
+
 ## 0.1.1, 2026-12-14
 
 Shorter description (500 characters at most), so that all installed skills fit the listing budget. No change in behavior.

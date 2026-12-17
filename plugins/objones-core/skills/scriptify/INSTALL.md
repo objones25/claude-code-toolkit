@@ -2,9 +2,21 @@
 
 Needs Python 3.11 or later as `python3`, `uv`, git, and macOS or Linux.
 
+## With the plugin
+
+`objones-core` includes the skill and registers its session-start hook. It also brings the other Python skills and hooks that run in every project, so read the repo's README first:
+
+```text
+/plugin install objones-core --marketplace objones25/claude-code-toolkit
+```
+
+Then start a new session and go to step 3 below.
+
+## By hand
+
 1. Copy the folder, from the root of this repository:
    ```bash
-   cp -R scriptify ~/.claude/skills/
+   cp -R plugins/objones-core/skills/scriptify ~/.claude/skills/
    ```
 
 2. Add the session-start hook to `~/.claude/settings.json`, beside any hooks already there. Replace `<you>`:
@@ -32,7 +44,7 @@ Needs Python 3.11 or later as `python3`, `uv`, git, and macOS or Linux.
 
 ## If the hook reports an error at session start
 
-- `No such file`: the skill folder moved. Correct the path in `args`.
+- `No such file`: the skill folder moved. If you registered the hook by hand, correct the path in `args`.
 - `cannot import name 'StrEnum'`: `python3` is older than 3.11. Put the full path of a newer Python in `command`.
 
 ## Optional

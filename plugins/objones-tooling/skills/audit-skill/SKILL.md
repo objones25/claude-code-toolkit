@@ -2,7 +2,7 @@
 name: audit-skill
 description: "Read-only fact-check of a Claude Code skill: checks its claims, scripts, examples and tests against code, official docs and research, and writes a cited report. Use when the user asks to audit, fact-check, verify or review a skill, asks whether its claims, citations or numbers are still true, or suspects a skill is stale. Not for fixing or updating the skill (skill-builder), tuning its description (skill-creator), or reviewing application code."
 metadata:
-  version: 0.1.5
+  version: 0.1.6
   test-command: "uv run --no-project --with pytest python -m pytest tests"
 ---
 

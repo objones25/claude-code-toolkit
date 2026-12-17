@@ -2,7 +2,7 @@
 name: observability-expert
 description: "Logging, metrics and experiment tracking for Python: stdlib logging, JSON logs, request ids, service metrics, Weights & Biases. Use when the user asks to add or fix logging, replace prints, find missing or duplicated log output, measure request rate, errors or latency, instrument a training loop, or use wandb (init, log, sweeps, artifacts, resumed runs). Also use when writing a training script or service whose failures will need diagnosing. Not for diagnosing why a model won't learn (pytorch)."
 metadata:
-  version: 0.2.0
+  version: 0.2.1
   test-command: "uv run --no-project --with pytest --with wandb python -m pytest -o pythonpath=assets assets/tests -q"
 ---
 

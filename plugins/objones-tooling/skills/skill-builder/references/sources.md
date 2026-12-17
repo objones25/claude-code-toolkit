@@ -11,7 +11,7 @@ Checked means how much was read.
 | https://code.claude.com/docs/en/sub-agents.md | 2026-12-15 | Sections on scope and tools read | Where subagent files go, and the `tools` field |
 | superpowers `writing-skills` skill, version 7.0.0 | 2026-11-03 | Read locally | Advice to leave the workflow out of descriptions, and to get a baseline first. Its testing is that skill's own report, not reproduced here |
 | skill-creator `scripts/run_eval.py`, and `claude plugin eval` | 2026-11-03 | Read, and run in pilots | Runner settings in `evals.md` |
-| `docs/SKILL_AUDIT.md` in the `my-skills` repository | 2026-11-03 | Written and reviewed for this work | Tiers, patterns, pitfalls |
+| `docs/SKILL_AUDIT.md` in the `claude-code-toolkit` repository | 2026-11-03 | Written and reviewed for this work | Tiers, patterns, pitfalls |
 
 ## Observed, not documented
 

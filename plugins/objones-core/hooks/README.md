@@ -1,6 +1,6 @@
 # Hooks
 
-Claude Code hooks I run at user level, in every project. They need Python 3.10 or later and nothing outside the standard library.
+Claude Code hooks I run in every project. They come with the `objones-core` plugin, or you can [install them by hand](#install). They need Python 3.10 or later and nothing outside the standard library. The plugin needs 3.11, because it also runs scriptify's session-start hook.
 
 | Hook | Event and matcher | What it does | Can it stop Claude? |
 | --- | --- | --- | --- |
@@ -34,7 +34,7 @@ Add `Read` deny rules in `settings.json` for the files you care about. They cove
 
 ## weakening_edit_guard
 
-It needs the [pytest-expert](../pytest-expert/) skill, installed or in this repo, because it uses that skill's `diff_guard.py`. Without it, shell commands are still checked, edits are not, and you are told once per session.
+It needs the [pytest-expert](../skills/pytest-expert/) skill in the `skills` folder beside this `hooks` folder, because it uses that skill's `diff_guard.py`. The plugin includes it. If yours is somewhere else, set `DIFF_GUARD_DIR` to the folder that holds `diff_guard.py`. Without it, shell commands are still checked, edits are not, and you are told once per session.
 
 What makes it ask:
 
@@ -98,11 +98,31 @@ The tasks and the runner are not published in this repo.
 
 ## Install
 
+Install the plugin, which registers every hook for you:
+
+```text
+/plugin install objones-core --marketplace objones25/claude-code-toolkit
+```
+
+[hooks.json](hooks.json) is what it registers. A plugin can't add permission rules, so you may want these in `~/.claude/settings.json`. They make Claude Code ask you before Claude's file tools change the installed plugins or your settings, even in auto mode:
+
+```json
+{
+  "permissions": {
+    "ask": ["Edit(~/.claude/plugins/**)", "Edit(~/.claude/settings.json)"]
+  }
+}
+```
+
+### By hand
+
+Do this if you want only some of the hooks. Don't combine it with the plugin, or each hook runs twice. Install the pytest-expert skill in `~/.claude/skills/` too, because the test guards use it.
+
 From the repo root. `shell_scan.py`, `python_writes.py` and `guard_common.py` go first, because the hooks import them and a failing `bash_guard.py` blocks every Bash command.
 
 ```bash
 mkdir -p ~/.claude/hooks
-for f in shell_scan python_writes guard_common bash_guard prose_guard ruff_on_edit test_weakening_guard weakening_edit_guard; do command cp -f "hooks/$f.py" ~/.claude/hooks/; done
+for f in shell_scan python_writes guard_common bash_guard prose_guard ruff_on_edit test_weakening_guard weakening_edit_guard; do command cp -f "plugins/objones-core/hooks/$f.py" ~/.claude/hooks/; done
 ```
 
 Then merge this into `~/.claude/settings.json`:
@@ -134,13 +154,13 @@ Then merge this into `~/.claude/settings.json`:
 To see whether the installed copies have drifted from the repo (no output means they match):
 
 ```bash
-for f in shell_scan python_writes guard_common bash_guard prose_guard ruff_on_edit test_weakening_guard weakening_edit_guard; do diff -q "hooks/$f.py" ~/.claude/hooks/; done
+for f in shell_scan python_writes guard_common bash_guard prose_guard ruff_on_edit test_weakening_guard weakening_edit_guard; do diff -q "plugins/objones-core/hooks/$f.py" ~/.claude/hooks/; done
 ```
 
 ## Tests
 
 ```bash
-uv run --no-project --with pytest python -m pytest hooks/tests
+uv run --no-project --with pytest python -m pytest plugins/objones-core/hooks/tests
 ```
 
 Name the `tests` folder as shown. `test_weakening_guard.py` is a hook, but pytest would take it for a test file. The tests pass commands to the guard as text and never run them.

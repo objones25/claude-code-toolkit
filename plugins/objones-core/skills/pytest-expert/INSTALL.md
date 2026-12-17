@@ -2,15 +2,24 @@
 
 ## As a Claude Code skill
 
-Copy the folder to your user skills (every project) or a project's skills (shared with
-the team through git):
+Install the `objones-core` plugin. It also brings the other Python skills and hooks that
+run in every project, so read the repo's README first:
+
+```
+/plugin install objones-core --marketplace objones25/claude-code-toolkit
+```
+
+Or copy only this folder to your user skills (every project) or a project's skills
+(shared with the team through git). From the folder that contains `pytest-expert/`,
+which is `plugins/objones-core/skills/` in the repo:
 
 ```
 cp -r pytest-expert ~/.claude/skills/
 ```
 
 ```
-mkdir -p .claude/skills && cp -r pytest-expert .claude/skills/
+mkdir -p /path/to/project/.claude/skills
+cp -r pytest-expert /path/to/project/.claude/skills/
 ```
 
 Restart Claude Code. The skill loads on requests about writing tests, flaky suites,
@@ -19,7 +28,7 @@ pytest config, fuzzing, mutation testing, test CI, or hooks.
 In claude.ai or Claude Cowork, upload the skill folder as a zip file. This repo does
 not include a packaged `.skill` file.
 
-### Updating an existing install
+### Updating a copied folder
 
 `cp -r` into an existing folder merges: files a new version removed stay behind.
 Replace the folder instead of copying over it:

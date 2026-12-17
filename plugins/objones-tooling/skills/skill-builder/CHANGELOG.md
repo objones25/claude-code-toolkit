@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1, 2026-12-17
+
+- `references/evals.md`: with the `objones-tooling` plugin, the grader is called `objones-tooling:skill-grader`.
+- `references/patterns.md`: where the skills named there are in the repository, which is now called `claude-code-toolkit`.
+
 ## 0.4.0, 2026-12-15
 
 - New read-only subagent `agents/skill-grader.md`, adapted from skill-creator's `agents/grader.md` (Apache License 2.0, copy included). It grades one eval run against its expectations. Compared with the original, it adds an `unverified` verdict, grades each expectation as worded, lists wrong results that no expectation caught, and replies with JSON instead of writing a file.
