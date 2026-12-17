@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -46,7 +47,9 @@ def core_hooks() -> list[tuple[str, str | None, dict]]:
 
 def script_of(hook: dict) -> str:
     [path] = hook["args"]
-    return path.removeprefix("${CLAUDE_PLUGIN_ROOT}/")
+    root, _, script = path.partition("/")
+    assert (hook["type"], hook["command"], root) == ("command", "python3", "${CLAUDE_PLUGIN_ROOT}")
+    return script
 
 
 def test_plugins_hold_the_agreed_skills():
@@ -55,7 +58,9 @@ def test_plugins_hold_the_agreed_skills():
 
 
 def test_no_skill_is_left_outside_a_plugin():
-    stray = {md.parent.name for md in REPO.glob("*/SKILL.md")} - PRIVATE
+    top_level = [path for path in REPO.iterdir() if path.is_dir() and path.name not in {"archive", "plugins", "docs"}]
+    stray = {md.parent.name for folder in top_level if not folder.name.startswith(".") for md in folder.rglob("SKILL.md")}
+    stray -= PRIVATE
     assert not stray, f"move these into a plugin: {sorted(stray)}"
     assert {folder.name for folder in PLUGINS.iterdir() if folder.is_dir()} == set(EXPECTED)
 
@@ -81,6 +86,22 @@ def test_hook_scripts_exist_and_only_the_git_guard_blocks_on_failure():
         assert (PLUGINS / "objones-core" / script).is_file(), script
         assert hook["timeout"] > 0
         assert (hook.get("onFailure") == "block") == (script == "hooks/bash_guard.py"), script
+
+
+def test_the_by_hand_settings_match_the_plugins_hooks():
+    guide = (PLUGINS / "objones-core/hooks/README.md").read_text(encoding="utf-8")
+    [settings] = [block for block in re.findall(r"```json\n(.*?)```", guide, re.DOTALL) if '"PreToolUse"' in block]
+    by_hand = {(event, group.get("matcher"), Path(hook["command"].rstrip('"')).name, hook["timeout"], hook.get("onFailure"))
+               for event, groups in json.loads(settings)["hooks"].items() for group in groups for hook in group["hooks"]}
+    plugin = {(event, matcher, Path(script_of(hook)).name, hook["timeout"], hook.get("onFailure"))
+              for event, matcher, hook in core_hooks() if event != "SessionStart"}
+    assert by_hand == plugin
+
+
+def test_skills_do_not_claim_another_licence():
+    claims = {md.parent.name: found[1] for md in PLUGINS.glob("*/skills/*/SKILL.md")
+              if (found := re.search(r"^license: *(.+)$", md.read_text(encoding="utf-8"), re.MULTILINE))}
+    assert set(claims.values()) <= {"Apache-2.0"}, claims
 
 
 def test_agent_paths_in_manifests_exist():

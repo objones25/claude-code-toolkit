@@ -1,9 +1,9 @@
 ---
 name: documentation-expert
 description: "Write, audit and fix codebase documentation grounded in the source: READMEs, CONTRIBUTING guides, API reference, docstrings, docs sites. Use when the user asks to write, improve, review or fix any of these, mentions stale docs, doc drift, undocumented functions or onboarding that fails, and before writing any docs for a codebase, however small. Not for changelogs, ADRs, RFCs, runbooks, marketing copy or prose unrelated to a codebase."
-license: MIT
+license: Apache-2.0
 metadata:
-  version: "1.1.2"
+  version: "1.1.3"
   test-command: "python3 scripts/test_scripts.py"
 ---
 

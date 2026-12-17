@@ -1,6 +1,6 @@
 # Patterns worth copying
 
-Patterns found across the skills in the `claude-code-toolkit` repository, with the place to look. A path here starts with the skill's name, and in the repository each skill is under `plugins/<plugin>/skills/`. Prevalence figures and evidence are in `docs/SKILL_AUDIT.md` in that repository. These are inferred from which skills use them; no outcome data shows that any one of them improves results.
+Patterns found across the skills in the `claude-code-toolkit` repository, with the place to look. A path here starts with the skill's name, and in the repository each skill is under `plugins/<plugin>/skills/`. Paths that start with `archive/` are at the top of the repository. Prevalence figures and evidence are in `docs/SKILL_AUDIT.md` in that repository. These are inferred from which skills use them; no outcome data shows that any one of them improves results.
 
 If this skill was copied out of that repository, the paths below will not resolve from here.
 

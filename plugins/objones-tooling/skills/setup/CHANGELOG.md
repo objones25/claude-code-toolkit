@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2, 2026-12-17
+
+`references/context.md`: the example that switches things off now uses `enabledPlugins` for skills that come in a plugin, because plugin skills ignore `skillOverrides`.
+
 ## 0.1.1, 2026-12-14
 
 - Only the user can start this skill now (`disable-model-invocation: true`). It writes project files, and its description no longer takes space in Claude's context.

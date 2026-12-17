@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.3, 2026-12-17
+
+The license in `SKILL.md` is now Apache-2.0, the same as the repository's. It said MIT. No change in behavior.
+
 ## 1.1.2, 2026-12-14
 
 Shorter description (500 characters at most), so that all installed skills fit the listing budget. No change in behavior.

@@ -14,6 +14,7 @@ Or copy only this folder to your user skills (every project) or a project's skil
 which is `plugins/objones-core/skills/` in the repo:
 
 ```
+mkdir -p ~/.claude/skills
 cp -r pytest-expert ~/.claude/skills/
 ```
 

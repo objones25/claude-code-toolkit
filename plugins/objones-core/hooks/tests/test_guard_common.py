@@ -39,6 +39,13 @@ def test_load_diff_guard_says_when_it_is_absent(monkeypatch, tmp_path):
         guard_common.load_diff_guard()
 
 
+def test_the_missing_detector_message_says_where_it_looked(monkeypatch, tmp_path):
+    monkeypatch.setenv("DIFF_GUARD_DIR", str(tmp_path / "wrong"))
+    with pytest.raises(guard_common.DetectorUnavailable, match="DIFF_GUARD_DIR") as caught:
+        guard_common.load_diff_guard()
+    assert str(tmp_path / "wrong") in str(caught.value)
+
+
 def test_load_diff_guard_says_why_it_cannot_be_imported(monkeypatch, tmp_path):
     (tmp_path / "diff_guard.py").write_text("raise RuntimeError('broken')\n")
     monkeypatch.setenv("DIFF_GUARD_DIR", str(tmp_path))

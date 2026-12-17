@@ -52,23 +52,23 @@ def test_without_flags_it_lists_every_state_and_writes_nothing(source, target, c
     assert files(target.parent) == before
 
 
-def test_apply_copies_new_files_and_leaves_changed_ones(source, target, capsys):
-    assert install(source, target, "--apply") == 1
+def test_add_copies_new_files_and_leaves_changed_ones(source, target, capsys):
+    assert install(source, target, "--add") == 1
     after = files(target)
     assert after["git.md"] == "shipped git.md\n"
     assert after["python.md"] == after["mine.md"] == MINE
     assert "python.md" in capsys.readouterr().out
 
 
-def test_apply_creates_a_missing_folder(source, tmp_path):
+def test_add_creates_a_missing_folder(source, tmp_path):
     target = tmp_path / "fresh" / "rules"
-    assert install(source, target, "--apply") == 0
+    assert install(source, target, "--add") == 0
     assert files(target) == files(source)
 
 
 def test_replace_changes_only_the_named_file_and_backs_it_up_outside_the_rules_folder(source, target):
     (target / "git.md").write_text(MINE)
-    assert install(source, target, "--apply", "--replace", "python.md") == 1
+    assert install(source, target, "--replace", "python.md") == 1
     assert files(target) == {"git.md": MINE, "python.md": "shipped python.md\n", "testing.md": "shipped testing.md\n",
                              "mine.md": MINE}
     [backup] = target.parent.glob("rules-backup-*")
@@ -76,22 +76,59 @@ def test_replace_changes_only_the_named_file_and_backs_it_up_outside_the_rules_f
 
 
 def test_a_second_run_finds_nothing_to_do(source, target):
-    assert install(source, target, "--apply", "--replace", "python.md") == 0
-    assert install(source, target, "--apply") == 0
+    assert install(source, target, "--add", "--replace", "python.md") == 0
+    assert install(source, target, "--add") == 0
     assert len(list(target.parent.glob("rules-backup-*"))) == 1
 
 
 @pytest.mark.parametrize("args", [
-    ("--apply", "--replace", "nope.md"),
-    ("--apply", "--replace", "mine.md"),
-    ("--apply", "--replace", "../rules/python.md"),
-    ("--replace", "python.md"),
+    ("--replace", "nope.md"),
+    ("--replace", "mine.md"),
+    ("--replace", "../rules/python.md"),
+    ("--add", "nope.md"),
+    ("--add", "python.md"),
+    ("--add", "git.md", "--replace", "nope.md"),
 ])
-def test_a_bad_replace_stops_before_writing_anything(source, target, args, capsys):
+def test_a_bad_name_stops_before_writing_anything(source, target, args, capsys):
     before = files(target.parent)
     assert install(source, target, *args) == 2
     assert files(target.parent) == before
     assert capsys.readouterr().err
+
+
+def test_new_files_are_added_only_when_asked_for(source, target, capsys):
+    (source / "extra.md").write_text("shipped extra.md\n")
+    assert install(source, target, "--replace", "python.md") == 1
+    assert not (target / "git.md").exists() and not (target / "extra.md").exists()
+    assert install(source, target, "--add", "git.md") == 1
+    assert (target / "git.md").exists() and not (target / "extra.md").exists()
+    assert "extra.md" in capsys.readouterr().out
+
+
+def test_a_linked_rules_folder_is_never_written_to(source, target, tmp_path, capsys):
+    link = tmp_path / "linked-rules"
+    link.symlink_to(target)
+    before = files(target)
+    assert install(source, link, "--add", "--replace", "python.md") == 2
+    assert files(target) == before
+    assert str(target.resolve()) in capsys.readouterr().err
+
+
+def test_the_default_folder_follows_claude_config_dir(monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    assert install_rules.default_target() == tmp_path / "home/.claude/rules"
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "config"))
+    assert install_rules.default_target() == tmp_path / "config/rules"
+
+
+def test_a_failure_halfway_still_says_what_was_done(source, target, capsys):
+    (target / "testing.md").write_text(MINE)
+    (target / "testing.md").chmod(0o400)
+    assert install(source, target, "--replace", "python.md", "testing.md") == 2
+    [backup] = target.parent.glob("rules-backup-*")
+    out = capsys.readouterr().out
+    assert str(backup) in out and "replaced python.md" in out and "replaced testing.md" not in out
 
 
 def test_a_symlinked_rule_is_reported_and_never_written_through(source, target, tmp_path, capsys):
@@ -99,28 +136,28 @@ def test_a_symlinked_rule_is_reported_and_never_written_through(source, target, 
     elsewhere.write_text(MINE)
     (target / "python.md").unlink()
     (target / "python.md").symlink_to(elsewhere)
-    assert install(source, target, "--apply") == 1
+    assert install(source, target, "--add") == 1
     assert "link" in capsys.readouterr().out
-    assert install(source, target, "--apply", "--replace", "python.md") == 2
+    assert install(source, target, "--replace", "python.md") == 2
     assert elsewhere.read_text() == MINE and (target / "python.md").is_symlink()
 
 
 def test_a_dangling_symlink_is_not_treated_as_a_new_file(source, target, tmp_path):
     (target / "git.md").symlink_to(tmp_path / "gone.md")
-    assert install(source, target, "--apply") == 1
+    assert install(source, target, "--add") == 1
     assert not (tmp_path / "gone.md").exists()
 
 
 def test_an_empty_source_is_an_error(tmp_path, target, capsys):
     empty = tmp_path / "empty"
     empty.mkdir()
-    assert install(empty, target, "--apply") == 2
+    assert install(empty, target, "--add") == 2
     assert "no rule files" in capsys.readouterr().err
 
 
 def test_the_command_finds_the_plugins_own_rules(tmp_path):
     proc = subprocess.run([sys.executable, str(SKILL / "scripts/install_rules.py"), "--target", str(tmp_path / "rules")],
                           capture_output=True, text=True, timeout=30, check=False)
-    assert proc.returncode == 0, proc.stderr
+    assert proc.returncode == 1, proc.stderr
     assert "workflow.md" in proc.stdout
     assert not (tmp_path / "rules").exists()

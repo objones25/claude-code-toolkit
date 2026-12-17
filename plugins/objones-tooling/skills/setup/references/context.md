@@ -37,12 +37,12 @@ Do not uninstall anything. Every switch below is per project and reversible.
 | A subagent | `"permissions": {"deny": ["Agent(name)"]}` | settings file |
 | A built-in tool | bare name in `permissions.deny`, such as `"WebSearch"`, removes it from context | settings file |
 
-Example `.claude/settings.local.json` for a web project on a machine with ML plugins installed:
+Example `.claude/settings.local.json` for a web project on a machine with ML plugins and a personal `matplotlib` skill installed:
 
 ```json
 {
-  "enabledPlugins": { "runpod@runpod": false, "huggingface-skills@claude-plugins-official": false },
-  "skillOverrides": { "transformer-architecture": "off", "pytorch": "off", "lesson-design": "off" },
+  "enabledPlugins": { "runpod@runpod": false, "objones-ml@objones25": false },
+  "skillOverrides": { "matplotlib": "off" },
   "permissions": { "deny": ["Agent(robot-researcher)"] }
 }
 ```

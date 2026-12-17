@@ -98,8 +98,9 @@ def load_diff_guard() -> ModuleType:
     path = Path(os.environ.get("DIFF_GUARD_DIR") or beside) / "diff_guard.py"
     spec = importlib.util.spec_from_file_location("diff_guard", path) if path.is_file() else None
     if spec is None or spec.loader is None:
-        raise DetectorUnavailable("Python test changes are not being checked: diff_guard.py was not found. "
-                                  "Install the pytest-expert skill to fix this.")
+        raise DetectorUnavailable("Python test changes are not being checked: there is no diff_guard.py in "
+                                  f"{path.parent}. Install the pytest-expert skill there, or set DIFF_GUARD_DIR to the "
+                                  "folder that has it.")
     module = importlib.util.module_from_spec(spec)
     sys.modules["diff_guard"] = module  # dataclasses look their module up here
     try:

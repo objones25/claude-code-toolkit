@@ -3,7 +3,7 @@ name: setup
 description: "Interview the user, then set up or re-tune a project for Claude Code: a lean CLAUDE.md, rules, permissions, hooks, subagents, project skills and .mcp.json, with unneeded plugins, skills and MCP servers switched off. Use when starting a project, adopting a cloned repo, or checking an existing setup. Not for only generating CLAUDE.md from code (/init)."
 disable-model-invocation: true
 metadata:
-  version: 0.1.1
+  version: 0.1.2
   test-command: "uv run --no-project --with pytest python -m pytest tests"
 ---
 

@@ -16,6 +16,7 @@ Then start a new session and go to step 3 below.
 
 1. Copy the folder, from the root of this repository:
    ```bash
+   mkdir -p ~/.claude/skills
    cp -R plugins/objones-core/skills/scriptify ~/.claude/skills/
    ```
 

@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Copy this plugin's rule files into ~/.claude/rules, which is the only place Claude Code loads them from.
 
-Without --apply it lists each file as new, changed, identical, link or yours, and writes nothing.
-Exit codes: 0 nothing left to decide, 1 some files differ and were left alone, 2 could not run.
+Without --add or --replace it lists each file as new, changed, identical, link or yours, and writes nothing.
+Exit codes: 0 everything is installed, 1 some files are new or differ and were left alone, 2 could not run or stopped
+partway (the lines already printed say what was written).
 """
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 import sys
 from datetime import datetime
@@ -23,7 +25,7 @@ NOTES = {
 
 
 class InstallError(Exception):
-    """The request can't be carried out, and nothing was written."""
+    """The request can't be carried out."""
 
 
 def compare(source: Path, target: Path) -> dict[str, str]:
@@ -44,42 +46,52 @@ def compare(source: Path, target: Path) -> dict[str, str]:
     return states | {path.name: "yours" for path in sorted(target.glob("*.md")) if path.name not in shipped}
 
 
-def check_replacements(names: list[str], states: dict[str, str]) -> None:
+def chosen(flag: str, names: list[str], wanted: str, states: dict[str, str]) -> list[str]:
+    """Return the names once each, or raise if one is not in the state the flag is for."""
     for name in names:
-        if states.get(name) != "changed":
-            raise InstallError(f"can't replace {name}: {NOTES.get(states.get(name, ''), 'no such rule file')}")
+        if states.get(name) != wanted:
+            raise InstallError(f"can't {flag} {name}: {NOTES.get(states.get(name, ''), 'no such rule file')}")
+    return sorted(set(names))
 
 
-def apply(source: Path, target: Path, states: dict[str, str], replace: list[str]) -> Path | None:
-    """Copy new files and the named changed ones. Return the backup folder if anything was replaced."""
+def write(source: Path, target: Path, add: list[str], replace: list[str]) -> None:
+    """Copy the chosen files, saying so after each one, so a failure halfway leaves a record."""
+    if target.is_symlink():
+        raise InstallError(f"{target} is a symbolic link. To write to the folder it points at, "
+                           f"run this again with --target {target.resolve()}")
     target.mkdir(parents=True, exist_ok=True)
-    backup = None
     if replace:
         # Beside the rules folder: Claude Code loads every .md file inside it, subfolders included.
         backup = target.parent / f"rules-backup-{datetime.now():%Y%m%d-%H%M%S}"
         backup.mkdir()
         for name in replace:
             shutil.copy2(target / name, backup / name)
-    for name in [name for name, state in states.items() if state == "new"] + replace:
-        shutil.copyfile(source / name, target / name)
-    return backup
+        print(f"backed up the old files to {backup}")
+    for verb, names in (("added", add), ("replaced", replace)):
+        for name in names:
+            shutil.copyfile(source / name, target / name)
+            print(f"{verb} {name}")
+
+
+def default_target() -> Path:
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "rules"
 
 
 def main(argv: list[str] | None = None, source: Path = RULES) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--target", type=Path, default=Path.home() / ".claude" / "rules", help="default: ~/.claude/rules")
-    parser.add_argument("--apply", action="store_true", help="copy the new files")
+    parser.add_argument("--target", type=Path, default=default_target(),
+                        help="default: rules/ in CLAUDE_CONFIG_DIR if that is set, otherwise ~/.claude/rules")
+    parser.add_argument("--add", nargs="*", metavar="NAME", help="copy these new files, or every new file if none is named")
     parser.add_argument("--replace", nargs="+", default=[], metavar="NAME",
-                        help="with --apply, also replace these changed files, after backing them up")
+                        help="replace these changed files, after backing them up")
     args = parser.parse_args(argv)
-    replace = sorted(set(args.replace))
     try:
-        if replace and not args.apply:
-            raise InstallError("--replace only works together with --apply")
         states = compare(source, args.target)
-        check_replacements(replace, states)
-        backup = apply(source, args.target, states, replace) if args.apply else None
-        if args.apply:
+        every_new = [name for name, state in states.items() if state == "new"]
+        add = every_new if args.add == [] else chosen("add", args.add or [], "new", states)
+        replace = chosen("replace", args.replace, "changed", states)
+        if add or replace:
+            write(source, args.target, add, replace)
             states = compare(source, args.target)
     except (InstallError, OSError) as error:
         print(f"install_rules: {error}", file=sys.stderr)
@@ -87,9 +99,7 @@ def main(argv: list[str] | None = None, source: Path = RULES) -> int:
     print(f"from {source}\nto   {args.target}\n")
     for name, state in states.items():
         print(f"{state:<10}{name:<20}{NOTES[state]}")
-    if backup:
-        print(f"\nThe replaced files are in {backup}")
-    return int(any(state in ("changed", "link") for state in states.values()))
+    return int(any(state in ("new", "changed", "link") for state in states.values()))
 
 
 if __name__ == "__main__":

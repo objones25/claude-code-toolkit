@@ -17,6 +17,7 @@ Or copy only this folder. From the folder that contains `observability-expert/`,
 
 ```bash
 # available in every project
+mkdir -p ~/.claude/skills
 cp -r observability-expert ~/.claude/skills/
 
 # available only in one project, and committable so a team shares it
