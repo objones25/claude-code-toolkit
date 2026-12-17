@@ -1596,3 +1596,26 @@ def test_a_special_case_already_in_the_base_is_not_reported_again(repo_with_spec
 def test_a_second_copy_of_a_special_case_in_the_base_is_reported_once(repo_with_special_case, guard_mod):
     new = BASE_SRC.replace("    return cents // 100\n", SPECIAL + SPECIAL + "    return cents // 100\n")
     assert source_findings(repo_with_special_case, guard_mod, new) == [("SPECIAL_CASE", "warning", "compares with 1000, which a test also uses")]
+
+
+@pytest.mark.parametrize("extra_files", [1, 10])
+def test_the_number_of_git_processes_does_not_grow_with_the_number_of_files(repo, guard_mod, monkeypatch, extra_files):
+    """The Stop hook runs the guard every time Claude stops, so one process per file adds up."""
+    for i in range(extra_files):
+        write(repo, f"tests/test_more_{i}.py", f"def test_more_{i}():\n    assert int('{i}') == {i}\n")
+        write(repo, f"src/more_{i}.py", f"MORE = {i}\n")
+    commit(repo, "more files")
+    for i in range(extra_files):
+        write(repo, f"src/more_{i}.py", f"MORE = {i} + 1\n")
+    real_run = subprocess.run
+    started: list[list[str]] = []
+
+    def counting_run(cmd, *args, **kwargs):
+        started.append(cmd)
+        return real_run(cmd, *args, **kwargs)
+
+    monkeypatch.setattr(guard_mod.subprocess, "run", counting_run)
+
+    guard_mod.guard(repo)
+
+    assert len(started) == 8, "repo root, base check, tree, two file lists, changed files, two batch reads"

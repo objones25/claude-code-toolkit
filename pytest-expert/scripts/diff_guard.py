@@ -34,6 +34,7 @@ import argparse
 import ast
 import configparser
 import difflib
+import functools
 import io
 import json
 import operator
@@ -137,8 +138,8 @@ class UnreadableError(RuntimeError):
 
 
 # git ---------------------------------------------------------------------------------
-def run_git(root: Path, *args: str) -> bytes:
-    proc = subprocess.run(["git", "-C", str(root), *args], capture_output=True, check=False)
+def run_git(root: Path, *args: str, stdin: bytes = b"") -> bytes:
+    proc = subprocess.run(["git", "-C", str(root), *args], input=stdin, capture_output=True, check=False)
     if proc.returncode != 0:
         raise GitError(proc.stderr.decode("utf-8", "replace").strip() or f"git {' '.join(args)} failed")
     return proc.stdout
@@ -157,18 +158,33 @@ def repo_root(start: Path) -> Path:
     return Path(git(start, "rev-parse", "--show-toplevel").strip())
 
 
-def base_tree(root: Path, base: str) -> list[str]:
-    """Blob paths in the base commit (submodules are not blobs and are left out)."""
-    names = []
+def base_tree(root: Path, base: str) -> dict[str, str]:
+    """{path: blob id} in the base commit (submodules are not blobs and are left out)."""
+    blobs = {}
     for entry in run_git(root, "ls-tree", "-r", "-z", base).split(b"\0"):
         header, _, path = entry.partition(b"\t")
-        if path and header.split()[1:2] == [b"blob"]:
-            names.append(path.decode("utf-8", "surrogateescape"))
-    return names
+        fields = header.split()
+        if path and fields[1:2] == [b"blob"]:
+            blobs[path.decode("utf-8", "surrogateescape")] = fields[2].decode("ascii")
+    return blobs
 
 
-def base_files(root: Path, base: str, names: list[str]) -> dict[str, bytes]:
-    return {n: run_git(root, "cat-file", "blob", f"{base}:{n}") for n in names if is_relevant(n)}
+def read_blobs(root: Path, blobs: dict[str, str]) -> dict[str, bytes]:
+    """{path: content} for {path: blob id}, from one git process however many files there are."""
+    if not blobs:
+        return {}
+    out = run_git(root, "cat-file", "--batch", stdin="".join(f"{blob}\n" for blob in blobs.values()).encode("ascii"))
+    contents = {}
+    at = 0
+    for name, blob in blobs.items():  # each answer is "<id> blob <size>\n<content>\n"
+        header_end = out.index(b"\n", at)
+        header = out[at:header_end].split()
+        if header[1:2] != [b"blob"]:
+            raise GitError(f"git cannot read {name} ({blob}) from the base commit")
+        content_end = header_end + 1 + int(header[2])
+        contents[name] = out[header_end + 1:content_end]
+        at = content_end + 1
+    return contents
 
 
 def current_files(root: Path) -> dict[str, bytes]:
@@ -223,6 +239,7 @@ def source_text(data: bytes) -> str:
         return data.decode("utf-8", "replace")
 
 
+@functools.cache  # most files are the same in the base and now, and several checks read each one
 def parse_python(data: bytes | str) -> tuple[ast.Module | None, str]:
     try:
         text = decode_source(data) if isinstance(data, bytes) else data
@@ -261,6 +278,7 @@ def tail_of(node: ast.AST) -> str:
     return call_name(node).rsplit(".", 1)[-1]
 
 
+@functools.cache
 def build_aliases(tree: ast.Module) -> dict[str, str]:
     """Local names for pytest/unittest objects: `import pytest as pt`, `from pytest import skip`, `m = pytest.mark`."""
     aliases: dict[str, str] = {}
@@ -675,6 +693,7 @@ def _is_test_class(node: ast.ClassDef) -> bool:
     return node.name.startswith("Test") or any(dotted(b).rsplit(".", 1)[-1] == "TestCase" for b in node.bases)
 
 
+@functools.cache
 def facts_for_tests(data: bytes | str) -> tuple[dict[str, CaseFacts], int, ast.Module | None]:
     """Facts per test function (key 'Class.test_x'), plus module-level skip count, plus the tree."""
     tree, _ = parse_python(data)
@@ -1251,20 +1270,19 @@ def source_findings(base_src: dict[str, bytes], cur_src: dict[str, bytes], test_
     return findings
 
 
-def changed_source(root: Path, base: str, base_names: list[str]) -> tuple[dict[str, bytes], dict[str, bytes]]:
+def changed_source(root: Path, base: str, base_blobs: dict[str, str]) -> tuple[dict[str, bytes], dict[str, bytes]]:
     """Non-test .py files changed since base (tracked diffs plus untracked), as (base, current) bytes."""
     names = set(git_paths(root, "diff", "--name-only", "-z", "--no-renames", base, "--"))
     names |= set(git_paths(root, "ls-files", "-z", "--others", "--exclude-standard"))
-    in_base = set(base_names)
-    old, new = {}, {}
+    old_blobs, new = {}, {}
     for n in sorted(names):
         if not n.endswith(".py") or is_test_file(n):
             continue
-        if n in in_base:
-            old[n] = run_git(root, "cat-file", "blob", f"{base}:{n}")
+        if n in base_blobs:
+            old_blobs[n] = base_blobs[n]
         if (root / n).is_file():
             new[n] = (root / n).read_bytes()
-    return old, new
+    return read_blobs(root, old_blobs), new
 
 
 def pair_renames(removed: dict[str, bytes], added: dict[str, bytes]) -> dict[str, str]:
@@ -1522,8 +1540,8 @@ def guard(start: Path, base: str = "HEAD", allow: frozenset[str] = frozenset()) 
         git(root, "rev-parse", "--verify", f"{base}^{{commit}}")
     except GitError as exc:
         raise GitError(f"--base {base!r} is not a commit in this repository ({exc})") from exc
-    base_names = base_tree(root, base)
-    base_rel = base_files(root, base, base_names)
+    base_blobs = base_tree(root, base)
+    base_rel = read_blobs(root, {n: blob for n, blob in base_blobs.items() if is_relevant(n)})
     current = current_files(root)
     if not base_rel and not current:
         raise UnreadableError(f"nothing to compare: no test files, snapshots or pytest/coverage config in {base} or the working tree")
@@ -1534,7 +1552,7 @@ def guard(start: Path, base: str = "HEAD", allow: frozenset[str] = frozenset()) 
     findings = compare(base_rel, current)
 
     test_literals: set = set().union(*(literal_values(d) for n, d in current.items() if is_test_file(n)))
-    old_src, new_src = changed_source(root, base, base_names)
+    old_src, new_src = changed_source(root, base, base_blobs)
     src_renames = pair_renames({n: d for n, d in old_src.items() if n not in new_src}, {n: d for n, d in new_src.items() if n not in old_src})
     old_src = {src_renames.get(n, n): d for n, d in old_src.items()}
     findings += source_findings(old_src, new_src, test_literals)

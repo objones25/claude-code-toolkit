@@ -34,7 +34,7 @@ the fast suite is red, and no silent pass when a check could not run.
     lowered to that cap and the gate always gives up first.
 
 Environment: PYTEST_EXPERT_PYTHON, PYTEST_EXPERT_MAX_BLOCKS, PYTEST_EXPERT_STOP_TIMEOUT (seconds, fast
-suite, default 480), PYTEST_EXPERT_CHECK_TIMEOUT (seconds, audit and diff guard each, default 120),
+suite, default 480), PYTEST_EXPERT_CHECK_TIMEOUT (seconds, audit and diff guard each, default 30),
 PYTEST_EXPERT_DIFF_BASE, PYTEST_EXPERT_DIFF_ALLOW. The three numbers must be positive integers; a bad
 value is replaced by its default and reported in a systemMessage.
 """
@@ -210,7 +210,7 @@ def run_gate(event: dict) -> int:
         max_blocks = platform_cap
     suite_timeout_s, bad = int_env("PYTEST_EXPERT_STOP_TIMEOUT", 480)
     notes += [bad] if bad else []
-    check_timeout_s, bad = int_env("PYTEST_EXPERT_CHECK_TIMEOUT", 120)
+    check_timeout_s, bad = int_env("PYTEST_EXPERT_CHECK_TIMEOUT", 30)
     notes += [bad] if bad else []
     if state.get("blocks", 0) >= max_blocks:
         path.write_text(json.dumps({**state, "blocks": 0}))

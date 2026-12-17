@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -867,6 +868,18 @@ def test_session_start_reports_an_unreadable_event(project, stdin_text):
     assert "not a JSON object" in out["systemMessage"]
 
 
+def test_session_start_warns_when_the_stop_gate_script_is_missing(git_project):
+    """Claude Code lets a Stop through when its hook cannot start, so nothing else would say the gate is off."""
+    (git_project / ".claude" / "hooks" / "pytest_expert_stop_gate.py").unlink()
+
+    out = fire(git_project, "pytest_expert_session_start.py", START)
+
+    assert out is not None
+    assert "pytest_expert_stop_gate.py is missing" in out["systemMessage"]
+    assert "nothing will check the tests" in out["systemMessage"]
+    assert json.loads(state_file_for(git_project, START).read_text())["base_sha"]
+
+
 def test_session_start_reports_a_state_file_it_cannot_write(git_project):
     state_file = state_file_for(git_project, START)
     state_file.mkdir()
@@ -923,6 +936,22 @@ def test_tail_keeps_the_end_and_marks_the_cut():
     assert common.tail("0123456789", 10) == "0123456789"
     assert common.tail("0123456789A", 10) == "...(truncated)...\n123456789A"
     assert common.MAX_CHARS < 10_000
+
+
+@pytest.mark.parametrize("event", ["Stop", "SubagentStop"])
+def test_the_gate_reports_its_own_timeouts_before_claude_code_gives_up_on_it(event):
+    """Claude Code lets a Stop through when the hook times out, so every check must be able to time out first."""
+    gate = (HOOKS / "pytest_expert_stop_gate.py").read_text()
+    common = (HOOKS / "_common.py").read_text()
+    limits = {name: int(value) for name, value in re.findall(r'int_env\("(PYTEST_EXPERT_\w+_TIMEOUT)", (\d+)\)', gate)}
+    assert set(limits) == {"PYTEST_EXPERT_STOP_TIMEOUT", "PYTEST_EXPERT_CHECK_TIMEOUT"}
+    helpers_s = [int(value) for value in re.findall(r"timeout=(\d+)\)", common)]
+    assert len(helpers_s) == 2, "the pytest-cov lookup and git rev-parse each have a fixed limit"
+    slowest_s = limits["PYTEST_EXPERT_STOP_TIMEOUT"] + 2 * limits["PYTEST_EXPERT_CHECK_TIMEOUT"] + sum(helpers_s)
+
+    settings = json.loads((SKILL_ROOT / "assets" / "claude" / "settings.json").read_text())
+
+    assert settings["hooks"][event][0]["hooks"][0]["timeout"] > slowest_s
 
 
 @pytest.mark.parametrize(
