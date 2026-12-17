@@ -90,17 +90,13 @@ def once_per_session(hook: str, session_id: str, text: str) -> bool:
 
 
 def load_diff_guard() -> ModuleType:
-    """pytest-expert's detector: the installed skill first, then the copy beside this folder.
+    """pytest-expert's detector, from the skills folder beside this one, in the plugin or in ~/.claude.
 
     Raises DetectorUnavailable.
     """
-    override = os.environ.get("DIFF_GUARD_DIR")
-    folders = [Path(override)] if override else [
-        Path.home() / ".claude/skills/pytest-expert/scripts",
-        Path(__file__).resolve().parents[1] / "pytest-expert/scripts",
-    ]
-    path = next((f / "diff_guard.py" for f in folders if (f / "diff_guard.py").is_file()), None)
-    spec = importlib.util.spec_from_file_location("diff_guard", path) if path else None
+    beside = Path(__file__).resolve().parents[1] / "skills/pytest-expert/scripts"
+    path = Path(os.environ.get("DIFF_GUARD_DIR") or beside) / "diff_guard.py"
+    spec = importlib.util.spec_from_file_location("diff_guard", path) if path.is_file() else None
     if spec is None or spec.loader is None:
         raise DetectorUnavailable("Python test changes are not being checked: diff_guard.py was not found. "
                                   "Install the pytest-expert skill to fix this.")

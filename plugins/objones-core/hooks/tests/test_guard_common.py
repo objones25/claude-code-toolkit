@@ -1,6 +1,9 @@
 """guard_common holds what the two test guards share."""
 from __future__ import annotations
 
+import importlib.util
+import shutil
+
 import guard_common
 import pytest
 from conftest import git
@@ -14,6 +17,20 @@ def temporary_home(monkeypatch, tmp_path):
 
 def test_load_diff_guard_finds_the_repo_copy():
     assert hasattr(guard_common.load_diff_guard(), "compare")
+
+
+def test_load_diff_guard_works_from_a_hand_copied_install(tmp_path):
+    hooks, scripts = tmp_path / ".claude/hooks", tmp_path / ".claude/skills/pytest-expert/scripts"
+    hooks.mkdir(parents=True)
+    scripts.mkdir(parents=True)
+    copy = hooks / "guard_common.py"
+    shutil.copy(guard_common.__file__, copy)
+    (scripts / "diff_guard.py").write_text("installed_by_hand = True\n")
+    spec = importlib.util.spec_from_file_location("copied_guard_common", copy)
+    assert spec and spec.loader
+    copied = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(copied)
+    assert copied.load_diff_guard().installed_by_hand
 
 
 def test_load_diff_guard_says_when_it_is_absent(monkeypatch, tmp_path):

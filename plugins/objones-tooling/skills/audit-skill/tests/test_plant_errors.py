@@ -69,9 +69,10 @@ def test_score_counts_detections(sample_skill, tmp_path, plants_file):
 
 
 def test_pytest_expert_plants_still_apply_to_the_current_skill(tmp_path):
-    base = SKILL_ROOT.parent / "pytest-expert"
-    if not base.is_dir():
-        pytest.skip("pytest-expert is not next to this skill (only true inside the my-skills repo)")
+    repo = next((folder for folder in SKILL_ROOT.parents if (folder / ".claude-plugin/marketplace.json").is_file()), None)
+    if repo is None:
+        pytest.skip("this skill was copied out of its repo, so pytest-expert is not here to check")
+    [base] = repo.glob("plugins/*/skills/pytest-expert")
     plants = SKILL_ROOT / "evals" / "files" / "pytest-expert-plants.json"
     proc = run_script("plant_errors.py", "plant", base, tmp_path / "copy" / "pytest-expert", plants)
     assert proc.returncode == 0, proc.stderr
