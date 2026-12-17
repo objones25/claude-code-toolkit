@@ -32,7 +32,22 @@ Fixes the findings of the 2026-12-17 audit (summary in `AUDIT.md`). Ids in brack
 
 - Tests: 176 passed, 0 skipped, on 2026-12-17 on macOS arm64 with Python 3.13.2 (uv), pytest 9.2.0, mypy 2.5.0, import-linter 2.18, via `metadata.test-command`. Also 176 passed on Python 3.11.18.
 - `scripts/verify_python_claims.py`: 22/22 on CPython 3.11.18, 3.12.16, 3.13.18, 3.14.10 and 3.15.2 (2026-12-17, macOS arm64).
-- Evals: not run for this version.
+- Evals: 34 of 36 expectations met with the skill, 27 of 36 without it (2026-12-17, macOS arm64, Python 3.13.2, replies and grading by Claude Sonnet 5.5). One run per case and version, so small differences may be chance. Each cell is `[auto]` checks, then expectations judged by the `skill-grader` agent:
+
+  | Eval | With | Without |
+  |---|---|---|
+  | 1 leave the `if`/`elif` alone | 2/2, 2/2 | 2/2, 2/2 |
+  | 2 exporter refactor | 4/4, 2/3 | 3/4, 1/3 |
+  | 3 Protocol or ABC | 3/3, 2/2 | 3/3, 1/2 |
+  | 4 retrying 429s | 5/5, 1/2 | 5/5, 1/2 |
+  | 5 indirect import | 2/2, 2/2 | 2/2, 1/2 |
+  | 6 loading a model once | 3/3, 2/2 | 2/3, 1/2 |
+  | 7 CQRS for a small tool | 2/2, 2/2 | 1/2, 2/2 |
+
+  - Two of the nine misses without the skill could not be avoided, because the expectation names one of the skill's own scripts (evals 2 and 5). Leaving those two out gives 32 of 34 and 27 of 34.
+  - Both misses with the skill were also missed without it: building the SMTP client in a composition root (eval 2), and retrying throttling more slowly than other errors (eval 4).
+  - The skill was handed to the agent, so these runs do not test whether it triggers. The grader read transcripts that show which version it was grading.
+  - Runs with the skill used 19% more tokens on average (about 77,000 against 65,000).
 - `check_skill.py --strict`: 0 errors and the same two SB013 warnings as 1.0.0 (em dashes inside verbatim quotes).
 
 ## 1.0.3 (2026-12-17)

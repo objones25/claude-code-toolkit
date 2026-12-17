@@ -8,8 +8,14 @@ Not verified:
 
 - The 1223 items this audit did not check. It did not carry over the verdicts of the 2026-11-16 audit below.
 - Python 3.14.11 and 3.15.3, which came out after the versions tested.
-- The changed `[auto]` checks against real replies: evals were not run for 1.1.0.
+- Triggering, and how much the eval results vary: the evals ran once per case and version, with the skill handed to the agent (results in `CHANGELOG.md`).
 - No independent review of the 1.1.0 changes themselves.
+
+Found by the evals on 2026-12-17 and not fixed:
+
+- `references/python-idioms.md` and `references/structural.md` say a Protocol cannot share fields because its annotated attributes are "interface members, not storage". That is too absolute. On CPython 3.11 to 3.15 an explicit subclass inherits a Protocol's attribute defaults and its hand-written `__init__`. The `__init__` that `@dataclass` generates on a Protocol is not inherited, and mypy and Pyright treat an attribute with no default as abstract, so an ABC is still the simpler choice for shared fields.
+- Eval 3 expects an `isinstance` ratio of 5 to 9x but does not name the baseline (a plain class). A correct reply that measures against an ABC gets other ratios and does not meet it.
+- Evals 2 and 5 each have an expectation that only a run with the skill can meet.
 
 45 mutants still survive across the three scripts. They were not sorted one by one. Behaviour seen to be untested: nesting depth inside `else` blocks, and keyword-only flags recognised by a default value alone.
 
