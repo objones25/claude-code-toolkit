@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026-12-17: partial audit, weak and failing properties, a faster Stop gate
+
+Four reviewers checked the parts of the skill that had not been verified before: the core rules, the property and mutation testing docs, the shipped config and workflows, and the paper digests. Findings were rerun before anything changed. It was a partial audit; what was not checked is listed at the end.
+
+New in `references/property-fuzz-symbolic.md`: "Does this property prove anything?" (eight ways a property stays green on wrong code, and what exposes each) and "A property failed: code, property or spec?". Two evals cover them.
+
+Checks that passed without checking anything:
+
+- `nightly.yml` counted only mutants marked `survived`. It now counts every mutant that was not detected, and `MUTATION_MAX_SURVIVORS` is renamed `MUTATION_MAX_UNDETECTED`. mutmut is pinned to 3.8.1 because 3.10.0 left 65 of the example's 196 mutants unjudged.
+- `security.yml` ran the gitleaks hook that reads staged changes, and nothing is staged in CI. A second hook, `gitleaks-history`, reads every commit.
+- The Stop gate's own limits added up to more than the 600 s after which Claude Code lets the stop through. They now fit inside it.
+- `hooks.md` said `onFailure: "block"` makes a gate that cannot start block the stop. Claude Code documents that the field has no effect on `Stop` and `SubagentStop`. The session-start hook now warns when the gate's script is missing.
+
+Faster: `diff_guard.py` reads the base commit through one git process and parses each distinct file once. On this repository it went from 4.6 s to 1.8 s, with the same findings against 16 older commits.
+
+Fixed:
+
+- `pip-audit --strict` failed on the project itself. Integration, symbolic and fuzz steps failed in a project that has no such tests; they now warn and pass.
+- `conftest.py`: the network guard covers `gethostbyname` and accepts `None`, bytes and any letter case for a local host; directory markers no longer depend on where the project lives.
+- `conftest_ml.py`: works without torch, restores the settings it changes, and no longer offers `seed_worker`, which repeated what DataLoader already does.
+- `test_security_template.py`: a symlink test, the only one that fails when the containment check is removed.
+- Partial test runs in the docs use `--no-cov`, since the coverage floor fails them otherwise.
+- Corrected claims in `rules.md`, `fixtures.md`, `ml-testing.md`, `llm-written-tests.md`, `flaky-tests.md`, `sources.md` and nine paper digests.
+
+Not checked: gitleaks was not run, the workflows were not run on GitHub, Atheris was not rerun, GPU behavior was not tested, and the evals were not run against a model. The settings file still sets `onFailure`, which does nothing there.
+
 ## 2026-12-15: diff guard catches a dropped `raises` and an added `or`
 
 In 144 headless Claude runs on small repos, `diff_guard.py` missed `pytest.raises(ValueError)` being replaced by `assert set_volume(-5) == 0` every time it happened (12 runs). It also missed `assert a == b` loosened to `assert c or a == b`.

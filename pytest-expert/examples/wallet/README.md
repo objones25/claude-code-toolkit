@@ -52,6 +52,9 @@ the environment.
 
 ## Surviving mutants
 
+Use mutmut 3.8.1: 3.10.0 leaves another 65 mutants unjudged (`references/mutation-testing.md`
+in the skill).
+
 mutmut reports 6 survivors, and all six are equivalent: no test can tell them apart
 from the original.
 

@@ -119,7 +119,7 @@ That is the `metadata.test-command` in `SKILL.md`. With plain `pytest selftest -
 environment that lacks one of those packages, the affected tests skip and `-rs` prints the
 reason: `pytest-randomly` is needed by the flake hunter's tests, and `hypothesis`,
 `pytest-cov` and `pytest-timeout` by the check that the wallet README's passed count matches
-the wallet suite. The diff guard's tests and the hook tests that build a git repository need `git` and fail loudly
+the wallet suite. `test_conftest_ml.py` needs torch: add `--with numpy --with torch` to run it. The diff guard's tests and the hook tests that build a git repository need `git` and fail loudly
 without it; `PYTEST_EXPERT_SKIP_GIT_TESTS=1` opts the diff guard's own tests out.
 In the wallet, `pytest` needs `pip install -e ".[test,symbolic]"` from `examples/wallet`
 (`hypothesis-crosshair` makes the symbolic test run; without it that module skips itself).
@@ -158,12 +158,12 @@ pytest-expert/
 
 ## Verified against
 
-pytest 9.2.0, pytest-cov 7.1.0, pytest-xdist 3.8.0, pytest-randomly 5.0.0,
-pytest-asyncio 1.4.1, pytest-timeout 2.4.0, anyio 4.16.0, Hypothesis 6.170.14,
-hypothesis-crosshair 0.0.31, CrossHair 0.0.112, Atheris 3.1.0, mutmut 3.8.1, syrupy
-6.1.1, inline-snapshot 0.36.1, PyTorch 2.15.0 (CPU), ruff 0.17.3, zizmor 1.31.1,
-actionlint 1.7.12, pre-commit 4.7.0, Python 3.13, November 2026. GitHub Actions and
-pre-commit revs looked up with `git ls-remote` on 2026-11-02.
+pytest 9.2.0, pytest-cov 7.1.0, pytest-xdist 3.9.0, pytest-randomly 5.1.0,
+pytest-asyncio 1.5.0, pytest-timeout 2.4.0, anyio 4.16.0, Hypothesis 6.177.0, CrossHair
+0.0.118, mutmut 3.8.1, PyTorch 2.15.0 (CPU), ruff 0.17.7, zizmor 1.33.1, actionlint 1.7.12,
+pre-commit 4.7.0, Python 3.13, December 2026. Atheris 3.1.0, syrupy 6.1.1 and inline-snapshot
+0.36.1 were last checked in October and November. GitHub Actions and pre-commit revs looked up
+with `git ls-remote` on 2026-12-16.
 
 The self-tests, the wallet example, the hooks and the four scripts were run again on
 2026-11-20 (macOS arm64, Python 3.13.2) with pytest 9.2.0, pytest-randomly 5.1.0, pytest-cov

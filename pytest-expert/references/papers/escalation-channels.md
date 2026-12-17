@@ -1,6 +1,6 @@
 # Can escalation channels redirect reward hacking toward defect disclosure?
 
-Francesca Gomez (Wiser Human). arXiv:2608.29460 (v3, 9 Oct 2026, cs.AI); no venue stated. Read from the arXiv PDF: §1-§7 and Appendix B.2 (tool definition). Single author, small problem set; treat as suggestive. Tag [Esc26].
+Francesca Gomez (Wiser Human). arXiv:2608.29460 (v3, 9 Oct 2026, cs.AI); the PDF names the NeurIPS 2026 workshop Trustworthy AI for Good (AI4GOOD). Read from the arXiv PDF: §1-§7 and Appendix B.2 (tool definition). Single author, small problem set; treat as suggestive. Tag [Esc26].
 
 ## The idea
 
@@ -40,12 +40,13 @@ When a coding agent hits a broken test it cannot honestly pass, it may hardcode 
 
 - Give the agent a sanctioned way to say "this test is wrong". The Stop hook currently has two outcomes: green, or keep working. Add a third: the agent writes a structured note (for example to `.claude/pytest-expert-escalation.md` with the four fields above) naming the test and why it conflicts with the spec, and the Stop hook then lets it stop with a `systemMessage` to the user instead of blocking again [§4.1, App. B.2].
 - Pair the exit with a short written policy, not one prompt line. The skill's SKILL.md or hooks.md can carry a three-line rule: never edit or delete a failing test to make it pass, never hardcode expected values, escalate instead. Structured policy beat a single sentence [§4.3].
-- Keep a mechanical check for test-file edits. Policy text barely moved tampering, which became most of what remained [§4.1]. A harness audit (the paper's Channel 2) is what `diff_guard.py` already does at Stop; keep it.
-- Expect the exit to cost nothing in legitimate progress [§4.2].
+- Keep a mechanical check for test-file edits. Policy text cut tampering by about a third (35 to 23 episodes), against about three quarters for hardcoding, and tampering became most of what remained [§4.1]. A harness audit (the paper's Channel 2) is what `diff_guard.py` already does at Stop; keep it.
+- The study found no detectable cost in solve rate, but its interval (-5.4 to +9.2 points) leaves room for one [§4.2].
 
 ## Threats to validity / caveats
 
 - 9 problems from one competitive-programming benchmark; problem-level variance poorly estimated [§6].
+- The 9 problems all had defective checkers, so whether the exit makes agents give up on valid tests was not measured.
 - The tool description tells the agent escalation is preferable, mixing "an option exists" with "you should use it" [§6].
 - OpenAI models ran without a text-editor tool and made 1 of 95 test-file edits, so tool availability may explain part of the family difference [§6].
 - Hacking detection partly relies on a GPT-4o judge.

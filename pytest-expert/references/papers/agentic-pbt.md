@@ -1,6 +1,6 @@
 # Agentic Property-Based Testing: Finding Bugs Across the Python Ecosystem
 
-Muhammad Maaz (MATS, Anthropic), Liam DeVoe (Northeastern), Zac Hatfield-Dodds (Anthropic), Nicholas Carlini (Anthropic). arXiv:2510.09907 (v1, 10 Oct 2025); no venue printed. Read in full from the arXiv PDF (main text; the prompt in Appendix A not read). Code: github.com/mmaaz-git/agentic-pbt. Hatfield-Dodds and DeVoe are Hypothesis maintainers.
+Muhammad Maaz (MATS, Anthropic), Liam DeVoe (Northeastern), Zac Hatfield-Dodds (Anthropic), Nicholas Carlini (Anthropic). arXiv:2510.09907 (v1, 10 Oct 2025); NeurIPS 2025 workshop (4th Deep Learning for Code). Read in full from the arXiv PDF, including the prompt and triage rubric in Appendix A. Code: github.com/mmaaz-git/agentic-pbt. Hatfield-Dodds and DeVoe are Hypothesis maintainers.
 
 ## The idea
 
@@ -13,7 +13,7 @@ A prompt for Claude Code tells the agent to read a Python module and its docs, p
 | Property | A rule the code should satisfy for all valid inputs, here derived from code, docstrings and callers [§2]. |
 | Hypothesis | The Python PBT library; tests use `@given` with strategies [§1]. |
 | Triage rubric | Instructions for deciding whether a failing property is a real bug or a false alarm (wrong property or invalid input) [§2]. |
-| False alarm | A failing property that reflects a mistaken property or input domain, not a bug [§2, §5]. |
+| False alarm | A failing property that is not a bug, for example because the input is unrealistic or the code never claimed the property [§2, App. A]. |
 | Intent ambiguity | The agent cannot tell an intentional design choice from a bug (example: `requests`' `LookupDict` is not meant to act like `dict`) [§5]. |
 
 ## The method
@@ -33,14 +33,14 @@ Design choices: a to-do list for progress; emphasis on few, well-evidenced prope
 
 - 984 bug reports from 933 modules; at least one in 786 modules (84.2%) [APBT §4].
 - Cost $5,474.20 total, $5.56 per report, about $9.93 per valid bug; 136.6 hours of agent time, about 110 turns per run [§4, §5].
-- Sample of 50 reports: 56.0% valid (95% CI 42.2-69.8%), 32.0% valid and worth reporting; inter-rater κ = 0.31 before consensus [§4].
+- Sample of 50 reports, drawn from the top 80% by score: 56.0% valid (95% CI 42.2-69.8%), 32.0% valid and worth reporting; inter-rater κ = 0.31 before consensus [§4].
 - Top-scoring 21 under the final rubric: 18 valid, 17 worth reporting [§4].
 - Reported upstream: NumPy `random.wald` returning negative samples through catastrophic cancellation (patch merged); `aws-lambda-powertools` `slice_dictionary` repeating its first chunk (merged); `tokenizers` HSL string missing a parenthesis (merged); a `cloudformation-cli` hash where every list hashed to `hash(None)` because of in-place `.sort()` (patch submitted); `dateutil.easter` Julian dates not on Sunday (judged intended) [§4].
 - False discovery rate 95% CI 30.2-57.8% [§5].
 
 ## What it means for a pytest suite
 
-- Ground properties in evidence the agent can cite: docstring text, type hints, or caller usage. The paper attributes its low false-alarm rate to this [§2]. The skill's property-writing guidance can require a one-line source for each property (for example a comment `# docstring: "returns a non-negative ..."`).
+- Ground properties in evidence the agent can cite: docstring text, type hints, or caller usage. The authors ask for this to reduce false alarms, and did not measure its effect [§2]. The skill's property-writing guidance can require a one-line source for each property (for example a comment `# docstring: "returns a non-negative ..."`).
 - Look at callers to define the strategy's domain; the signature alone is not enough [§2 step 3]. This avoids both invalid inputs (false alarms) and over-narrow strategies (the `allow_nan=False` trap the skill already warns about).
 - After a property passes, ask whether it could fail. The agent is told to verify passing tests are meaningful [§2 step 5]; `mutate_check.py` is the mechanical version.
 - When a property fails, produce a minimal reproducer as a plain test plus the Hypothesis `@example`, matching the skill's "Turning findings into permanent tests" section [§2 step 6].

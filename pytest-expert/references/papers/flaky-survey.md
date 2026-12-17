@@ -36,7 +36,7 @@ Two papers by the same group (Owain Parry, Gregory M. Kapfhammer, Michael Hilton
 - Platform dependency accounted for up to 34% of flakiness bug reports in one study [RQ1.1 box].
 - For order-dependent tests, one study traced 61% to static fields (global variables) and found 76% depend on only one other test [RQ1.2 box].
 - Only 50 of 107 flaky tests found by rerunning whole suites could be reproduced as flaky when run in isolation [RQ2.1 box].
-- Firefox builds with at least one flaky failure had a median of 234 production crash reports, against 291 for builds with any failing test and 2 for fully passing builds: ignoring flaky failures is not free [RQ2.1 box].
+- Firefox builds with at least one flaky failure had a median of 234 production crash reports, against 291 for builds with any failing test and 2 for fully passing builds: an association, which does not show that ignoring flaky failures caused the crashes [RQ2.1 box].
 - At Google, 41% of test targets that had both passed and failed were flaky; at Microsoft, flaky failures appeared in 26% of sampled builds [RQ2.2 box].
 - Coverage-based detection (DeFlaker) found 96% of the flaky tests that repeated runs found [RQ3.1 box].
 - Repairs: for async wait, adding or changing a wait-for-event construct was the most common fix (57% and 86% in two studies); adding or changing a `sleep` 27% in one [RQ4.2 box, Table 12]. For order dependence, fixing setup/teardown or removing the dependency [RQ4.2 box].
@@ -52,7 +52,7 @@ Two papers by the same group (Owain Parry, Gregory M. Kapfhammer, Michael Hilton
 - When `flake_hunt.py` reports several flaky tests, group them by the runs in which they failed before fixing them one by one. Tests that fail in the same seeds and runs likely share a cause [Parry25 §3.1]. Adding a co-failure grouping to the script's output is cheap: it already records which seeds failed for each test.
 - Network and external services are the usual shared cause [Parry25 §3.3]. This backs hard gate 14 (no network in unit tests) and the `NETWORK` audit code; for integration tests, add a readiness check in the fixture (look before you leap) rather than a retry.
 - Never fix async flakiness with a longer `sleep`; wait on the event or condition [Parry21 RQ4.2, Table 12]. Hard gate 15 (`SLEEP`) already pushes this way.
-- Do not dismiss flaky failures; the Firefox data links ignored flaky failures to more crashes [Parry21 RQ2.1]. Supports `flaky-tests.md`'s "never retry in a merge gate".
+- Do not dismiss flaky failures; in the Firefox data, builds with flaky failures had far more crash reports than fully passing ones [Parry21 RQ2.1]. Supports `flaky-tests.md`'s "never retry in a merge gate".
 - A flaky failure seen in the full suite may not reproduce in isolation [Parry21 RQ2.1]; when debugging, rerun with the same `--randomly-seed`, not the test alone.
 
 ## Threats to validity / caveats

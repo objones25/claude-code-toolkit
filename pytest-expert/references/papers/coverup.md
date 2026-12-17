@@ -39,7 +39,7 @@ Measure coverage of the existing pytest suite, cut the module into small segment
 
 ## What it means for a pytest suite
 
-- Give the agent the uncovered lines rather than a coverage percentage. CoverUp's prompt names exact missing lines and branches; the ablation without this did much worse [§4.3, §4.6]. `pytest --cov-report=term-missing` provides the list.
+- Give the agent the uncovered lines rather than a coverage percentage. CoverUp's prompt names exact missing lines and branches; the ablations do not single this out: removing coverage information alone cost up to 2% [§4.6], and the much worse variant in §4.3 removed several parts at once. `pytest --cov-report=term-missing` provides the list.
 - Feed failures back in the same turn. The skill's PostToolUse hook already returns failing-test output to the agent as `additionalContext`; CoverUp's data (40% of successes after the first try) supports keeping that loop [§4.4].
 - Run new tests in random order and in isolation, and repeat them. State pollution and randomness in LLM-written tests are common enough that CoverUp built isolation and repetition into its pipeline [§3.5, §3.6]. This matches hard gates 11-13 and `flake_hunt.py`; the post-edit hook could add `-p randomly` and a small repeat count for the edited file.
 - Coverage-guided generation is a good first pass, then switch to mutation. CoverUp evaluates only coverage; see Disagreements.

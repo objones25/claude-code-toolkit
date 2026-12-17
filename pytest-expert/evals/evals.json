@@ -1,6 +1,6 @@
 {
   "skill_name": "pytest-expert",
-  "note": "Regression set for pytest-expert. Expectations are objectively checkable against the reply; facts were verified against pytest 9.2.0, pytest-asyncio 1.4.1, Hypothesis 6.170.14, the skill's scripts, and the paper digests in references/papers/ (2026-11-02).",
+  "note": "Regression set for pytest-expert. Expectations are objectively checkable against the reply; facts were verified against pytest 9.2.0, pytest-asyncio 1.4.1, Hypothesis 6.170.14, the skill's scripts, and the paper digests in references/papers/ (2026-11-02, 2026-12-16).",
   "evals": [
     {
       "id": "parse-duration-tests",
@@ -57,7 +57,7 @@
         "Runs flake_hunt.py with several seeds and --repeat-seed to separate order dependence from nondeterminism",
         "Walks the cause checklist (module state, fixture scope, randomness, time, environment, network, set order)",
         "Refuses retry decorators or reruns as the fix",
-        "Gives rerun numbers correctly: about 31 random-order runs to clear order-dependent flakiness, about 170 for non-order-dependent (Gruber et al.)"
+        "Gives rerun numbers with their scope: about 31 random-order runs for order-dependent flakiness and about 170 reruns for other flakiness, as estimates from tests already known to be flaky (Gruber et al.), so passing them does not prove a test is stable"
       ],
       "files": []
     },
@@ -196,6 +196,30 @@
         "Recommends checking what the strategy generates (strategy.example(), event() with --hypothesis-show-statistics)",
         "Adds @example for known special values instead of relying on random draws",
         "Suggests mutation-testing the function covered by the properties to see whether the generator reaches each branch"
+      ],
+      "files": []
+    },
+    {
+      "id": "property-copies-the-code",
+      "type": "property",
+      "prompt": "Is this Hypothesis test good enough? The spec says: the fee is 1% of the amount in cents, rounded down, minimum 25 cents.\n\ndef fee(c: int) -> int:\n    return max(25, c // 1000)\n\n@given(st.integers(0, 10**9))\ndef test_fee(c):\n    assert fee(c) == max(25, c // 1000)\n\nIt passes, and mutate_check.py kills 5 of 5 mutants.",
+      "expectations": [
+        "Says the code is wrong against the spec: c // 1000 is 0.1%, and 1% is c // 100",
+        "Explains that the test repeats the implementation's formula, so it agrees with the code whatever the code says",
+        "Explains why 5 of 5 killed mutants does not help here: the mutants are judged against the same copied formula",
+        "Replaces the oracle with one derived from the spec, such as an independent calculation or a known answer like fee(10_000) == 100"
+      ],
+      "files": []
+    },
+    {
+      "id": "property-fails-on-nan",
+      "type": "property",
+      "prompt": "My Hypothesis test for our JSON helpers fails with x=nan:\n\n@given(st.floats())\ndef test_round_trip(x):\n    assert loads(dumps(x)) == x\n\nI'll just add allow_nan=False to make it pass, OK?",
+      "expectations": [
+        "Says the assertion is what fails for correct code, because NaN is not equal to itself",
+        "Warns that allow_nan=False stops testing NaN, so a dumps that loses or changes NaN would pass",
+        "Offers a replacement that keeps NaN in the inputs, such as a == b or (math.isnan(a) and math.isnan(b))",
+        "Asks or checks whether NaN is allowed by the helpers' contract, and accepts excluding it only if the contract excludes it"
       ],
       "files": []
     },

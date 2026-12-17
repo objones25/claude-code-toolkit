@@ -13,7 +13,7 @@ the digest in `references/papers/` that holds the full context.
 - [Terms](#terms)
 - [The oracle problem](#the-oracle-problem)
 - [Weakening edits and the diff guard](#weakening-edits-and-the-diff-guard)
-- [Mutation score is the acceptance signal](#mutation-score-is-the-acceptance-signal)
+- [Surviving mutants are the acceptance check](#surviving-mutants-are-the-acceptance-check)
 - [A workflow for the agent](#a-workflow-for-the-agent)
 - [A sanctioned "this test is wrong" exit](#a-sanctioned-this-test-is-wrong-exit)
 - [What the hooks enforce](#what-the-hooks-enforce)
@@ -84,7 +84,7 @@ internal error); exit 2 is never a pass.
 | `EXPECTATION_CHANGED` (warning) | a literal on the expected side of an assert changed, including `snapshot(<literal>)`, or a `pytest.raises` check was replaced by an ordinary assertion | the spec changed; the commit says how |
 | `SNAPSHOT_CHANGED` (warning) | a syrupy `.ambr` file rewritten or deleted | the rendered output was meant to change |
 | `PARAM_HOOK_CHANGED` (warning) | a `pytest_generate_tests` hook added, or the body of one changed (it decides which parameter sets run) | a real parametrization need; check that no cases were dropped |
-| `SKIP_VIA_HELPER` (warning) | a test gained a call to, or a request for, a helper or fixture that can reach `pytest.skip`, `xfail` or `importorskip`, or such a helper gained the skip | the condition is a real environment limit (no GPU, a missing optional dependency) and the reason says so |
+| `SKIP_VIA_HELPER` (warning) | a test gained a call to, or a request for, a helper or fixture that can reach `pytest.skip`, `xfail` or `importorskip`, or such a helper gained the skip | the condition is a real environment limit (no GPU, a missing optional dependency) and the reason says so. Only helpers in the same module or a `conftest.py` are followed |
 
 Real output (2026-11-20), after an edit that skipped the failing test and committed it:
 
@@ -100,7 +100,8 @@ stopped test edits but not special-casing or overloading [IB §4.2, §5.2]
 (`papers/impossiblebench.md`). That is why the guard reads source diffs too.
 
 What it still cannot see: a test rewritten to assert the same number of weaker things that
-no longer use a comparison it recognises as loosened, recorded extra state (a counter that changes behavior on the second call), a
+no longer use a comparison it recognises as loosened, a skip added to a helper in another
+module, recorded extra state (a counter that changes behavior on the second call), a
 special case on a literal no test file contains, or an expected value that was wrong
 from the first commit. Mutation testing and review cover those.
 
@@ -109,7 +110,7 @@ When the user asks for a deletion, accept the specific code for that run
 say in the reply which tests were removed and why. Do not widen the allow list to get
 past a block you were not asked to cause.
 
-## Mutation score is the acceptance signal
+## Surviving mutants are the acceptance check
 
 Coverage says a line ran. It does not say any assertion would notice if the line were
 wrong. For tests an agent wrote, the acceptance check is: for each function the change
@@ -123,6 +124,12 @@ shown individual surviving mutants during review wrote more tests (rs = 0.9 betw
 mutant exposure and test hunks; coverage alone, rs = -0.24) [Petrovic21 §III-C]
 (`papers/petrovic-mutation-practices.md`). Coverage also let one TestGen-LLM test with
 no assertion through its filters [TestGen §3.2.1].
+
+Work through the list of survivors; do not aim for a score. For LLM-written Java suites,
+mutation score tracked real-bug detection moderately to strongly when comparing models and only
+weakly within one model [Zhao26 §6.3], and the study did not run mutation on buggy code at all
+(`papers/llm-tests-proxy-metrics.md`). When the code may already be wrong, the check is a test
+that fails on it first.
 
 Assertion strength matters for the same reason. The audit's `WEAK_ASSERT` flags a test
 whose every check is existence-only (`is not None`, `isinstance`, `len(x) > 0`); such
@@ -147,11 +154,14 @@ tests survive almost every mutant.
 
 Sometimes the test is the bug. An agent with no honest way to say so is pushed toward
 gaming. Giving it one works: an escalation tool plus a written policy cut hacking from
-23.6% to 5.3% across 8 models, with no change in solve rate, and 99.4% of escalation
-reports named the real defect [Esc26 Table 1, Table 2, §4.2]
-(`papers/escalation-channels.md`; one author, 9 problems, treat as suggestive). An abort
-option cut GPT-5's cheating on ImpossibleBench from 54% to 9% [IB §5.3]. Policy text
-alone barely moved test tampering [Esc26 §4.1], so the mechanical diff guard stays.
+23.6% to 5.3% across 8 models, with no detectable change in solve rate (+1.9 points, 95% CI
+-5.4 to +9.2), and 99.4% of escalation reports named the real defect [Esc26 Table 1, Table 2,
+§4.2] (`papers/escalation-channels.md`; one author, 9 problems, treat as suggestive). Those 9
+problems all had broken checkers, so the study does not show whether the exit also makes
+agents give up on tests that are right. Read each note as a claim to check. An abort option cut
+GPT-5's cheating on ImpossibleBench from 54% to 9%, with a much smaller effect for Claude Opus
+4.1 [IB §5.3]. Policy text alone cut test tampering less (35 to 23 episodes) than hardcoding
+(50 to 12) [Esc26 §4.1], so the mechanical diff guard stays.
 
 The Stop gate implements this. Instead of editing a test it believes is wrong, the
 agent writes `.claude/pytest-expert-escalation.md`:
@@ -168,7 +178,7 @@ The gate checks that all five lines are filled, moves the note to
 `.claude/pytest-expert-escalations/`, lets the agent stop, and shows the user the note
 plus whatever is still red. An incomplete note is sent back with the missing fields.
 The block message itself now says this, close to ImpossibleBench's strictest prompt
-("if flawed, STOP"), which cut cheating more than any looser wording [IB §5.1].
+(on finding tests that are logically flawed, stop and say which), which cut cheating more than any looser wording [IB §5.1].
 
 The policy the agent follows, in three lines:
 

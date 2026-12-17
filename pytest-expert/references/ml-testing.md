@@ -74,23 +74,22 @@ What each one is for, from PyTorch's Reproducibility note:
   nondeterminism becomes an error you can see rather than a drift you cannot.
 - `warn_only=True` downgrades that error to a warning. Under `filterwarnings = ["error"]` the
   warning still fails the test, which is usually the behavior you want: it tells you exactly
-  which op is the problem.
+  which op is the problem. The op still ran its nondeterministic kernel, so without
+  `filterwarnings = ["error"]` you get a warning and a result that can differ next time.
 - `CUBLAS_WORKSPACE_CONFIG` must be set before the first CUDA context is created, or cuBLAS
   reductions stay nondeterministic.
 
-DataLoader workers get their own RNG state, so they need separate handling: straight from the
-PyTorch docs:
+For a DataLoader, pass a seeded generator. Each worker seeds `random`, NumPy and torch itself
+from a base seed drawn from that generator (`torch/utils/data/_utils/worker.py`, read in 2.15.0),
+so the PyTorch docs' `worker_init_fn=seed_worker` recipe is not needed for those three. Use a
+`worker_init_fn` only for another RNG your dataset owns, and define it at module level: where
+workers start with `spawn` (macOS, Windows) a nested function cannot be pickled.
 
 ```python
-def seed_worker(worker_id):
-    worker_seed = torch.initial_seed() % 2**32
-    np.random.seed(worker_seed)
-    random.seed(worker_seed)
-
 g = torch.Generator()
 g.manual_seed(SEED)
 
-DataLoader(dataset, batch_size=8, num_workers=2, worker_init_fn=seed_worker, generator=g)
+DataLoader(dataset, batch_size=8, num_workers=2, generator=g)
 ```
 
 Two caveats worth stating up front, because they cause "but I seeded it" confusion:
@@ -120,8 +119,8 @@ dimension, a missing `unsqueeze`, or a broadcast that silently did the wrong thi
 ```python
 @pytest.mark.parametrize(
     ("batch", "channels", "size"),
-    [(1, 3, 8), (4, 3, 8), (4, 1, 16)],
-    ids=["single-sample", "standard-batch", "grayscale-larger"],
+    [(1, 3, 8), (4, 3, 8)],
+    ids=["single-sample", "standard-batch"],
 )
 def test_forward_output_shape(tiny_model, device, batch, channels, size):
     x = torch.randn(batch, channels, size, size, device=device)
@@ -130,6 +129,9 @@ def test_forward_output_shape(tiny_model, device, batch, channels, size):
     assert out.dtype == torch.float32
     assert out.device.type == device.type
 ```
+
+`tiny_model` is `Linear(3 * 8 * 8, ...)`, so only the batch varies here. For a model that accepts
+other channel counts or sizes, add a row for each one it must support.
 
 Batch size 1 deserves its own case: it is where a hardcoded dimension or a `squeeze()` without an
 explicit `dim` blows up, and it is what inference does in production.
@@ -246,7 +248,8 @@ def test_eval_mode_disables_dropout(model_with_dropout, tiny_batch):
 
 The strongest single signal that a model and its training loop are wired correctly: a model with
 enough capacity must be able to memorize four examples. If it cannot, something is broken: the
-loss, the label alignment, the learning rate, or the gradient path.
+loss, the learning rate, or the gradient path. It cannot catch misaligned labels: four wrong
+labels are as easy to memorize as four right ones. Test the alignment in the data pipeline.
 
 ```python
 @pytest.mark.slow
@@ -292,15 +295,28 @@ def test_dataset_length_matches_source(tmp_path):
     assert len(MyDataset(tmp_path)) == 17
 
 
-def test_dataloader_is_reproducible(seeded_generator, seed_worker):
-    def batches():
-        g = torch.Generator(); g.manual_seed(20260826)
-        loader = DataLoader(FakeDataset(32), batch_size=4, shuffle=True,
-                            generator=g, worker_init_fn=seed_worker)
-        return [b.clone() for b in loader]
+```
 
-    for first, second in zip(batches(), batches()):
-        torch.testing.assert_close(first, second)
+Worker processes need their own test. This one draws a random number in each worker, as an
+augmentation would, so it fails if either the shuffle or the workers' seeds change between runs:
+
+```python
+class NoisyDataset(Dataset):  # module level, so that spawned workers can import it
+    def __len__(self):
+        return 8
+
+    def __getitem__(self, index):
+        return index + torch.rand(())
+
+
+@pytest.mark.slow  # starting worker processes takes seconds on macOS
+def test_dataloader_workers_are_reproducible():
+    def batches():
+        generator = torch.Generator().manual_seed(20260826)
+        loader = DataLoader(NoisyDataset(), batch_size=4, shuffle=True, num_workers=2, generator=generator)
+        return torch.cat(list(loader))
+
+    assert torch.equal(batches(), batches())
 ```
 
 Build the dataset from `tmp_path` (rule 16), never from a real data directory. A unit test that
@@ -340,9 +356,10 @@ def test_checkpoint_round_trips(tiny_model, tmp_path, tiny_batch):
 refuses to unpickle arbitrary objects. Pass `eval()` on both models so dropout and batchnorm are
 in the same mode; forgetting that produces a mysterious mismatch.
 
-`load_state_dict` returns a named tuple of `missing_keys` and `unexpected_keys`, and by default
-**does not raise** on either unless `strict=True` (which is the default for the method: but many
-codebases pass `strict=False` and then ignore the result). Assert on it:
+`load_state_dict` raises a `RuntimeError` on missing or unexpected keys by default. With
+`strict=False` it **does not raise**; it returns a named tuple of `missing_keys` and
+`unexpected_keys`, which many codebases ignore. Where the code under test passes `strict=False`,
+assert on the result:
 
 ```python
 result = reloaded.load_state_dict(state, strict=False)
@@ -362,7 +379,8 @@ def device(request):
 ```
 
 Every test requesting `device` runs on CPU by default and on CUDA when the `gpu` marker is
-selected. The default `addopts` in `assets/pytest-config.toml` deselects `gpu`, so a laptop run
+selected. There is no Apple GPU (`mps`) case; add a param for it if you train there, and keep
+`gradcheck` on the CPU, because MPS has no float64. The default `addopts` in `assets/pytest-config.toml` deselects `gpu`, so a laptop run
 is CPU-only and a GPU CI job adds `-m gpu`.
 
 `pytest.importorskip("torch")` skips cleanly when torch is not installed, rather than erroring at
@@ -408,13 +426,15 @@ def test_prediction_is_invariant_to_irrelevant_change(trained_predictor):
 Also worth writing: **directional** tests (a change that should move the prediction a specific
 way does), and **robustness** tests (adding whitespace or a typo does not flip the class).
 
-Aggregate metrics get a tolerance, never an equality:
+A release threshold on an aggregate metric is a floor, never an equality. Write it with `>=`, so
+that a better model does not fail, and set it below the accuracy you measured by more than the
+spread between seeds:
 
 ```python
 @pytest.mark.integration
 def test_accuracy_clears_the_release_threshold(trained_model, held_out_loader):
     accuracy = evaluate(trained_model, held_out_loader)
-    assert accuracy == pytest.approx(0.95, abs=0.02)   # 0.95 ± 0.02
+    assert accuracy >= 0.93   # measured 0.95; seeds differ by about 0.01
 ```
 
 ## What not to unit test

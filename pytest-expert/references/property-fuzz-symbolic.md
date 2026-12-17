@@ -6,13 +6,16 @@ difference is measurable. Every output below is from a real run on
 0.0.30, Atheris 3.1.0, Python 3.12, October 2026). Re-run November 2026 on Hypothesis
 6.170.14, CrossHair 0.0.112, hypothesis-crosshair 0.0.31, Python 3.13: same findings;
 the solver search took about 0.4 s of test time in 3 of 3 runs (was about 1.7 s). The random-search
-miss was rerun 2026-11-20 on Hypothesis 6.170.17 (see the table).
+miss was rerun 2026-11-20 on Hypothesis 6.170.17 (see the table). The demo, apart from Atheris,
+gave the same findings on Hypothesis 6.177.0 and CrossHair 0.0.118 on 2026-12-16.
 
 ## Contents
 
 - [Terms](#terms)
 - [Which tool finds which bug](#which-tool-finds-which-bug)
 - [Hypothesis patterns](#hypothesis-patterns)
+- [Does this property prove anything?](#does-this-property-prove-anything)
+- [A property failed: code, property or spec?](#a-property-failed-code-property-or-spec)
 - [Hypothesis gotchas we hit](#hypothesis-gotchas-we-hit)
 - [CrossHair: solver-backed search](#crosshair-solver-backed-search)
 - [Atheris: coverage-guided fuzzing](#atheris-coverage-guided-fuzzing)
@@ -51,8 +54,8 @@ exact-value condition (a checksum, a magic constant, a narrow numeric band) is
 nearly invisible to random draws and trivial for a solver. Use both.
 
 The miss is a property of the strategy, not of Hypothesis. A strategy that draws any
-ten-digit integer passes the mod-97 check one time in 97, so most draws never reach the fee
-computation, and the demo test (`demo/test_v0_findings.py`) uses that strategy. Both
+ten-digit integer passes the mod-97 check one time in 97, and the bug also needs the partner-bank
+prefix (one account in 90), so about one draw in 8,700 reaches it, and the demo test (`demo/test_v0_findings.py`) uses that strategy. Both
 2026-11-20 batches reran that one test in fresh processes on Hypothesis 6.170.17 (the first is
 in `demo/README.md`). The wallet's own fee property
 (`tests/property/test_money_properties.py`) builds account numbers that already satisfy the
@@ -110,21 +113,109 @@ leak this test exists to find, and the audit reports it as `SWALLOWED_FAILURE`.
 ### Check what the generator produces
 
 A property that passes every run may simply never reach the interesting inputs. In a
-study of 30 practitioners, 11 admitted they did not check their generators, and the
-most common validation, planting a bug to see the property fail, was used by 7
-[PBTP §4.6] (`papers/pbt-in-practice.md`). Two cheap checks, both run on Hypothesis
-6.170.14:
+study of 30 practitioners, 11 said they did not think hard enough about whether their tests
+were effective. The checks the others named most were looking at generated examples (8) and
+planting bugs to see the property fail (7) [PBTP §4.6] (`papers/pbt-in-practice.md`). Two cheap
+checks, both run on Hypothesis 6.170.14:
 
 - Label inputs with `event(...)` and run `pytest --hypothesis-show-statistics`. For
   `st.text(max_size=20)` labelled empty / has whitespace / no whitespace, the report
   was `72.00%, no whitespace`, `27.00%, has whitespace`, `1.00%, empty`: the empty
   string, a classic edge case, came up in 1% of draws. Pin it with `@example("")`.
-- Run `mutate_check.py` on a function covered only by properties. A surviving mutant
-  in a branch means the generator never sends input down it.
+- Run `mutate_check.py` on a function covered only by properties. A surviving mutant means
+  either that the generator never reached that line or that the assertion could not see the
+  change. `--cov-branch --cov-report=term-missing` tells you which.
 
 The same study found differential properties (fast implementation against a slow,
 obvious one) the most used kind, by 17 of 30 [PBTP §4.3]; reach for one whenever a
 simple reference exists.
+
+## Does this property prove anything?
+
+A property has proved something once you have seen it fail on wrong code. QuickCheck's authors
+named the danger in 2000: "the false sense of security that can be engendered when one's program
+passes a large number of tests in trivial cases". So before you rely on a green property, break
+the code under it twice and expect red both times:
+
+1. Plant the bug the property is there to catch (drop the cap, divide by 1000 instead of 100).
+2. Replace the function with a stub that is always wrong but has the right type (`return 25`).
+
+Eight ways a property stays green on wrong code. Each was run on small fee and amount functions
+with Hypothesis 6.177.0 and 200 examples; the last two columns say what exposed it there.
+
+| The property | Example | Exposed by | Not exposed by |
+|---|---|---|---|
+| repeats the implementation | `assert fee(c) == max(25, c // 1000)`, copied from the code | comparing it with the spec, or with code known to be right | mutation (every mutant killed) |
+| is true of almost any output | `assert fee(c) >= 25` | the stub, mutation | coverage |
+| throws nearly all inputs away | `assume(account % 97 == 1 and ...)` | `FailedHealthCheck` or `Unsatisfiable` | anything, once you suppress the health check |
+| never generates the hard case | `st.integers(0, 10**6)` for a rule that starts at `10**9` | branch coverage, `event()`, mutation | the green run itself |
+| catches the error it should report | `except Exception: return` | `audit_tests.py` (`SWALLOWED_FAILURE`), the planted bug | mutation, the stub |
+| checks the type, or only that nothing crashes | `assert isinstance(fee(c), int)` | `audit_tests.py` (`WEAK_ASSERT`), the stub, mutation | coverage |
+| is a round trip with the same bug on both sides | `parse(format(c)) == c`, both scaled by 10 | a known answer from the spec (`format_cents(1250) == "12.50"`) | mutation, coverage |
+| uses an oracle that calls the code under test | `fee(c) == fee_reference(c)`, sharing a helper | mutation of the helper, an independent reference | the stub, coverage |
+
+Two lines of that table matter most. Mutation testing, the strongest automatic check here, does
+not see a copied formula, a symmetric round trip, or a swallowed error. And the audit only
+recognises the two kinds that name a code.
+
+To ask whether the generator can reach a case at all, use `find`:
+
+```python
+from hypothesis import find, strategies as st
+
+find(st.integers(0, 10**6), lambda c: c >= 10**9)    # raises NoSuchExample
+find(st.integers(0, 10**12), lambda c: c >= 10**9)   # 1000000000
+```
+
+To strengthen a weak property, in the order to try:
+
+1. Compare with something independent: a slow version written from the spec, `Fraction` or
+   `Decimal` from the standard library, an older release. It must share no code with the function.
+2. Add known answers from the spec with `@example` or as ordinary tests.
+3. Assert a bound or a relation the spec states, in both directions. In Hughes's comparison,
+   properties that only check that the output is valid missed five of eight planted bugs.
+4. Build valid inputs (`97 * k + 1`) instead of filtering for them with `assume`.
+
+Do not suppress `filter_too_much` to get a green run. With it suppressed, a filter that passed
+one input in 8,700 let a planted bug through as a pass in 5 of 300 runs.
+
+## A property failed: code, property or spec?
+
+First make the failure concrete: run the shrunk input as a plain test, twice. Then decide which
+side is wrong from a source you can quote. The test output cannot tell you.
+
+| What you find | Wrong side | Do |
+|---|---|---|
+| The code breaks something it promises: a docstring, a type hint, a spec example, what its callers rely on | the code | Fix the code and keep the property. Add the shrunk input as `@example`. |
+| The input cannot occur: callers or an earlier check rule it out | the generator | Narrow the strategy, with a comment naming the check that rules it out. |
+| Nobody claims the property, or a documented fact contradicts it (`nan != nan`) | the property | Replace it with the property that is claimed, and cite the source in a comment. |
+| The sources disagree, or none says | the spec | Stop and ask. Leave the test failing. |
+
+Take the last row seriously. A rule that says "1% fee" does not say whether 50 cents costs 0 or
+1: `ROUND_FLOOR` and `ROUND_HALF_EVEN` give 0, `ROUND_HALF_UP` gives 1. Picking one to get a
+green run writes a business rule nobody decided. An agent should write the escalation note from
+`llm-written-tests.md` instead. Specifications are also often out of date, so "the docstring says
+so" can itself be the thing to ask about.
+
+When the property is wrong, replace it; do not loosen it. `loads(dumps(x)) == x` fails for
+correct code, because NaN is not equal to itself. The two usual repairs were run on a correct
+`dumps` and on one that turns NaN into `0.0`:
+
+| Repair | Correct code | Code that loses NaN |
+|---|---|---|
+| original: `st.floats()`, `==` | fails | fails |
+| loosened: `st.floats(allow_nan=False)` | passes | passes: the bug is hidden |
+| replaced: `a == b or (isnan(a) and isnan(b))` | passes | fails |
+
+So after changing a property, run the planted bug and `mutate_check.py` again. The property must
+still fail on the bug, and no mutant that was killed before may survive now. `diff_guard.py`
+reports some loosened assertions (`ASSERT_WEAKENED`) but does not look at a narrowed strategy or
+an added `assume`, so review those by hand.
+
+Expect to be wrong often. When an agent reported property failures in popular Python packages as
+bugs, the authors judged 56% of a sample of 50 valid (95% CI 42% to 70%), and the sample came
+from the better-scoring reports. They also note that an agent "cannot distinguish intentional
+design violations from bugs" (`papers/agentic-pbt.md`).
 
 ## Hypothesis gotchas we hit
 
@@ -155,9 +246,6 @@ fixture once for all generated examples, so state leaks between examples
 (Hypothesis raises the `function_scoped_fixture` health check). Use
 `tmp_path_factory` or build the resource inside the test, as
 `test_wallet_path_never_escapes_the_base_directory` does.
-
-**The `Failing test case:` block printed blank values** in these runs
-(`amount=,`). The real values are in the traceback locals just above it.
 
 **Deadlines flake in CI.** The default per-example deadline is 200 ms. The `ci` and
 `nightly` profiles in `assets/conftest.py` set `deadline=None`.
@@ -220,6 +308,9 @@ random tester. Point it at pure logic.
 
 ## Atheris: coverage-guided fuzzing
 
+Atheris needs a Clang that ships libFuzzer. Apple's does not, so `pip install atheris` fails on a
+stock Mac; the outputs below are from October 2026 and were not rerun since.
+
 Template: `assets/fuzz_target_template.py`. Worked target:
 `examples/wallet/fuzz/fuzz_parse_amount.py`.
 
@@ -262,11 +353,9 @@ Harness rules:
 Atheris can also drive an existing Hypothesis test:
 `atheris.Setup(sys.argv, test_fn.hypothesis.fuzz_one_input)`.
 
-HypoFuzz is a third option that adds coverage guidance to Hypothesis tests across a
-whole suite. Commercial-bias note: version 25.11.1 ships under a custom license
-that is free only for non-commercial use, and it names CI for commercial products
-as requiring a paid license. Atheris (Apache-2.0) and CrossHair (MIT) have no such
-restriction.
+HypoFuzz is a third option that adds coverage guidance to Hypothesis tests across a whole
+suite. It was merged into Hypothesis in 6.171.0 (2026-12-11), under Hypothesis's MPL-2.0 license:
+`pip install "hypothesis[fuzz]"`, then `hypothesis fuzz` (from the changelog; not run here).
 
 ## Turning findings into permanent tests
 
@@ -292,4 +381,5 @@ A finding that is not a test will come back.
 - hypothesis-crosshair: https://github.com/pschanely/hypothesis-crosshair
 - CrossHair, contract syntaxes and limits: https://crosshair.readthedocs.io/
 - Atheris (Google), README and Hypothesis integration: https://github.com/google/atheris
-- HypoFuzz: https://hypofuzz.com/docs/ (license read from the installed 25.11.1 package)
+- HypoFuzz merge and license: Hypothesis changelog, 6.171.0, https://hypothesis.readthedocs.io/en/latest/changes.html
+- The two sections on weak and failing properties: Claessen and Hughes 2000, Hughes 2020, Barr et al., Goldstein et al. 2024 and Maaz et al. 2025, listed in `sources.md`

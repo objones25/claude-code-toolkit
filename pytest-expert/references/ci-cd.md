@@ -17,7 +17,7 @@ Making the gates stick. A rule enforced by a person is enforced sometimes.
 ## The pipeline
 
 ```
-every push / PR   gates (audit, ruff) ──► tests (3.11 to 3.14, random order, -n auto) ──► integration
+every push / PR   gates (audit, ruff) ──► tests (3.11 to 3.15, random order, -n auto) ──► integration
 nightly           hypothesis (5,000 ex) │ crosshair │ atheris (5 min/target) │ mutmut (gated) │ flake hunt
 push + weekly     pip-audit │ ruff S │ zizmor │ gitleaks (full history) │ dependency review (PRs)
 weekly            dependabot: actions and pip, 7-day cooldown
@@ -38,7 +38,7 @@ pytest and fails the audit, and that is the right outcome.
 | Setting | Why |
 |---|---|
 | `permissions: {}` at the top, `contents: read` per job | the default `GITHUB_TOKEN` can be broader than a test job needs |
-| Actions pinned to a full commit SHA with a `# vX.Y.Z` comment | GitHub's guidance: pinning to a full-length SHA is the only way to use an action as an immutable release. A tag can be moved, This is how the tj-actions compromise reached CI workflows. |
+| Actions pinned to a full commit SHA with a `# vX.Y.Z` comment | GitHub's guidance: pinning to a full-length SHA is the only way to use an action as an immutable release. A tag can be moved. This is how the tj-actions compromise reached CI workflows. |
 | `persist-credentials: false` on checkout | otherwise the token stays in `.git/config` for every later step |
 | No `${{ github.event.* }}` inside `run:` | attacker-controlled text (PR titles, branch names) becomes shell code; pass it through `env:` |
 | No `pull_request_target` for test jobs | it runs with secrets in the context of untrusted PR code |
@@ -59,9 +59,10 @@ actionlint: clean
 No findings to report. Good job!
 ```
 
-The second line is zizmor 1.31.1 with `--persona=auditor`, its strictest setting.
+The second line is zizmor with `--persona=auditor`, its strictest setting.
 The only finding it raised before that was missing `concurrency` on two workflows,
-now added. The same two tools run in pre-commit and in `security.yml`.
+now added. Both were rerun on 2026-12-16 (actionlint 1.7.12, zizmor 1.33.1) after the workflows
+changed. The same two tools run in pre-commit and in `security.yml`.
 
 Point zizmor at the files, or at a repository root. Given a folder that is not inside
 `.github/workflows` (such as this skill's `assets/github/workflows/`), zizmor 1.31.1
@@ -90,7 +91,7 @@ Config is in `assets/pytest-config.toml`.
 |---|---|
 | Branch coverage (`--cov-branch`, `branch = true`) | `if x:` counts only when both outcomes ran |
 | Floor at today's number, then ratchet up | a floor you lower to merge teaches that the number is negotiable |
-| `parallel = true` | required for pytest-xdist workers to merge data |
+| `parallel = true` | each process writes its own data file, so subprocesses and repeated runs do not overwrite each other |
 | `exclude_also`, not `exclude_lines` | `exclude_lines` replaces coverage's defaults, including `pragma: no cover` |
 | Read the report, do not chase 100% | coverage shows what is untested, not whether tested code is tested well; see `mutation-testing.md` |
 
@@ -127,10 +128,11 @@ unaffected; pin ruff alongside it.
 | Known-vulnerable dependency | `pip-audit` in `security.yml`, weekly as well as per push |
 | A new release is compromised | lock file with hashes (`pip install --require-hashes`, or `uv.lock`) plus Dependabot cooldown |
 | Workflow action compromised | SHA pins, `zizmor` |
-| Secret committed | gitleaks in pre-commit and over full history in CI |
+| Secret committed | gitleaks on the staged diff in pre-commit, and the `gitleaks-history` hook over every commit in CI (the stock hook passes `--staged`, and in CI nothing is staged, so running it there checks nothing) |
 
 The workflows install with `pip install -e ".[test]"` so they work in any project
-on day one. Once the project has a lock file, install from it instead.
+on day one. A layer with no tests yet (integration, symbolic, fuzz) prints a warning and passes.
+Once the project has a lock file, install from it instead.
 
 Testing against the installed package (tox or nox, or a built wheel) catches
 packaging mistakes a source-tree run cannot, such as a module missing from the

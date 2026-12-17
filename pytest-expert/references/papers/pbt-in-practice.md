@@ -33,7 +33,7 @@ Thirty experienced PBT users at Jane Street were interviewed about where propert
 - Shrinking was called necessary, but writing shrinkers by hand was disliked and error-prone (a shrinker can break an input invariant and produce a false failure) [§4.5].
 - 11/30 said they did not think enough about whether their generators exercised the code; 3 of them stopped improving properties after the first bugs found [§4.6].
 - How the rest checked their tests: mutation testing (planting bugs) 7/30, inspecting sample generated values 8/30, code coverage 2/30, coverage of the property code itself 1/30 [§4.6].
-- About a third said PBT found bugs other methods had missed, and about a third said it raised their confidence [§4.2].
+- About a third said PBT found bugs other methods had missed, and about a third said it raised their confidence [§4.1].
 - 12/30 used properties as documentation; reviewers sometimes asked for properties in code review [§4.1, §5.1 OB2].
 - No universal preference over example tests; both belong in the toolkit [§4.2].
 - Research opportunities include time budgets for PBT runs (RO1), better support for differential testing (RO2), better shrinking interfaces (RO5), and tools for judging test effectiveness (RO6, RO7) [§5.2].
@@ -42,7 +42,7 @@ Thirty experienced PBT users at Jane Street were interviewed about where propert
 
 - Lead with the differential pattern. The skill's property table lists "Oracle (differential)" among seven; this paper suggests putting it first when a slow, obvious reference implementation exists, and stating the precondition (a simple model) so the agent looks for one [§4.3].
 - Check what the generator produces. Add a step to the Hypothesis workflow: run `strategy.example()` a few times, or use `hypothesis.event()` / `--hypothesis-show-statistics`, to confirm the interesting region is hit. 8/30 practitioners did this by eye [§4.6].
-- Mutation-test property tests too. `mutate_check.py` on a function covered only by a property test tells you whether the generator reaches the mutated branch [§4.6]. This is the most direct answer to "is my property test vacuous?"
+- Mutation-test property tests too. `mutate_check.py` on a function covered only by a property test shows which changes the property cannot see, because the generator never gets there or because the assertion does not notice [§4.6]. It is the most direct check on a vacuous property, with exceptions listed in `property-fuzz-symbolic.md`.
 - Prefer type-driven generation (`st.builds`, `st.from_type`) and change types to narrow inputs (an `Enum` instead of an `int` flag) rather than hand-filtering [§4.4].
 - Never hand-write a shrinker in Python; Hypothesis shrinks generically (see `hypothesis-reducer.md`). The pain reported here is specific to QuickCheck-style frameworks [§4.5].
 - Keep example tests next to properties; a property alone can miss behaviors no property states [§4.6].

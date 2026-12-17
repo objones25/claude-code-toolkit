@@ -59,5 +59,5 @@ All agents used one model, Llama 3.1 70B, with the simple prompts in Table 1 and
 
 ## Disagreements
 
-- With coverage-guided generation (CoverUp, `coverup.md`; TestGen-LLM): ACH argues coverage is the wrong filter, since 49% of its tests add none [§6]. CoverUp optimizes coverage and reports mutation scores only as a secondary check.
+- With coverage-guided generation (CoverUp, `coverup.md`; TestGen-LLM): ACH argues coverage is the wrong filter, since 49% of its tests add none [§6]. CoverUp optimizes coverage and reports no mutation score for its tests.
 - Consistent with Google (`google-mutation-at-scale.md`) that raw mutants need heavy filtering to be worth a human's time.

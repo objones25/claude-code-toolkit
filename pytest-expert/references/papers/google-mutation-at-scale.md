@@ -41,12 +41,12 @@ Running every mutant on a two-billion-line monorepo is impossible, and a raw mut
 - Skip uncovered lines entirely, or report them as "uncovered" instead of "survived". A survivor on an unexecuted line says nothing new [§2.1].
 - Cap mutants per function and per run. Median 7 per changelist is what kept developers engaged [Table 5]; a Stop-hook mutation gate should be similarly small.
 - Record an "unproductive" verdict alongside "equivalent". The skill's workflow step 5 allows only "killed" or "equivalent"; Google's data says a third class (killable but not worth a test, like a buffer capacity) is common, and forcing a test for it produces change-detector tests [§1].
-- Do not chase a project-wide mutation score in CI; the paper deliberately never computes one [§1]. The nightly mutmut survivor ratchet is fine as a trend line, but the actionable unit is the individual survivor in changed code.
+- Do not chase a project-wide mutation score in CI; the paper calls computing one infeasibly expensive at their scale and found no actionable way to show it [§1]. The nightly mutmut survivor ratchet is fine as a trend line, but the actionable unit is the individual survivor in changed code.
 
 ## Threats to validity / caveats
 
 - Productivity is self-reported by Google developers clicking two links; feedback is sparse and may be biased toward strong opinions.
-- Arid heuristics are tuned to Google's code style; the paper notes the dropped operator (arithmetic negation) was a style artifact that "may not hold in general" [§2.2].
+- Arid heuristics are tuned to Google's code style; the paper notes the dropped operator (ABS, absolute value insertion) was a style artifact that "may not hold in general" [§2.2].
 - Survival rates depend on Google's test culture and on suppression; they are not a benchmark for other codebases.
 - arXiv v2 differs from the TSE version; numbers here are from v2.
 

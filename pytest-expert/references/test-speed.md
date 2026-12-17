@@ -220,7 +220,8 @@ pytest-fail-slow (`--fail-slow 2s`) does the same job as a plugin. It does not r
 
 ## Dev loop
 
-The full suite runs in CI and before a push. While editing, run less:
+The full suite runs in CI and before a push. While editing, run less, and add `--no-cov`: a partial
+run cannot reach the coverage floor in the shipped config and would exit 1.
 
 | Flag | Runs |
 |---|---|

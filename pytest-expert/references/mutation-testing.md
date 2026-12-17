@@ -177,6 +177,12 @@ pytest_add_cli_args = ["-p", "no:randomly", "--no-cov", "-q"]
 pytest_add_cli_args_test_selection = ["tests/unit", "tests/property", "tests/security"]
 ```
 
+Pin `mutmut==3.8.1`, as `examples/wallet/pyproject.toml` does. On the example (2026-12-16, macOS
+arm64, Python 3.13), 3.10.0 reported 6 survivors and 65 mutants as `suspicious`, its status for
+an unexpected exit code; those 65 were never judged, although 3.8.1 kills them all. The
+failures come from tests whose parametrize ids contain characters such as quotes and
+backslashes (`ids=repr`); the cause inside mutmut was not found, and 3.9 was not tried.
+
 mutmut copies the project into `mutants/` and runs there, so anything tests read at
 run time (the fuzz corpus here) must be listed in `also_copy`. The first attempt
 failed with `test_corpus_is_not_empty` for exactly that reason. Add `mutants/` to
@@ -185,7 +191,7 @@ failed with `test_corpus_is_not_empty` for exactly that reason. Add `mutants/` t
 | Command | Does |
 |---|---|
 | `PYTEST_EXPERT_BUDGET_S=0 mutmut run --max-children 4` | run every mutant, 4 workers; the budget is off so a test that is only slower under mutmut cannot fail on time |
-| `mutmut results` | list survivors |
+| `mutmut results` | list every mutant that was not killed, with its status |
 | `mutmut show <name>` | diff of one mutant |
 
 Result on the example, first run (72 s, 3.25 mutants/s; machine not recorded; 194 mutants then, 196 now):
@@ -255,7 +261,9 @@ but long enough on a real package that it belongs in a nightly job, while
 `mutate_check.py` on the functions a change touched is cheap enough to run before
 pushing. Google's approach is per change: mutants only on the lines a changelist adds
 or changes (`papers/google-mutation-at-scale.md`). `assets/github/workflows/nightly.yml` runs
-mutmut nightly and fails if survivors exceed `MUTATION_MAX_SURVIVORS`. Set the
+mutmut nightly and fails if undetected mutants exceed `MUTATION_MAX_UNDETECTED`. It counts every
+status except killed, timeout and caught by type check, so mutants that were never judged
+(`suspicious`, `no tests`, `segfault`, `not checked`) cannot pass as detected. Set the
 limit at today's count and lower it as you add tests, the same ratchet as the
 coverage floor.
 

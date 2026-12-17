@@ -5,7 +5,7 @@ was never awaited, an object created on one event loop and awaited on another, a
 errors that arrive bundled in an `ExceptionGroup`. Each section shows the failure from a
 real run and the fix. Patterns are runnable in `assets/test_async_template.py`.
 
-Verified November 2026: pytest 9.2.0, pytest-asyncio 1.4.1, anyio 4.16.0, pytest-timeout
+Verified December 2026: pytest 9.2.0, pytest-asyncio 1.5.0, anyio 4.16.0, pytest-timeout
 2.4.0, Python 3.13. Plugin options were read from `pytest --help`, signatures with
 `inspect`, and pytest-asyncio behavior against its v1.4.0 docs (Context7).
 
@@ -164,6 +164,9 @@ assert fake_sleep.delays == [0.5, 1.0]
 That pins the backoff schedule exactly, in microseconds. Monkeypatching
 `asyncio.sleep` instead also stubs every other caller of it during the test, including
 library code and your own deadline loops; the parameter is the narrower seam.
+
+Do not use the `frozen_clock` fixture from `assets/conftest.py` in an async test. The event loop
+reads `time.monotonic`, so with that clock stopped every `asyncio.sleep` and timeout waits forever.
 
 ## Cancellation and timeouts
 

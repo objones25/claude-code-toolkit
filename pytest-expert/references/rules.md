@@ -28,7 +28,7 @@ a week.
 | Layer | Tool | Catches |
 |---|---|---|
 | **Config** | pytest `strict = true`, `filterwarnings = ["error"]` | Unregistered markers, bad config keys, duplicate parametrize IDs, xfail that passes, deprecation warnings |
-| **Lint** | `ruff` PT001–PT031 | Fixture and parametrize misuse, over-broad `raises`/`warns`, unittest assertions in pytest code |
+| **Lint** | `ruff` `PT` rules | Fixture and parametrize misuse, over-broad `raises`/`warns`, unittest assertions in pytest code |
 | **Audit** | `scripts/audit_tests.py` | The semantic traps lint does not model: assertion-free tests, fake mock assertions, unseeded randomness, network, sleep, module-state leaks |
 | **Runtime** | the duration budget in `assets/conftest.py` | Unmarked tests or fixtures over 2 s: expensive work in a test that is not about it (rule 35) |
 | **Mutation** | `scripts/mutate_check.py`, mutmut | Tests that run, assert, and still cannot fail when the code is wrong |
@@ -271,10 +271,13 @@ Verify it rather than assuming it:
 
 | Check | Command |
 |---|---|
-| alone | `pytest tests/test_wallet.py::test_withdraw_reduces_balance` |
+| alone | `pytest --no-cov tests/test_wallet.py::test_withdraw_reduces_balance` |
 | shuffled order (pytest-randomly) | `pytest -p randomly` |
 | parallel (pytest-xdist) | `pytest -n auto` |
 | many orders | `python scripts/flake_hunt.py --runs 31 -- tests/` |
+
+`--no-cov` matters for any partial run: the shipped config enforces a coverage floor, so a single
+passing test would otherwise exit 1 with `Required test coverage of 80% not reached`.
 
 Order dependence is always a defect, and always in the test, never in the runner. The usual
 causes: module-level mutable state (rule 13), a too-broad fixture scope (see `fixtures.md`), a
@@ -356,8 +359,9 @@ automatically. `tmp_path_factory` is the session-scoped version.
 Use these, not `tmpdir`/`tmpdir_factory`: those return legacy `py.path.local` objects rather
 than `pathlib.Path`, and are kept only for backward compatibility.
 
-Failed tests keep their directories by default (`tmp_path_retention_policy = "failed"`), which is
-often exactly what you want when debugging.
+By default pytest keeps the directories of every test from the last 3 runs
+(`tmp_path_retention_policy = "all"`, `tmp_path_retention_count = 3`). Set the policy to `"failed"`
+to keep only those of failed tests.
 
 Source: pythontest.com.
 
@@ -745,6 +749,10 @@ unparsable config, git missing, an unknown base, an internal error).
 | `SNAPSHOT_CHANGED` | warning | a stored snapshot (syrupy __snapshots__/*.ambr, or any file under __snapshots__) was rewritten or deleted; review it like code |
 | `PARAM_HOOK_CHANGED` | warning | a pytest_generate_tests hook was added or its body changed (it decides which parameter sets run); confirm no cases were dropped |
 | `SKIP_VIA_HELPER` | warning | a test gained a call to (or a request for) a helper or fixture that can reach pytest.skip/xfail/importorskip, or such a helper gained the skip; confirm the skip condition is real |
+
+`SKIP_VIA_HELPER` follows helpers and fixtures in the test's own module and in a `conftest.py`. A
+helper in another module (`from tests.helpers import require_db`) is not followed, so a skip added
+there is not reported.
 
 ## When to break a rule
 

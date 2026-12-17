@@ -165,9 +165,9 @@ def test_authorization_matrix(role, action):
 |---|---|---|
 | Bandit rules via ruff | `ruff check --select S src/` | `security.yml`, every push |
 | Secrets in staged changes | gitleaks pre-commit hook | `.pre-commit-config.yaml` |
-| Secrets in full history | `pre-commit run gitleaks --all-files` with `fetch-depth: 0` | `security.yml` |
+| Secrets in full history | `pre-commit run gitleaks-history --hook-stage manual --all-files` with `fetch-depth: 0` | `security.yml` |
 | Private keys | `detect-private-key` hook | `.pre-commit-config.yaml` |
-| Vulnerable dependencies | `pip-audit --skip-editable --strict` | `security.yml`, weekly too |
+| Vulnerable dependencies | `pip-audit --skip-editable` (`--strict` fails on the project itself) | `security.yml`, weekly too |
 | New vulnerable deps in a PR | `actions/dependency-review-action` | `security.yml`, PRs only |
 
 Test fixtures must never contain real credentials. Use obviously fake values

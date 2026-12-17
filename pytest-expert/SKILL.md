@@ -13,9 +13,9 @@ swallowed by `except`, mocks that accept any call, NaN slipping past comparisons
 tooling here makes those states hard to reach quietly, then measures whether the
 tests can fail at all.
 
-Verified November 2026 against pytest 9.2.0, pytest-asyncio 1.4.1, Hypothesis 6.170.14,
-CrossHair 0.0.112, Atheris 3.1.0, mutmut 3.8.1, ruff 0.17.3, zizmor 1.31.1, actionlint
-1.7.12, PyTorch 2.15, on Python 3.13. Every command and output quoted in `references/`
+Verified December 2026 against pytest 9.2.0, pytest-asyncio 1.5.0, Hypothesis 6.177.0,
+CrossHair 0.0.118, mutmut 3.8.1, ruff 0.17.7, zizmor 1.33.1, actionlint 1.7.12, PyTorch
+2.15 (CPU), on Python 3.13; Atheris 3.1.0 in October. Every command and output quoted in `references/`
 was run; research claims cite a digest in `references/papers/`.
 
 ## Terms
@@ -48,7 +48,7 @@ and the layout (`tests/`, `conftest.py`, `pyproject.toml`). Never invent an API;
 copy `assets/conftest.py` into the project's `tests/` (add `assets/conftest_ml.py` for
 PyTorch), and adopt `assets/ruff-pytest.toml`. Copy `scripts/audit_tests.py` and
 `scripts/diff_guard.py` into the project's `scripts/`. *Done when*
-`pytest --collect-only -q` succeeds under strict config.
+`pytest` reports coverage for your package (with no tests yet, `pytest --collect-only -q` shows no config error).
 
 **3. Write tests at the right layer.** Use the ladder below and the hard gates, threading one
 realistic example through related tests. Never run an expensive function (training, simulation, a
@@ -193,7 +193,7 @@ Not worth testing: getters, third-party behavior, `__repr__`, pure configuration
 | `references/rules.md` | justifying a rule, resolving a conflict, the audit code index, suppression syntax |
 | `references/fixtures.md` | designing fixtures: scopes, conftest layering, factories, teardown |
 | `references/parametrize-and-doubles.md` | parametrize patterns and the test-double decision tree |
-| `references/property-fuzz-symbolic.md` | Hypothesis patterns and gotchas, CrossHair, Atheris, which finds what |
+| `references/property-fuzz-symbolic.md` | Hypothesis patterns, whether a property proves anything, what to do when one fails, CrossHair, Atheris |
 | `references/security-testing.md` | traversal, injection, deserialization, limits, authz matrices, SAST, secrets |
 | `references/mutation-testing.md` | `mutate_check.py`, mutmut, reading survivors, equivalent mutants |
 | `references/integration-testing.md` | fakes vs real dependencies, testcontainers, API contract tests |
