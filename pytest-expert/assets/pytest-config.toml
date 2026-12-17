@@ -64,8 +64,8 @@ faulthandler_timeout = 120
 
 # src layout: tests import the package from src/. For a package folder at the repo root, use
 # pythonpath = ["."] and write the package's name instead of "src" in [tool.coverage.run] source,
-# [tool.coverage.paths] and [tool.mutmut]. Otherwise coverage measures nothing and every run fails
-# the floor with "total of 0".
+# [tool.coverage.paths] and [tool.mutmut], and instead of src/ in security.yml and nightly.yml.
+# Otherwise coverage measures nothing and every run fails the floor with "total of 0".
 pythonpath = ["src"]
 
 [tool.coverage.run]

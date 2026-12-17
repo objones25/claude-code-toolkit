@@ -35,7 +35,9 @@ def run_pytest(project: Path, test_source: str, *args: str) -> subprocess.Comple
 
 @pytest.mark.parametrize("host", ["None", "b'localhost'", "'LOCALHOST'", "'localhost'", "'127.0.0.1'"])
 def test_network_guard_allows_every_spelling_of_this_machine(tmp_path, host):
-    source = f"import socket\n\ndef test_lookup():\n    assert socket.getaddrinfo({host}, 0)\n"
+    # A sandbox without a resolver raises gaierror for 'LOCALHOST'; the guard's own refusal is a different error.
+    source = ("import contextlib, socket\n\ndef test_lookup():\n    with contextlib.suppress(socket.gaierror):\n"
+              f"        assert socket.getaddrinfo({host}, 0)\n")
 
     run = run_pytest(tmp_path, source)
 

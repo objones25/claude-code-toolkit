@@ -90,8 +90,10 @@ jobs:
         run: python -m pip install -e ".[test]"
       - name: Integration tests
         run: |
-          pytest -m integration --no-cov -ra || {
+          set -o pipefail
+          pytest -m integration --no-cov -ra | tee integration.log || {
             status=$?
             test "$status" -eq 5  # pytest: no tests collected
-            echo "::warning::no integration tests were collected, so this step checked nothing"
           }
+          grep -Eq '[0-9]+ passed' integration.log ||
+            echo "::warning::no integration test ran (none collected, or all skipped), so this step checked nothing"

@@ -131,7 +131,8 @@ unaffected; pin ruff alongside it.
 | Secret committed | gitleaks on the staged diff in pre-commit, and the `gitleaks-history` hook over every commit in CI (the stock hook passes `--staged`, and in CI nothing is staged, so running it there checks nothing) |
 
 The workflows install with `pip install -e ".[test]"` so they work in any project
-on day one. A layer with no tests yet (integration, symbolic, fuzz) prints a warning and passes.
+on day one. A layer with no tests yet (integration, symbolic, fuzz), or one where every test skips,
+prints a warning and passes.
 Once the project has a lock file, install from it instead.
 
 Testing against the installed package (tox or nox, or a built wheel) catches

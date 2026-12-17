@@ -54,13 +54,20 @@ jobs:
       - run: python -m pip install -e ".[test,symbolic]"
       - name: Solver-backed property tests
         run: |
-          pytest -m symbolic --no-cov -p no:randomly || {
+          set -o pipefail
+          pytest -m symbolic --no-cov -p no:randomly | tee symbolic.log || {
             status=$?
             test "$status" -eq 5  # pytest: no tests collected
-            echo "::warning::no symbolic tests were collected, so this step checked nothing"
           }
+          grep -Eq '[0-9]+ passed' symbolic.log ||
+            echo "::warning::no symbolic test ran (none collected, or all skipped), so this step checked nothing"
       - name: Contract check (PEP 316 docstrings)
-        run: crosshair check --analysis_kind=PEP316 --per_condition_timeout=20 src/
+        run: |
+          set -o pipefail
+          crosshair check --analysis_kind=PEP316 --per_condition_timeout=20 src/ 2>&1 | tee contracts.log
+          if grep -q 'no checkable functions' contracts.log; then
+            echo "::warning::no PEP 316 contract in src/, so this step checked nothing"
+          fi
 
   fuzz:
     name: atheris

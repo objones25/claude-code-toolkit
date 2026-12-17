@@ -147,16 +147,16 @@ with Hypothesis 6.177.0 and 200 examples; the last two columns say what exposed 
 |---|---|---|---|
 | repeats the implementation | `assert fee(c) == max(25, c // 1000)`, copied from the code | comparing it with the spec, or with code known to be right | mutation (every mutant killed) |
 | is true of almost any output | `assert fee(c) >= 25` | the stub, mutation | coverage |
-| throws nearly all inputs away | `assume(account % 97 == 1 and ...)` | `FailedHealthCheck` or `Unsatisfiable` | anything, once you suppress the health check |
+| throws nearly all inputs away | `assume(account % 97 == 1 and ...)` | `FailedHealthCheck`; `Unsatisfiable` in nearly every run if you suppress that | a lucky run with the health check suppressed (below) |
 | never generates the hard case | `st.integers(0, 10**6)` for a rule that starts at `10**9` | branch coverage, `event()`, mutation | the green run itself |
-| catches the error it should report | `except Exception: return` | `audit_tests.py` (`SWALLOWED_FAILURE`), the planted bug | mutation, the stub |
+| catches the error it should report | `except Exception: return` | `audit_tests.py` (`SWALLOWED_FAILURE`), the planted bug; the stub and mutation if the assertion is inside the `try` | the stub, if only the call is inside the `try` |
 | checks the type, or only that nothing crashes | `assert isinstance(fee(c), int)` | `audit_tests.py` (`WEAK_ASSERT`), the stub, mutation | coverage |
 | is a round trip with the same bug on both sides | `parse(format(c)) == c`, both scaled by 10 | a known answer from the spec (`format_cents(1250) == "12.50"`) | mutation, coverage |
 | uses an oracle that calls the code under test | `fee(c) == fee_reference(c)`, sharing a helper | mutation of the helper, an independent reference | the stub, coverage |
 
 Two lines of that table matter most. Mutation testing, the strongest automatic check here, does
-not see a copied formula, a symmetric round trip, or a swallowed error. And the audit only
-recognises the two kinds that name a code.
+not see a copied formula or a symmetric round trip. And the audit only recognises the two kinds
+that name a code.
 
 To ask whether the generator can reach a case at all, use `find`:
 
@@ -203,9 +203,12 @@ correct code, because NaN is not equal to itself. The two usual repairs were run
 
 | Repair | Correct code | Code that loses NaN |
 |---|---|---|
-| original: `st.floats()`, `==` | fails | fails |
+| original: `st.floats()`, `==` | fails when NaN is drawn | fails when NaN is drawn |
 | loosened: `st.floats(allow_nan=False)` | passes | passes: the bug is hidden |
-| replaced: `a == b or (isnan(a) and isnan(b))` | passes | fails |
+| replaced: `a == b or (isnan(a) and isnan(b))` | passes | fails when NaN is drawn |
+
+NaN is not drawn every time. Over 200 seeds the last row caught the bug in 148 runs with the
+default 100 examples and in 186 with 200, so add `@example(math.nan)`, which always tries it.
 
 So after changing a property, run the planted bug and `mutate_check.py` again. The property must
 still fail on the bug, and no mutant that was killed before may survive now. `diff_guard.py`
