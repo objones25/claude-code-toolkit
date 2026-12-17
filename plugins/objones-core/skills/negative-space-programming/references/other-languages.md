@@ -13,7 +13,7 @@ use instead for checks that must survive.
 | Python | `assert` (removed under `-O` / `PYTHONOPTIMIZE`) | `if not cond: raise`, i.e. the `require()` helper |
 | C / C++ | `assert()` (disabled by `NDEBUG`) | a custom `CHECK()` macro that always compiles; `std::terminate` / `std::abort` |
 | Rust | `debug_assert!` | `assert!`, `assert_eq!`, `panic!`, `unreachable!`, `expect` |
-| Zig | `std.debug.assert` (elided in `ReleaseFast`/`ReleaseSmall`) | build in `ReleaseSafe`, or a custom assert that cannot be optimized out |
+| Zig | `std.debug.assert` (optimized away in `ReleaseFast`/`ReleaseSmall`, where the optimizer may also assume the condition holds) | build in `ReleaseSafe`, or a custom assert that cannot be optimized out |
 | TypeScript | nothing by default; types erase entirely at runtime | an explicit `invariant(cond, msg)` helper; a runtime schema validator at boundaries |
 | Go | no assert in the language | explicit `if !cond { panic(...) }`; `errors.Is/As` for operating errors |
 
@@ -46,13 +46,15 @@ use instead for checks that must survive.
 
 The source article's examples are Zig. Note its caveat: `std.debug.assert` is elided in
 `ReleaseFast` and `ReleaseSmall`, so either build `ReleaseSafe` or write a custom assert that is
-not optimized out. Otherwise rule 7 (assertions on in production) is silently violated.
+not optimized out. Otherwise rule 7 (assertions on in production) is silently violated. A false
+assert in those modes is worse than an unchecked one: it reaches `unreachable`, which is undefined
+behaviour there, so the optimizer may build on the false condition.
 
 - Errors are values: `!T` and `try` make operating errors explicit at every call site, which is
   rule 3 enforced by the compiler.
 - `defer` / `errdefer` group allocation with release so leaks are visible in one screenful.
-- TigerBeetle's own tooling (`src/tidy.zig`) enforces mechanical limits (function length, line
-  width) in CI. That is the same idea as the audit script here.
+- TigerStyle sets mechanical limits: 70 lines per function and 100 columns per line. Limits like
+  these can be checked by a script in CI, which is the same idea as the audit script here.
 
 ## TypeScript
 
@@ -70,8 +72,9 @@ not optimized out. Otherwise rule 7 (assertions on in production) is silently vi
 - No assert statement, so contracts are explicit `if !cond { panic(fmt.Sprintf(...)) }`. Reserve
   panic for programmer errors; return `error` for operating errors; the language already draws
   rule 3's line for you.
-- `if err != nil` with an empty body, or `_ = err`, is the swallowed exception. `errcheck` in CI
-  catches it.
+- `if err != nil` with an empty body, or `_ = f()`, is the swallowed exception. No single default
+  catches both: `errcheck` reports `_ = f()` only with `-blank`, and does not analyze an error once
+  it is assigned. For the empty body, turn on staticcheck's `SA9003`, which is off by default.
 - Bound goroutine fan-out with a semaphore or worker pool; an unbounded `go` in a loop is rule 4's
   unbounded loop wearing a different hat.
 
@@ -81,4 +84,5 @@ not optimized out. Otherwise rule 7 (assertions on in production) is silently vi
 languages the equivalent checks are usually available from existing tooling: `clang-tidy` and
 `-Wall -Wextra -Werror` for C++, `clippy` for Rust, `zig build -Doptimize=ReleaseSafe` plus a tidy
 script for Zig, `eslint` with `no-empty` and `@typescript-eslint/strict` for TypeScript,
-`errcheck` and `go vet` for Go. Wire them into CI at the same gate.
+`errcheck -blank`, `staticcheck` with `SA9003` and `go vet` for Go. Wire them into CI at the
+same gate.

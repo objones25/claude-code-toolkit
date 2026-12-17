@@ -38,6 +38,7 @@
     "plugins/objones-core/skills/async-expert/evals/files/unawaited/test_notify.py",
     "plugins/objones-core/skills/documentation-expert/evals/files",
     "plugins/objones-core/skills/negative-space-programming/assets/examples/typing_before.py",
+    "plugins/objones-core/skills/negative-space-programming/evals/files",
     "plugins/objones-ml/skills/scientific-computing/evals/files/neumann_eigs/laplacian.py",
     "plugins/objones-tooling/skills/setup/evals/files"
   ],
@@ -128,7 +129,8 @@
     {
       "root": "plugins/objones-core/skills/negative-space-programming",
       "extraPaths": [
-        "plugins/objones-core/skills/negative-space-programming/assets"
+        "plugins/objones-core/skills/negative-space-programming/assets",
+        "plugins/objones-core/skills/negative-space-programming/assets/examples"
       ]
     },
     {

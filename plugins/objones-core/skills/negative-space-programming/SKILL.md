@@ -1,6 +1,9 @@
 ---
 name: negative-space-programming
 description: "Write and review code that states what must never happen: runtime checks, bounded loops, programmer errors that crash and operating errors that are handled. Use when code should be more robust, fail-fast or harder to misuse; for assertions, invariants, contracts or TigerStyle; for swallowed exceptions, unbounded loops, or type checkers flagging Optional beside a runtime check; and when writing training loops or parsers. Not for test suites (pytest-expert) or structure (design-patterns-expert)."
+metadata:
+  version: 1.1.0
+  test-command: "uv run --no-project --with pytest --with numpy --with mypy --with pyright --with pyyaml --with ruff python -m pytest scripts -q"
 ---
 
 # Negative Space Programming
@@ -83,9 +86,10 @@ def split_indices(n: int, train_frac: float) -> tuple[list[int], list[int]]:
 ```
 
 Five of those seven checks are negative space: the empty side, the lost samples, the overlap, and
-the index falling off either end. None of them can fire from bad user input, because `n` and `train_frac` are guarded at
-the top. They fire only when *this function* is wrong, which is exactly what makes them worth
-keeping in production.
+the index falling off either end. The empty-side check is still about the arguments: `n=5` and
+`train_frac=0.1` each pass their own guard, and together they leave `train` empty. The last four
+cannot fire from a bad argument. They fire only when *this function* is wrong, which is exactly what
+makes them worth keeping in production.
 
 ## Rules
 
@@ -106,7 +110,8 @@ when a rule needs justifying to someone.
 | 10 | Assertions must be pure. A check with a side effect changes behaviour when checks are disabled. |
 
 Rule 3 is the one people get wrong. `require(0 < frac < 1)` for a value hardcoded by the caller is
-an assertion. The same check on a value parsed from a config file is validation and belongs in a
+an assertion, and so is the startup check on config your own team deploys. The same check on a value
+from a request, a command line or a config file that a user edits is validation and belongs in a
 `raise ValueError`. Same predicate, different category, decided by where the value came from.
 
 ## Workflow
@@ -120,7 +125,7 @@ its bound at the moment it is written, not after the first hang.
 than opinion:
 
 ```bash
-python scripts/audit_negative_space.py <path>            # exits 1 on any finding
+python scripts/audit_negative_space.py <path>            # exits 1 on any finding, 2 if there was nothing to check
 python scripts/audit_negative_space.py <path> --json     # machine-readable
 python scripts/audit_negative_space.py <path> --strict   # also flags bare `assert` (stripped by -O)
 ```
@@ -151,9 +156,11 @@ annotation is filler too, and pyright strict reports it (`reportUnnecessaryIsIns
 In CI, run the error-severity checks as a hard gate and the density warning as a report:
 
 ```bash
-python scripts/audit_negative_space.py src/ --select NSP002,NSP003,NSP005,NSP006,NSP007  # gate
+python scripts/audit_negative_space.py src/ --select NSP000,NSP002,NSP003,NSP005,NSP006,NSP007  # gate
 python scripts/audit_negative_space.py src/ --select NSP001,NSP009 --min-assertions 2 || true  # report
 ```
+
+A file that cannot be parsed (NSP000) was not checked, so it is reported whatever `--select` says.
 
 **Reviewing someone's code.** For each function ask: what would have to be true for this to be
 wrong, and would anything notice? Then check the four usual holes: an unbounded loop, an exception
@@ -164,10 +171,11 @@ caller in another module.
 
 `assert` is not a runtime check you can rely on: `python -O` deletes it from the bytecode entirely,
 condition and message both. `assert (x > 0, "msg")` (a tuple) is always truthy and never fires.
-Comparison asserts on NumPy/PyTorch arrays raise `ValueError` on ambiguity instead of failing
-cleanly. `assets/negative_space.py` (stdlib only, Python 3.10+) has `require()`, `expect()`,
-`unreachable()`, `bounded()`, `check_shape()` and `check_finite()` and avoids all of these; copy it
-into the project.
+Comparison asserts on multi-element arrays raise an ambiguity error instead of failing cleanly:
+`ValueError` from NumPy, `RuntimeError` from PyTorch. `assets/negative_space.py` (stdlib only,
+Python 3.10+) has `require()`, `expect()`, `unreachable()`, `bounded()`, `check_shape()` and
+`check_finite()`. They survive `-O` and cannot be written as a tuple; copy the file into the
+project. Array comparisons still need a reduction such as `(x == y).all()`.
 
 The one trap the helpers cannot hide: `require(x is not None)` checks at runtime but does not
 narrow the type, so pyright still reports `reportOptionalSubscript` on `x["id"]` one line later.
@@ -182,9 +190,21 @@ overlap with the NSP codes, is in `references/python.md`.
 | `references/rules.md` | Applying or justifying the ten rules; doing a full review pass. |
 | `references/python.md` | Writing the checks in Python: `assert` vs `require`, arrays, dataclasses, typing, pytest. |
 | `references/other-languages.md` | The target is C++, Rust, Zig, TypeScript, or Go. |
+| `references/sources.md` | Checking where a claim came from, or how closely its source was read. |
 | `assets/negative_space.py` | Project needs the helpers; copy, do not import from the skill. |
 | `assets/examples/` | `before.py` / `after.py`: one module unchecked and checked. `typing_before.py` / `typing_after.py`: checks a type checker rejects, and their fixes. |
 | `scripts/audit_negative_space.py` | Any hardening or review pass on existing code. |
 | `scripts/test_audit.py` | Changing the audit script; `python scripts/test_audit.py` needs no pytest. |
-| `scripts/test_types.py` | Changing any `.py` here; runs pyright strict on the skill and pins the fixture's rule IDs.; needs `pyright` and `typing_extensions`. |
+| `scripts/test_types.py` | Changing any `.py` here; runs pyright strict on the skill and pins the fixture's rule IDs; needs `pyright` and `typing_extensions`. |
+| `scripts/test_helpers.py` | Changing `negative_space.py` or `after.py`; needs pytest. |
+| `scripts/test_skill_structure.py` | Adding, renaming or removing a file here; needs pytest. |
+| `scripts/test_self_claims.py` | Changing this file, `pyproject.toml` or the CI commands; needs pytest, and skips a check whose tool is missing. |
 | `pyproject.toml` | The pyright / mypy / ruff settings the skill's own code passes; a starting point for a project. |
+
+## Extend this skill
+
+1. A new NSP code: add a flagged and a clean case to `scripts/test_audit.py` first, then the check, its `SEVERITY` entry and its docstring line. If it is an error, add it to the CI gate above; `scripts/test_self_claims.py` fails until you do. If ruff has an equivalent, add a row to `references/python.md`.
+2. A new or changed helper: test its limits in `scripts/test_helpers.py`, and give it a doctest.
+3. A new fact from a web page: add the page to `references/sources.md` with the date. A new fact about a tool: run it, and put the version and date beside the claim.
+4. A mistake found in use: add a case to `evals/evals.json`, then fix the text.
+5. Any change: add a `CHANGELOG.md` entry and set `metadata.version` to match.

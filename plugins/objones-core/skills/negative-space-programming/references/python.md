@@ -13,7 +13,8 @@ Consequences:
 - Rule 7 (assertions on in production) cannot be satisfied by `assert` in any code whose runtime
   flags you do not control, which includes every library you publish.
 - Any logic living inside an `assert` disappears in optimized mode. Never put a side effect there.
-- Some container base images and WSGI setups enable `PYTHONOPTIMIZE`; you will not get a warning.
+- The flag can be set outside your code, and you will not get a warning: `PYTHONOPTIMIZE` in a
+  container image, or `WSGIPythonOptimize 1` in mod_wsgi (its default is 0).
 
 Use `assert` for: test bodies (pytest rewrites it for good failure output), and cheap internal
 sanity checks whose disappearance is acceptable. Use `require()` for everything you actually want
@@ -42,9 +43,11 @@ crash handlers keep working.
 always truthy. It never fires. Python emits a `SyntaxWarning` for this (seen on Python 3.9, 3.10 and 3.14 on 2026-11-03 on macOS arm64), which is easy to
 miss in a noisy log. The audit script flags it as NSP002.
 
-**Array truthiness.** `assert x == y` on NumPy arrays or torch tensors raises
-`ValueError: The truth value of an array with more than one element is ambiguous`, so the check
-fails for the wrong reason. Use explicit reductions:
+**Array truthiness.** `assert x == y` on arrays with more than one element fails for the wrong
+reason. NumPy raises `ValueError: The truth value of an array with more than one element is
+ambiguous`. PyTorch raises `RuntimeError: Boolean value of Tensor with more than one value is
+ambiguous`, which `except ValueError` does not catch (torch 2.16.0, 2026-12-17). Use explicit
+reductions:
 
 ```python
 require(x.shape == y.shape, f"{x.shape} != {y.shape}")
@@ -53,7 +56,8 @@ require(bool(np.allclose(a, b, rtol=1e-5)), "arrays differ beyond tolerance")
 require(bool(torch.isfinite(loss)), f"loss went non-finite: {loss}")
 ```
 
-Wrap array predicates in `bool()` so a returned 0-d tensor cannot be silently truthy.
+`bool()` here is for the reader and the type checker. `require` already handles a 0-d tensor: a
+`False` one is falsy and fails the check.
 
 **`assert isinstance(...)` as a type narrower.** Type checkers accept it; `-O` deletes it, and the
 `None` it was guarding flows through. Use an explicit `if not isinstance(...): raise CheckFailed(...)`
@@ -88,7 +92,7 @@ Each row below is reproduced by `assets/examples/typing_before.py` and fixed in
 | `reportTypedDictNotRequiredAccess` | `state["key"]` on a `total=False` / `NotRequired` key | `expect(state.get("key"), msg)`; if a key is always set after some step, give that step its own TypedDict with the key required |
 | `reportGeneralTypeIssues`: "Expected mapping for dictionary unpack operator" | `{**x}` where `x` may be `None` | narrow first with `expect` |
 | `reportArgumentType`: TypedDict "not assignable to `dict[...]`" | a parameter annotated `dict` receiving a TypedDict (LangChain's `RunnableConfig` is a `total=False` TypedDict) | annotate the parameter with the TypedDict itself, or `Mapping[str, object]`. A TypedDict is not a `dict` to the checker, because a `dict` parameter could gain arbitrary keys. |
-| `reportPossiblyUnbound` (JSON output: `reportPossiblyUnboundVariable`) | using a loop variable after the loop, e.g. `require(attempt == MAX)` | bind it before the loop (`attempt = 0`); the check then also catches "ran zero times" |
+| `reportPossiblyUnboundVariable` | using a loop variable after the loop, e.g. `require(attempt == MAX)` | bind it before the loop (`attempt = 0`); the check then also catches "ran zero times" |
 | `reportUnnecessaryIsInstance` | `require(isinstance(arg, T))` where `arg: T` | delete it; check something the annotation cannot say (a range, a relationship, a length) |
 | `reportImplicitOverride` (opt-in) | a subclass method such as `visit_Assert` without `@override` | add `@override`, so renaming the base method makes the checker fail instead of silently orphaning yours |
 
@@ -112,7 +116,7 @@ so they cannot do NSP001, NSP003/NSP004 on `require` calls, NSP005, or NSP009.
 | NSP002 tuple assert | `F631` | on by default in ruff |
 | NSP004 compound check | `PT018` | `assert` only |
 | NSP006 bare except | `E722` | |
-| NSP007 swallowed exception | `S110`, `S112` | `pass` / `continue` bodies only, and by default only for bare or `Exception` handlers: `except ValueError: pass` was not flagged (ruff 0.17.3, 2026-11-03); `BLE001` flags `except Exception` itself |
+| NSP007 swallowed exception | `S110`, `S112` | `pass` / `continue` bodies only, and by default only for bare or `Exception` handlers: `except ValueError: pass` was not flagged (ruff 0.17.8, 2026-12-17); `BLE001` flags `except Exception` itself |
 | NSP008 plain assert | `S101` | ignore it in test files |
 | NSP009 stale `# nsp: ignore` | `RUF100` for `# noqa` | `RUF100` also flags a `# noqa: BLE001` when `BLE` is not selected: enable the rule or delete the comment |
 
@@ -145,8 +149,8 @@ what your own code can express; `require` for what crosses a boundary.
 
 Places where a wrong value is silent rather than loud, so they carry the highest assertion value:
 
-- **Dataset/collate**: batch shape, dtype, label range `require(0 <= y.min() and y.max() < n_classes)`,
-  and no NaNs in the inputs.
+- **Dataset/collate**: batch shape, dtype, label range (`require(y.min() >= 0)`, then
+  `require(y.max() < n_classes)`), and no NaNs in the inputs.
 - **Split construction**: no overlap between train/val/test (the threaded example in SKILL.md); assert
   it where the split is built and again where the loaders are constructed (a pair assertion).
 - **Forward pass**: `check_shape` on input and output, since a wrong broadcast changes the loss without
@@ -166,5 +170,7 @@ Places where a wrong value is silent rather than loud, so they carry the highest
   failures. Prefer catching `CheckFailed` explicitly when you mean a contract violation.
 - Test the negative space directly: for each `require`, a test that trips it. That is what turns a
   contract into a tested contract.
-- Do not run the test suite under `-O`. If CI does, the assertions in the tests themselves vanish and
-  every test passes.
+- Do not run the test suite under `-O`. Asserts in test files still fire, because pytest rewrites
+  them, but a plain `assert` in your own modules or in an unregistered test helper vanishes, so those
+  checks go untested. With `--assert=plain` nothing is rewritten and failing tests pass
+  (pytest 9.2.0, 2026-12-17).
