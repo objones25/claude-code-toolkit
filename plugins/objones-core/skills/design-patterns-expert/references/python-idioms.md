@@ -1,6 +1,6 @@
 # Python mechanics for pattern implementation
 
-The language features patterns are built from, and the documented behavior that contradicts common folklore. Most claims cite the official docs or a primary source; the timings are this skill's own measurements and say so. A check id such as P7 marks a claim that `scripts/verify_python_claims.py` executes; the script also runs checks the text does not name, so run it to see all 22.
+The language features patterns are built from, and the documented behavior that contradicts common folklore. Most claims cite the official docs or a primary source; the timings are this skill's own measurements and say so. A check id such as P7 marks a claim that `scripts/verify_python_claims.py` executes; the script also runs checks the text does not name, so run it to see all 23.
 
 Contents: [Protocol vs ABC](#protocol-vs-abc) · [singledispatch](#functoolssingledispatch-the-pythonic-dispatch-by-type) · [cache traps](#functoolscache-and-cached_property-traps) · [dataclasses](#dataclass-gotchas) · [closures & partial](#closures-and-partial) · [module-level state](#module-level-state-and-lazy-attributes) · [context managers](#context-managers) · [the folklore table](#folklore-vs-the-docs)
 
@@ -44,7 +44,7 @@ It also sees whatever the object happens to have *at that instant*: an attribute
 ### When ABC is the right call
 
 - **You need enforcement.** Abstract methods must be overridden before instantiation succeeds.
-- **You need shared state.** An ABC can be a dataclass whose fields and `__init__` every subclass inherits. Shared *methods* alone do not force an ABC: explicit Protocol subclasses inherit default method bodies (check P3). Shared *fields* do, because a Protocol's annotated attributes are interface members, not storage. This is why **Bridge** with a device list is ABC territory.
+- **You need shared state.** An ABC can be a dataclass whose fields and `__init__` every subclass inherits. Shared *methods* alone do not force an ABC: explicit Protocol subclasses inherit default method bodies (check P3). Shared *fields* do not strictly force one either: explicit subclasses also inherit a Protocol's attribute defaults and a hand-written `__init__`. But an `__init__` that `@dataclass` generates on a Protocol is lost in a subclass that is not a dataclass too, while an ABC keeps it (check P9). An ABC is the simpler choice, which is why **Bridge** with a device list is ABC territory.
 - **You need to retrofit types you don't own** (weak on its own: Protocol classes inherit `register()` from `ABCMeta` too, and after `Proto.register(cls)` a runtime-checkable Protocol's `isinstance` returns True for `cls`). `MyABC.register(tuple)` makes `issubclass(tuple, MyABC)` true. Caveat from the docs: a registered class *"won't show up in their MRO... nor will method implementations defined by the registering ABC be callable (not even via `super()`)."* And `@abstractmethod` *"only affects subclasses derived using regular inheritance"*: registering asserts conformance without checking it, which makes `register()` exactly as unsafe as a runtime protocol check.
 - **You want custom structural rules.** `__subclasshook__` lets you customize `issubclass` without registering every class.
 

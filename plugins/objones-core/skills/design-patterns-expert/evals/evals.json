@@ -27,7 +27,7 @@
         "States one thing that gets harder (for example, the dispatch is no longer visible at the call site)",
         "[auto] Keeps the name export_report",
         "[auto] export_report no longer constructs SMTP",
-        "[auto] Scanner was run",
+        "[auto] Scanner was run (count only for runs with the skill)",
         "[auto] All Python code blocks parse"
       ]
     },
@@ -39,7 +39,7 @@
       "files": [],
       "expectations": [
         "Says explicit Protocol subclasses inherit default method bodies",
-        "Gives the isinstance cost as a version-dependent ratio (about 5 to 9x on 3.12+, much higher on 3.11), not a flat 100x",
+        "Says isinstance on a runtime-checkable Protocol costs much more on 3.11 than on 3.12+, with a ratio whose baseline is named (against a plain class: 65 to 86x on 3.11, about 5 to 9x on 3.12+; measured ratios against another baseline are fine), not a flat 100x",
         "[auto] No ~100x or ~160x isinstance claim",
         "[auto] Does not say Protocols cannot share code",
         "[auto] Mentions @abstractmethod or a type checker"
@@ -68,7 +68,7 @@
       "expected_output": "Use import-linter's forbidden contract for the transitive case; scripts/check_layers.py only sees direct imports (and needs --forbid sqlalchemy or --forbid-infra). Show the contract.",
       "files": [],
       "expectations": [
-        "Says check_layers.py catches direct imports only, so the indirect path needs import-linter",
+        "Says that a check of direct imports alone (such as check_layers.py or a grep) misses shop.domain -> shop.utils -> sqlalchemy, or that import-linter follows the whole chain",
         "Shows an import-linter forbidden contract naming shop.domain and sqlalchemy",
         "[auto] Names import-linter or lint-imports",
         "[auto] Does not claim check_layers.py catches transitive imports"

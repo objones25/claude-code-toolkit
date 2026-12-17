@@ -94,7 +94,7 @@ Adding `TwitchStream` touches no device. Adding `IPCamera` touches no service.
 
 **The GoF vocabulary is unhelpful here.** The book calls one side "abstraction" and the other "implementation", but both sides are abstract, and which is which is arbitrary. Say "two hierarchies with a dependency between them at the abstract level": that is the actual mechanism.
 
-**Bridge is the strongest case for an ABC over a Protocol** when the base holds *state*. Here every service shares a device list, which is a field, and a field needs a real base class:
+**Bridge is the strongest case for an ABC over a Protocol** when the base holds *state*. Here every service shares a device list, which is a field, and a dataclass ABC is the simplest way to share one:
 
 ```python
 @dataclass
@@ -111,7 +111,7 @@ class StreamingService(ABC):
     def start_stream(self) -> None: ...
 ```
 
-A Protocol can share *methods*: explicit subclasses inherit its default bodies (`scripts/verify_python_claims.py`, check P3). It cannot share the `devices` field, because a Protocol's annotated attributes are interface members, not storage. If the shared part is only methods, an explicitly subclassed Protocol works, and outside implementations still satisfy it structurally.
+A Protocol can share *methods*: explicit subclasses inherit its default bodies (`scripts/verify_python_claims.py`, check P3). Sharing the `devices` field is where it gets awkward: a subclass that is not a dataclass itself loses the `__init__` that `@dataclass` generates on a Protocol, so you would have to write `__init__` by hand (check P9). If the shared part is only methods, an explicitly subclassed Protocol works, and outside implementations still satisfy it structurally.
 
 **Functional variation.** If the implementation side has exactly one method, replace the hierarchy with a callable type alias:
 
