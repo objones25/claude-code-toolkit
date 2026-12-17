@@ -4,7 +4,9 @@ Provides a real PostgreSQL per test session via testcontainers, and a per-test
 transaction that rolls back, so tests share the expensive container but never
 see each other's rows. Skips cleanly (with a reason) when Docker is unavailable.
 
-Requires: pip install "testcontainers[postgres]" "psycopg[binary]"
+Requires: pip install "testcontainers[postgres]>=4.15" "psycopg[binary]"
+(testcontainers.postgres is deprecated there and warns on import, which filterwarnings = error
+turns into a failure.)
 Verified here: the skip path. The live-container path needs Docker, which was not
 available when this template was written; run it once before relying on it.
 """
@@ -33,7 +35,7 @@ def postgres_url() -> Iterator[str]:
         pytest.skip("testcontainers not installed: pip install 'testcontainers[postgres]'")
     if not _docker_available():
         pytest.skip("Docker is not available; integration tests need a container runtime")
-    from testcontainers.postgres import PostgresContainer
+    from testcontainers.community.postgres import PostgresContainer
 
     with PostgresContainer(POSTGRES_IMAGE, driver=None) as container:
         yield container.get_connection_url()

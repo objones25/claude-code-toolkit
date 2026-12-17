@@ -10,8 +10,8 @@ assets/pytest-config.toml):
 Strict mode means only tests marked @pytest.mark.asyncio (or pytestmark) run on the
 asyncio plugin, so anyio-marked tests in the same suite are left to anyio's plugin.
 
-Verified against pytest 9.2.0, pytest-asyncio 1.4.1, anyio 4.16.0, Python 3.13
-(November 2026). references/async-testing.md explains each pattern.
+Verified against pytest 9.2.0, pytest-asyncio 1.5.0, anyio 4.16.0, Python 3.13
+(December 2026). references/async-testing.md explains each pattern.
 """
 
 from __future__ import annotations

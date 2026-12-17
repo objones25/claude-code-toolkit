@@ -92,6 +92,16 @@ def test_no_generated_name_escapes_the_base(tmp_path_factory, name):
     assert path.is_relative_to(base.resolve())
 
 
+def test_a_well_formed_name_that_links_outside_the_base_is_rejected(tmp_path):
+    """The name check cannot see this one; only resolving the path and comparing it does."""
+    base, outside = tmp_path / "base", tmp_path / "outside"
+    base.mkdir()
+    outside.mkdir()
+    (base / "link").symlink_to(outside)
+    with pytest.raises(RejectedInput, match="escapes base"):
+        safe_child(base, "link")
+
+
 # 2. SQL injection: payloads are data, so the table is untouched and nothing matches.
 @pytest.fixture
 def db():
