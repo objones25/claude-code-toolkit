@@ -19,4 +19,6 @@ class RMSNorm(nn.Module):
         self.weight = nn.Parameter(torch.ones(dim))
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return x / (x.pow(2).mean(-1, keepdim=True).sqrt() + self.eps) * self.weight
+        dtype = x.dtype
+        x = x.float()
+        return (x / (x.pow(2).mean(-1, keepdim=True).sqrt() + self.eps)).to(dtype) * self.weight

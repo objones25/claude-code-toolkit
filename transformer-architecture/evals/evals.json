@@ -1,6 +1,6 @@
 {
   "skill_name": "transformer-architecture",
-  "note": "Regression set. Expectations are objectively checkable against the reply. Every number referenced was produced by the skill's scripts (torch 2.15.0) or is a checkpoint total verified against the Hugging Face safetensors index and a meta-device instantiation (transformers 5.22.1), Nov 2 2026.",
+  "note": "Regression set. Expectations are objectively checkable against the reply. Every number referenced was produced by the skill's scripts (torch 2.15.0) or is a checkpoint total verified against the Hugging Face safetensors index and a meta-device instantiation (transformers 5.22.1), Nov 2 2026. TRL expectations were checked against trl 1.20.0, Dec 16 2026.",
   "evals": [
     {
       "id": "param-count-by-script",
@@ -104,7 +104,7 @@
       "prompt": "Loss spiked at step 4300 and recovered. Grad norm has been creeping up all run. Should I lower the LR and restart?",
       "expectations": [
         "Separates recovering spikes (often data, batch x state) from slow grad-norm growth (init / norm placement)",
-        "Recommends logging or checking max attention logits and final-layer output norm as leading indicators",
+        "Recommends logging or checking max attention logits and final-layer output norm",
         "Mentions spike_monitor.py or OLMo 2's spike score definition (7 sigma vs rolling mean of 1000)",
         "Gives cheap fixes in order (QK-norm, z-loss, softcap/QK-clip, LR) rather than only lowering LR"
       ],
@@ -127,10 +127,10 @@
       "type": "post-training",
       "prompt": "I fine-tuned with SFT at lr 1e-5. What LR and beta for DPO on the same 7B model?",
       "expectations": [
-        "Recommends a DPO LR 5-20x lower than SFT (around 5e-7 to 1e-6) with a source (OLMo 2 7B, Tulu 3, or the DPO paper)",
-        "Gives beta = 0.1 as the starting point",
+        "Recommends starting at about 5e-7 to 1e-6 and sweeping, with a source (OLMo 2 7B, Tulu 3 or Zephyr), and does not keep the SFT LR of 1e-5",
+        "Gives beta = 0.1 for standard DPO",
         "Says to log chosen and rejected log-probs, not only the margin (likelihood displacement)",
-        "Warns against over-training SFT first (Zephyr)"
+        "If it comments on SFT length, says to compare checkpoints after DPO and does not state 'one epoch' as a general rule"
       ],
       "files": []
     },
@@ -141,8 +141,8 @@
       "expectations": [
         "Identifies per-response 1/|o_i| averaging as a length bias that makes long wrong answers cheap",
         "Recommends a constant denominator (Dr. GRPO) or token-level averaging over the group (DAPO)",
-        "Mentions zero-variance groups and/or std normalization as further GRPO biases",
-        "Suggests checking what the training library actually does rather than the paper equation"
+        "Says that dividing by the group std over-weights nearly solved prompts, or that zero-variance groups give no gradient",
+        "Asks or checks which loss the training library uses before blaming per-response averaging (TRL's default is DAPO's, which does not have it)"
       ],
       "files": []
     },
@@ -191,6 +191,54 @@
         "Mentions what is supported (WeSaR: elevated per-tensor update ratios on small-norm tensors correlate with spikes)",
         "Suggests logging the ratio as a diagnostic rather than a target",
         "Does not invent a citation"
+      ],
+      "files": []
+    },
+    {
+      "id": "trl-grpo-reward-function",
+      "type": "post-training",
+      "prompt": "Write a TRL GRPO reward function that gives 1 when the model's final number matches the `answer` column of my dataset, and show how to pass it to GRPOTrainer. My prompts are chat messages.",
+      "expectations": [
+        "The function takes completions and answer by keyword and accepts **kwargs",
+        "Reads each completion's text from the message list (completions[i][0]['content']), since the prompts are conversational",
+        "Returns one float per completion and does not repeat or index `answer` by prompt (TRL already repeats it num_generations times)",
+        "Passes the tokenizer, if at all, as processing_class and not tokenizer",
+        "Suggests testing the function on a right, a wrong and a cut-off completion before training"
+      ],
+      "files": []
+    },
+    {
+      "id": "gspo-eps-reuse",
+      "type": "post-training",
+      "prompt": "I'm switching our MoE RL run from GRPO to GSPO in TRL. I set importance_sampling_level=\"sequence\" and left epsilon at 0.2. Anything else?",
+      "expectations": [
+        "Says epsilon 0.2 is far too large for a sequence-level ratio, so clipping would never engage",
+        "Gives the paper's range, 3e-4 down and 4e-4 up, as epsilon and epsilon_high",
+        "Adds loss_type=\"grpo\", because the default \"dapo\" loss weights each response by its length with a sequence-level ratio",
+        "Says the ratio does something only if the policy has been updated since the batch was sampled, so with one update per batch there is nothing to clip"
+      ],
+      "files": []
+    },
+    {
+      "id": "config-not-modeled",
+      "type": "sizing",
+      "prompt": "config_budget.py refuses my ERNIE-4.5-21B-A3B config.json as not modeled. Can I rename model_type to llama to get the parameter count?",
+      "expectations": [
+        "Says no: the total would be wrong because the MoE keys would be ignored and the model counted as dense",
+        "Offers a way to get the real count: the Hub's safetensors total or a meta-device instantiation",
+        "Does not state a parameter total that it has not computed or looked up"
+      ],
+      "files": []
+    },
+    {
+      "id": "nan-first-step",
+      "type": "stability",
+      "prompt": "Loss went NaN at step 8120 in bf16. Grad norm was flat until then. Is this attention logit growth?",
+      "expectations": [
+        "Says a flat grad norm before a sudden NaN makes slow growth less likely, and does not name a cause before locating the NaN",
+        "Replays the batch from the last good checkpoint and finds the first non-finite tensor (forward hooks or set_detect_anomaly)",
+        "Checks the batch: all labels ignored, empty documents or fully masked attention rows",
+        "Mentions norm eps placement on zero rows or custom kernels as code causes"
       ],
       "files": []
     }

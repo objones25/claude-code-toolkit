@@ -16,7 +16,7 @@ Length bias (gradient per token at ratio 1, one short and one long wrong answer)
   [PASS] dapo: every token weighted the same  +0.00909 vs +0.00909
 ```
 
-Common PPO libraries are length-normalized too: OpenRLHF averages per response, trl and verl per batch, and Dr. GRPO counts both as biased [§3.1, Table 2, Listing 1]. Check what your trainer does, not what the paper's equation says.
+Check what your trainer does, not what the paper's equation says. In TRL 1.20.0 it is `loss_type`: the default `"dapo"` already weights tokens equally, `"grpo"` is the per-response average described here, and Dr. GRPO is `loss_type="dr_grpo", scale_rewards="none"`. If the run already uses `"dapo"`, per-response averaging is not the cause, so look at the two items below and at the reward. Dr. GRPO's survey of early-2025 libraries found length normalization in OpenRLHF (per response) and in trl and verl (per batch) [§3.1, Table 2, Listing 1].
 
 ## Two more things to look at in the same run
 

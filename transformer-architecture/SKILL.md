@@ -1,10 +1,11 @@
 ---
 name: transformer-architecture
 description: "Design, size, implement and debug decoder-only transformer LLMs. Use when choosing a config or optimizer, computing parameters, FLOPs, KV cache or VRAM, writing or fixing RoPE, GQA, MLA or KV-cache code, or setting up pretraining, SFT, DPO or GRPO. Triggers: \"how big should I make this\", \"should this be an MoE\", \"why is my loss spiking\", \"garbage after the first token\", \"why do my GRPO answers keep getting longer\". Not for prompting or calling an LLM, or PyTorch outside a transformer (pytorch)."
-compatibility: Scripts need Python 3.10+ and torch (tested on 2.15.0, CPU, machine not recorded; 182 tests passed on 2026-11-03 on macOS arm64; torch.optim.Muon checked on 2.15). residual_probe.py --model also needs transformers. Run pytest from the skill root to re-check scripts, presets and the claims tied to the reference table.
+compatibility: Scripts need Python 3.10+ and torch (tested on 2.15.0, CPU; 249 tests passed on 2026-12-16 on macOS arm64; torch.optim.Muon checked on 2.15). The TRL snippets were run on trl 1.20.0 (CPU). residual_probe.py --model also needs transformers. Run pytest from the skill root to re-check scripts, presets and the claims tied to the reference table.
 metadata:
-  version: 1.2.2
-  verified-against: "torch 2.15.0, transformers 5.22.1"
+  version: 1.3.0
+  verified-against: "torch 2.15.0, transformers 5.27.1, trl 1.20.0"
+  test-command: "uv run --no-project --with torch --with transformers --with pytest python -m pytest tests -q"
 ---
 
 # Transformer architecture
@@ -26,7 +27,7 @@ matters, but it goes on top of real output, not instead of it.
    in prose. `[inference]` marks synthesis no source states.
 2. Library facts (torch, transformers, PyTorch's Muon) come from the installed
    package (`inspect.signature`, `inspect.getsource`) or current docs, not memory.
-   This version was checked against torch 2.15.0 and transformers 5.22.1.
+   This version was checked against torch 2.15.0, transformers 5.27.1 and trl 1.20.0.
 3. When sources disagree, say so and say which one you follow; the known
    disagreements are listed at the end of `references/stability.md`. Lab papers
    benchmarking their own models are self-reports; prefer single-variable
@@ -119,10 +120,13 @@ shipping consensus, FLOPs per token, KV cache per token and at batch, optimizer
 and activation memory, GPU-hours, the Chinchilla comparison, and a validator
 that flags anything outside the observed range. `--show-work` prints the
 arithmetic so it can be checked by hand. `--preset <name>` loads a real model
-for comparison; `--from-hf-config` reads a `config.json`.
+for comparison; `--from-hf-config` reads a `config.json`. It refuses architectures
+it was not checked on. If it refuses, count on PyTorch's meta device or read the Hub's
+safetensors total; don't force the numbers through. Vision towers and
+multi-token-prediction layers are not counted, and the output says so.
 
-The self-test reproduces every preset's checkpoint total exactly (dense, MoE and
-MLA), and checks each lab's published active count against three counting
+The self-test reproduces 13 checkpoint totals exactly (dense, MoE and MLA; the tests
+cover the other two presets), and checks each lab's published active count against three counting
 conventions. Excerpt:
 
 ```
@@ -185,7 +189,8 @@ against your version:
 ```bash
 python scripts/reference_block.py --verify   # RoPE relative-distance, GQA layout,
                                              # cache == full forward, causality, init,
-                                             # QK-norm, z-loss, and 6 bug detectors
+                                             # QK-norm, z-loss, and 6 bug detectors;
+                                             # RoPE is also held to HF Llama's layout
 python scripts/reference_block.py --verify --impl my_impl.py   # same tests on YOUR
                                              # apply_rope / repeat_kv / RMSNorm
 python scripts/reference_block.py --shapes   # every tensor shape on one toy example
@@ -212,11 +217,13 @@ RoPE pairing both train perfectly well and only fail at a boundary. When
 reporting a bug, say which kind it is. A reviewer who calls a relabelling a
 quality regression has cost the reader a day.
 
-For MoE layers, MLA, gated attention, sinks and sliding windows, the same job is
-done by `scripts/modern_blocks.py --verify` (sparse dispatch against a dense
+For MoE layers, MLA, gated attention, sinks and sliding windows,
+`scripts/modern_blocks.py --verify` tests its own reference versions (sparse dispatch against a dense
 oracle, absorbed MLA decode against the full forward, bias-based balancing, and
 four bug detectors: `--bug moe-bias-in-weights`, `mla-rope-on-latent`,
-`moe-topk-renorm-mismatch`, `sink-added-to-logits`). Test decode against forward
+`moe-topk-renorm-mismatch`, `sink-added-to-logits`). It has no `--impl`, so copy the
+test you need into your own suite. DeepSeek-V2/V3 checkpoints use interleaved RoPE,
+unlike Llama's. Test decode against forward
 for every attention variant you port; training never exercises the decode path.
 
 `references/components.md` has the reasoning behind each component, the
@@ -234,35 +241,39 @@ guessing. The common ones:
 - **Spikes that recover.** Usually a batch interacting with parameter state,
   not bad data alone. PaLM's mitigation is to restart 100 steps back and skip
   200 to 500 batches.
-- **Spikes that do not recover.** Attention logit growth. Wortsman et al. found
-  every run above 1e4 attention logits diverged. QK-norm, logit softcapping, or
-  a lower LR.
-- **NaN in bf16.** Not a range problem, since bf16 has fp32's exponent range.
-  Activation magnitude runaway, which is a norm-placement and init question.
+- **Spikes that do not recover.** Suspect attention logit growth. Act when the max
+  logit climbs past about 1,000; in Wortsman et al. every run above 1e4 had diverged.
+  QK-norm (QK-clip for MLA), logit softcapping, or a lower LR.
+- **NaN.** Find the first bad step, then the first bad tensor, before naming a cause:
+  a batch with no labels, a fully masked row, norm eps, or runaway growth. Steps in
+  `references/stability.md`, "Finding the source of a NaN".
 - **Garbage after the first generated token.** The KV cache causal mask.
 
 Log the leading indicators, not just loss and grad norm, which are both late.
 Chameleon found final-layer output-norm growth strongly correlated with later
-divergence, in runs whose divergences appeared as late as 20-30% into training.
-`scripts/spike_monitor.py <log>` reads a CSV or JSONL log and reports OLMo 2's
-spike score (values 7 sigma from the rolling mean of the previous 1,000), slow
-grad-norm growth, attention logits past 1e4, and output-norm growth. Early in a
+divergence, in mixed-modal runs that diverged as late as 20-30% into training.
+`scripts/spike_monitor.py <log>` reads a CSV or JSONL log and reports NaNs, OLMo 2's
+spike score (values 7 sigma from the rolling mean of the previous 1,000), loss that
+rose and stayed up, slow grad-norm growth, attention logits past 1,000, and
+output-norm growth. It knows the columns `loss`, `grad_norm`, `max_attn_logit` and
+`output_norm`, and says which of them it checked. Early in a
 run use `--window 200`: the default window still contains the loss decay and
 misses real spikes (`examples/04-loss-spike-triage.md`).
 
 ## SFT, DPO and RL
 
-`references/post-training.md` has the recipes; `scripts/post_training_losses.py`
+`references/post-training.md` has the recipes, and how to call TRL's SFT, DPO and GRPO
+trainers, including what a GRPO reward function receives; `scripts/post_training_losses.py`
 implements each loss next to the property that distinguishes it. The things that
 come up every time:
 
-- **DPO learning rates are 5 to 20 times lower than SFT** at the same scale.
-  OLMo 2 7B: SFT 1e-5, DPO 1e-6. Tulu 3 8B: 5e-6 and 5e-7. This is the most
-  common thing to get wrong.
-- **`beta = 0.1`** is the near-universal starting point.
-- **Do not over-train SFT first.** Zephyr found 1 SFT epoch then 3 DPO epochs
-  optimal, and that more SFT epochs caused a DPO regression. Skipping SFT
-  entirely gave MT-Bench 4.76 versus 7.00.
+- **DPO learning rates are usually 6 to 40 times lower than SFT** for the same model.
+  Tulu 3 8B: 5e-6 and 5e-7. Start at 5e-7 to 1e-6 and sweep.
+- **`beta = 0.1`** is the usual start for standard DPO. Length-normalized DPO needs a
+  larger one (Tulu 3 uses 5).
+- **Choose the SFT length by the score after the next stage.** Zephyr found 1 SFT
+  epoch then 3 DPO epochs optimal; later preprints are mixed. Skipping SFT entirely
+  gave MT-Bench 4.76 versus 7.00.
 - **Log both raw logprobs, not just the margin.** The chosen response's
   log-probability routinely falls during DPO while the margin looks healthy.
   This is likelihood displacement and it has driven a safety-tuned model's
@@ -271,11 +282,10 @@ come up every time:
 - **GRPO's loss normalization is a design choice, not a detail.** Averaging each
   response's tokens by its own length makes long wrong answers cheap (length grows,
   accuracy does not); dividing advantages by the group std over-weights near-solved
-  prompts. Dr. GRPO and DAPO fix these; GSPO moves the ratio to the sequence level
-  for MoE stability. Check what your library does (`examples/05-grpo-answers-getting-longer.md`).
+  prompts. Dr. GRPO changes both; DAPO changes the first and keeps the std; GSPO moves the ratio to the sequence level
+  for MoE stability. Check what your library does: TRL's GRPO defaults to DAPO's loss (`examples/05-grpo-answers-getting-longer.md`).
 
-Preference tuning does not add knowledge. If the model is factually wrong, the
-SFT data is wrong.
+Preference tuning does not add knowledge. Factual errors point to the SFT data.
 
 ## Presenting the answer
 
@@ -284,17 +294,12 @@ script, then the reasoning. Not the reverse.
 
 Name the two or three choices that are actually load-bearing and say what would
 change them. Most of a config is convention; a few numbers carry the design.
-Being explicit about which is which is the difference between a recommendation
-and a list.
 
-Show the arithmetic for anything a reader might want to check. `--show-work`
-exists for this.
+Show the arithmetic a reader might want to check (`--show-work`).
 
 Keep the numbers consistent across the whole answer. If tokens-per-parameter
 appears in two places, both must be for the same config, and both must match
-what the script printed. Two different values for the same quantity, or a
-number that contradicts the config you just recommended, undoes the credibility
-that computing it bought.
+what the script printed.
 
 Say when something is genuinely unsettled. `d_ff/d_model` has no consensus
 value, AdamW epsilon spans seven orders of magnitude in the literature, and

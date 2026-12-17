@@ -20,7 +20,8 @@ Notation used everywhere:
 
 Sources (equations checked against the papers' text, Nov 2026): DPO [2305.18290 Eq. 7],
 IPO [2310.12036], SimPO [2405.14734], GRPO [2402.03300 Eq. 3], Dr. GRPO [2503.20783 §3.2],
-DAPO [2503.14476 Eq. 10; eps_low 0.2, eps_high 0.28 in §4.1], GSPO [2507.18071 Eqs. 5-7],
+DAPO [2503.14476 Eq. 10, dynamic sampling Eq. 11; eps_low 0.2, eps_high 0.28 in §4.1],
+GSPO [2507.18071 Eqs. 5-7; clip range 3e-4 / 4e-4 in §5.1],
 k3 estimator (Schulman, "Approximating KL divergence", 2020, as used by GRPO Eq. 4).
 """
 
@@ -65,21 +66,28 @@ def simpo_loss(pc, pr, len_c, len_r, beta: float, gamma: float):
 def group_advantages(R: torch.Tensor, normalize_std: bool = True, eps: float = 1e-6) -> torch.Tensor:
     """(G,) -> (G,). GRPO divides by the group std; Dr. GRPO does not (std reweights prompts by
     difficulty: groups that are almost all right or all wrong get the largest weight)."""
+    if R.numel() < 2:
+        raise ValueError("a group needs at least 2 responses: an advantage is relative to the group mean")
     A = R - R.mean()
     return A / (R.std() + eps) if normalize_std else A
 
 
 def keep_group(R: torch.Tensor) -> bool:
     """DAPO dynamic sampling: drop groups where every response got the same reward,
-    because their advantages are all zero and they contribute no gradient."""
+    because their advantages are all zero and they contribute no gradient. DAPO states the rule on
+    correctness (0 < correct < G), so pass the 0/1 scores here, before any length penalty is added."""
     return bool(R.max() > R.min())
 
 
 def k3_kl(logp: torch.Tensor, ref_logp: torch.Tensor) -> torch.Tensor:
     """Per-token estimator of KL(pi || ref) from samples of pi: ratio - log ratio - 1 with
-    ratio = ref/pi. Non-negative for every sample and unbiased when the samples come from
-    the current policy pi. With samples from an older policy its gradient is biased;
-    DeepSeek-V3.2 multiplies it by the importance ratio pi/pi_old to correct this."""
+    ratio = ref/pi. Non-negative for every sample, and its value is unbiased when the samples come
+    from the current policy pi.
+
+    Its gradient, used as a loss on those samples, is that of the other direction, KL(ref || pi)
+    (tests/test_post_training_losses.py shows it exactly). So it is right for logging KL(pi || ref),
+    and as a penalty it still pulls pi towards ref, with the forward KL's pull. With samples from an
+    older policy there is a second bias, which DeepSeek-V3.2 corrects with the ratio pi/pi_old."""
     log_ratio = ref_logp - logp
     return log_ratio.exp() - log_ratio - 1
 
@@ -88,7 +96,7 @@ def _clipped(ratio, A, lo, hi):
     return torch.minimum(ratio * A, ratio.clamp(1 - lo, 1 + hi) * A)
 
 
-def policy_loss(logp, old_logp, A, mask, variant: str = "grpo", eps: float = 0.2,
+def policy_loss(logp, old_logp, A, mask, variant: str = "grpo", eps: float | None = None,
                 eps_high: float | None = None, max_tokens: int | None = None) -> torch.Tensor:
     """
     Negative surrogate objective for one group. A is (G,), broadcast to every token.
@@ -98,10 +106,23 @@ def policy_loss(logp, old_logp, A, mask, variant: str = "grpo", eps: float = 0.2
     dapo     (1/sum_i |o_i|) sum_i sum_t clip(r_it) A_i         every token weighted equally,
              with eps_low / eps_high ("clip-higher")
     gspo     (1/G) sum_i clip(s_i) A_i,  s_i = exp(mean_t log r_it)   sequence-level ratio
+
+    eps defaults to 0.2 except for gspo, which needs its own: a sequence ratio stays much closer to
+    1 than a token ratio (the paper uses 3e-4 down, 4e-4 up), so 0.2 would never clip.
+    dr_grpo needs max_tokens, the generation budget. The batch's padded width is not a constant.
     """
+    if variant == "dr_grpo" and max_tokens is None:
+        raise ValueError("dr_grpo needs max_tokens, the constant generation budget")
+    if eps is None:
+        if variant == "gspo":
+            raise ValueError("gspo needs eps: its clip range is far below 0.2 (3e-4 / 4e-4 in the paper)")
+        eps = 0.2
+    lengths = mask.sum(-1)
+    if (lengths == 0).any():
+        raise ValueError("empty response in the group: its length-normalized loss is 0/0")
+    old_logp, A = old_logp.detach(), A.detach()
     log_r = (logp - old_logp) * mask
     A_tok = A[:, None].expand_as(logp)
-    lengths = mask.sum(-1)
     if variant == "gspo":
         s = (log_r.sum(-1) / lengths).exp()                                # (G,)
         return -_clipped(s, A, eps, eps if eps_high is None else eps_high).mean()
@@ -110,7 +131,7 @@ def policy_loss(logp, old_logp, A, mask, variant: str = "grpo", eps: float = 0.2
     if variant == "grpo":
         return -(per_tok.sum(-1) / lengths).mean()
     if variant == "dr_grpo":
-        return -(per_tok.sum(-1) / (max_tokens or mask.shape[-1])).mean()
+        return -(per_tok.sum(-1) / max_tokens).mean()
     if variant == "dapo":
         return -per_tok.sum() / lengths.sum()
     raise ValueError(variant)
@@ -249,9 +270,10 @@ GRPO averages each response's token losses by that response's own length, 1/|o_i
 answer (A < 0), every token's push-down is divided by |o_i|, so a 1000-token wrong answer is
 penalized per token 10x less than a 100-token one. The policy learns that being wrong at length
 is cheap, and responses grow without getting more correct. Dr. GRPO divides by a constant (the
-generation budget); DAPO divides by the total tokens in the group. Common PPO libraries are
-length-normalized too (OpenRLHF per response, trl and verl per batch), which Dr. GRPO also
-counts as biased [Dr. GRPO §3.1, Table 2, Listing 1].""",
+generation budget); DAPO divides by the total tokens in the group. Dr. GRPO also counts PPO losses
+that divide by length as biased, per response (OpenRLHF) or per batch (trl, verl), as those
+libraries stood in early 2025 [Dr. GRPO §3.1, Table 2, Listing 1]. trl's GRPOTrainer (1.20.0)
+now defaults to loss_type="dapo"; "grpo" there has the bias, "dr_grpo" does not.""",
     "grpo-std-bias": """
 Dividing advantages by the group's reward std reweights prompts. With 0/1 rewards, a group that is
 7/8 right has a small std, so its one wrong answer gets |A| = 2.47 while a 4/8 group's answers get

@@ -1,6 +1,6 @@
 # Hugging Face config.json files
 
-Copied from each model's Hub repo on 2026-11-02. `auto_map` and `quantization_config` were removed (they only affect loading); `_name_or_path` was added so reports name the model. Everything else is verbatim.
+Copied from each model's Hub repo on 2026-11-02. `auto_map` and `quantization_config` were removed (they only affect loading); `_name_or_path` was added so reports name the model. `transformers_version` was removed too. The other values are unchanged; eight of the nine files were compared with the Hub again on 2026-12-15 (Gemma 3 needs a login).
 
 Each file's total parameter count was checked three ways: the repo's `model.safetensors.index.json` `total_size` divided by bytes per parameter, instantiating the config on PyTorch's meta device with transformers 5.22.1 (`AutoModelForCausalLM.from_config` under `torch.device("meta")`), and `config_budget.py --from-hf-config`. All three agree exactly. DeepSeek-V3 ships FP8 weights with scale tensors, so its total comes from the meta-device count only, and it excludes the multi-token-prediction module, as the Transformers implementation does.
 

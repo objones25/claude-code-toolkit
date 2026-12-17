@@ -71,7 +71,7 @@ and Phi-3-mini untie. Follow the convention of the family you are copying.
 
 | Choice | Default | Why |
 |---|---|---|
-| Normalization | RMSNorm, eps 1e-5 or 1e-6 | Same convergence, 7-64% faster, fewer parameters |
+| Normalization | RMSNorm, eps 1e-5 or 1e-6 | Same convergence, 7-9% faster in the paper's Transformer tests, fewer parameters |
 | Placement | pre-norm | Trains without warmup; post-norm needs it |
 | Position | RoPE | Relative distance exactly inside the QK dot product, zero parameters |
 | MLP | SwiGLU, no bias | With GEGLU, best log-perplexity at matched parameters, and best on most (not all) fine-tuning tasks in Shazeer 2020 |
@@ -82,7 +82,7 @@ and Phi-3-mini untie. Follow the convention of the family you are copying.
 | Optimizer | AdamW, betas (0.9, 0.95), grad clip 1.0, wd 0.1 excluding embeddings | Excluding embeddings cut OLMo 2's spike score from 0.16 to 0.092. Muon for 2D weights (AdamW for the rest) is a shipping alternative; refit the LR |
 | Schedule | WSD, ~10% of steps in decay | Same quality as cosine without pre-committing a token budget |
 
-Above roughly a billion parameters, add QK-norm. Per head (Qwen3, Gemma 3) it
+Above roughly a billion parameters, add QK-norm (it does not fit MLA; use QK-clip there). Per head (Qwen3, Gemma 3) it
 costs `2*head_dim` parameters per layer; over the full projection (OLMo 2, OLMoE)
 it costs `n_heads*head_dim + n_kv_heads*head_dim`. Either is cheap insurance against the
 attention logit growth that ends runs, but not the only one: DeepSeek-V3 reports

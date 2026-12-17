@@ -10,6 +10,7 @@ disagreements are collected at the end and they are real, not noise.
 ## Contents
 
 - [Symptom to cause](#symptom-to-cause)
+- [Finding the source of a NaN](#finding-the-source-of-a-nan)
 - [Norm placement](#norm-placement)
 - [Initialization](#initialization)
 - [Attention logit growth](#attention-logit-growth-qk-norm-and-softcapping)
@@ -30,13 +31,28 @@ disagreements are collected at the end and they are real, not noise.
 | Loss spikes that recover | Data batch interacting with parameter state; repeated n-grams | [Data](#data-as-a-spike-cause) |
 | Loss spikes that do not recover | Attention logit growth; LR too high for scale | [QK-norm](#attention-logit-growth-qk-norm-and-softcapping) |
 | NaN in fp16, fine in bf16 | Gradient underflow, loss scaler crashed to 0 | [Optimizer](#optimizer-settings) |
-| NaN in bf16 | Activation magnitude runaway, not a range problem | [Norm placement](#norm-placement) |
+| NaN in bf16 | Unknown until you find the first bad tensor: a bad batch, a fully masked row, norm eps, or runaway growth | [Finding the source of a NaN](#finding-the-source-of-a-nan) |
 | Grad norm collapses toward 0 | AdamW eps too large relative to grad RMS | [Optimizer](#optimizer-settings) |
 | Loss flat at ln(vocab) | Nothing is learning: check gradient flow, tying, LR | run `reference_block.py --verify` |
 | Val loss diverges from train early | Overfitting, or too few tokens per parameter | Chinchilla check in `config_budget.py` |
 | Later layers near-identity | Too deep for the width at this budget | run `scripts/residual_probe.py` |
 | Attention collapses to one-hot | Entropy collapse; entropy is bounded below by the logits' spectral norm | [QK-norm](#attention-logit-growth-qk-norm-and-softcapping) |
 | Needs warmup or immediately diverges | Post-norm placement | [Norm placement](#norm-placement) |
+
+## Finding the source of a NaN
+
+A NaN spreads through the whole model within one step, so the loss tells you nothing about where it began. Work from the first bad value outwards. The order below is this skill's, cheapest check first [inference]; the behavior was run on torch 2.15.0.
+
+1. **Find the first bad step.** `scripts/spike_monitor.py <log>` reports the first non-finite value in each column. If grad norm went bad a step before the loss, the backward pass produced it. Clipping doesn't contain a NaN: `clip_grad_norm_` with one NaN gradient turns every gradient into NaN. Pass `error_if_nonfinite=True` to stop at that step instead.
+2. **Find the first bad tensor.** Reload the last good checkpoint and replay that batch.
+   - Forward: register a forward hook on every module that tests `torch.isfinite(t).all()` for each tensor `t` in the output, and take the first name that fails. Hugging Face modules often return a tuple or a `ModelOutput`, on which `torch.isfinite(output)` raises a `TypeError`.
+   - Backward: wrap the step in `torch.autograd.set_detect_anomaly(True)`. It names the operation (`Function 'SqrtBackward0' returned nan values`) and prints the forward line that created it. It is slow, so use it for the replay only.
+3. **Check the batch.** A batch whose labels are all -100 makes `F.cross_entropy` return NaN, because it divides by zero tokens. Look for empty documents and fully masked rows.
+4. **Check the usual code causes.**
+   - A fully masked attention row: `masked_fill(-inf)` then `softmax` gives a NaN row. `F.scaled_dot_product_attention` returned zeros for the same row on CPU, so the bug can appear when you switch to hand-written attention.
+   - RMSNorm with eps outside the square root, on an all-zero row: the forward pass is fine and the gradient is NaN (`components.md`).
+   - Custom kernels and losses: `log(0)`, `0/0`, `sqrt` at 0.
+5. **Then suspect growth.** If the values climbed for many steps before the NaN, it is a stability problem: look at the max attention logit and the output norm, and go to [QK-norm](#attention-logit-growth-qk-norm-and-softcapping) or [Norm placement](#norm-placement). bf16 has fp32's exponent range, so a plain overflow needs values near 3e38. Chameleon still ties its divergences to norms leaving bf16's "effective representation range" (its runs were mixed-modal).
 
 ## Norm placement
 
@@ -54,17 +70,17 @@ gradients are well-behaved at init, so it trains without warmup.
 The catch is that "well-behaved at initialization" is an init-time result, and
 the problem shows up later. Because nothing renormalizes the residual stream
 between blocks, its variance grows with depth, and Kim et al. (2025, "Peri-LN")
-show this growth can be exponential in pre-norm and persists through training,
-producing activations that in their runs exceeded fp16 range. In their 1.5B
-runs, pre-norm showed early instability across seeds that lowering the learning
-rate did not fix.
+show this growth can be exponential in pre-norm and persists through training.
+They also saw pre-norm gradient spikes "regardless of the learning rate setting",
+mostly early in training [App. C.3], and 2 of their 5 pre-norm seeds at 400M
+diverged [Table 7].
 
 Three responses in shipping models:
 
 | Scheme | Form | Used by |
 |---|---|---|
 | pre-norm | `x + f(N(x))` | Llama, Mistral, Qwen |
-| peri-LN | `x + N(f(N(x)))` | Gemma 2 and 3 ("we use RMSNorm to normalize the input and output of each sub-layer") |
+| peri-LN | `x + N(f(N(x)))` | Gemma 2 and 3 (RMSNorm on the input and output of each sub-layer) |
 | reordered norm | `x + N(f(x))` | OLMo 2, Chameleon, following Swin |
 
 OLMo 2 reports that reordered norm alone and QK-norm alone each helped little,
@@ -95,7 +111,9 @@ same `1/sqrt(2L)` scaling on its output layer.
 scaled output projections by `1/sqrt(2 * d_model * layer_idx)`, making later
 layers smaller. OLMo 2 found this *worse*: it produced faster spike growth, and
 switching to a flat `N(0, 0.02^2)` with no depth scaling at all dropped their
-spike score from 0.40 to 0.03. This contradicts the general intuition that
+gradient-norm spike score from 0.40 to 0.03. That ablation shortened the warmup on
+purpose, to make spikes appear quickly, and the new init converged slightly slower.
+This contradicts the general intuition that
 deeper layers need smaller init. Treat depth-scaled init as a knob to test, not
 a law.
 
@@ -138,8 +156,10 @@ Wortsman et al. (2023) reproduced it at small scale by pushing the learning
 rate, which is the useful finding: the LR at which a model diverges shrinks as
 scale grows, so what looks like a large-model-only problem can be studied on a
 small one (their paper studies slow divergence, not fast loss spikes). Their
-concrete threshold: every run with attention logits above 1e4
-diverged.
+concrete number: every run with attention logits above 1e4 diverged. That is where
+their runs were already lost, so don't wait for it. Kimi K2 saw logits pass 1,000 in a
+9B-active Muon run and says values at that level "usually result in instability".
+`spike_monitor.py` warns at 1,000 by default (`--logit-limit`).
 
 Two fixes, and they are complementary rather than competing:
 
@@ -151,7 +171,9 @@ parameters per layer; or over the whole projection (OLMo 2, OLMoE), gains of siz
 `n_heads*head_dim` and `n_kv_heads*head_dim`, 8,192 per layer in OLMo-2-7B. Both
 counts were checked against the released checkpoints (`assets/hf-configs/README.md`). First proposed by Henry et al. (2020); ViT-22B brought it to large-scale
 training. Used by Chameleon, OLMo 2, Gemma 3, Qwen3. `reference_block.py` has an
-implementation (`Cfg(qk_norm=True)`), plus `z_loss` and `softcap`.
+implementation (`Cfg(qk_norm=True)`), plus `z_loss` and `softcap`. QK-norm does not
+fit MLA, whose keys are not fully materialized at inference; Kimi K2 gives that as its
+reason for QK-clip.
 
 **Logit softcapping.** `logit <- cap * tanh(logit / cap)`. Gemma 2 used 50.0 on
 attention logits and 30.0 on final logits.
@@ -162,7 +184,8 @@ start. NVIDIA's ablation on an 830M model (Rybakov et al., 2024) found the basel
 converges at 6e-3 and diverges at 8e-3, QK-norm alone survives 40e-3, and
 QK-norm plus softcapping (or one norm after the QKV projection instead of before
 it) survives 60e-3, the 1.5x. Adding norms after the Proj and FC2 layers did not
-beat QK-norm. They intervene at
+beat QK-norm. Softcapping alone also survived 40e-3. This is one seed per learning
+rate, and the 1.5x is the step between two neighbouring grid points. They intervene at
 different points: softcapping bounds the logit going into softmax, QK-norm
 bounds the inputs to the dot product that produces it.
 
@@ -170,7 +193,8 @@ bounds the inputs to the dot product that produces it.
 step, for each head, compute `gamma_h = min(1, tau / max_logit_h)` and scale
 that head's Q and K weights by `gamma_h ** 0.5` each (alpha = 0.5), so its max
 logit shrinks by `gamma_h`. With `tau = 100` they trained on 15.5T
-tokens with zero loss spikes.
+tokens with zero loss spikes. Max logits sat at the cap early and fell below it after
+about 30% of the steps.
 
 ## Output logit growth: z-loss
 
@@ -189,8 +213,8 @@ Chameleon uses 1e-5. The coefficient is not settled.
 
 MoE routers get the same treatment: ST-MoE's router z-loss is the mean squared
 log-sum-exp of the router logits with coefficient 1e-3, which stabilized 3 of 3
-seeds against 4 of 6 for the baseline with a slight quality gain [ST-MoE §3.3,
-Eq. 5]. ST-MoE also keeps the router in fp32.
+seeds against 4 of 6 for the baseline, a very small sample, with a slight quality
+gain [ST-MoE §3.3, Eq. 5]. ST-MoE also keeps the router in fp32.
 
 ## Optimizer settings
 
@@ -200,7 +224,7 @@ Near-universal across shipping models:
 |---|---|---|
 | Optimizer | AdamW | most shipping models. Exceptions: PaLM (Adafactor); Muon for 2D weights in Kimi K2, Moonlight, Kimi Linear and Qwen3.8-Next [Moonlight §3.3; Kimi Linear §5.4.1; Qwen3.8-Next §3.1]. See the Muon subsection below |
 | beta_1, beta_2 | 0.9, 0.95 | OPT, Chameleon, OLMo 2 |
-| Gradient clip (global norm) | 1.0 | PaLM, OPT, Chameleon, Wortsman. Qwen3.8-Next uses 0.5 and reports clipping never engaging at its optimum [§3.2-3.3] |
+| Gradient clip (global norm) | 1.0 | PaLM, OPT, Chameleon, Wortsman. Qwen3.8-Next uses 0.5 and reports clipping never engaging after warmup in a five-run sweep [§3.2-3.3] |
 | Weight decay | 0.1 in `torch.optim.AdamW`, which already multiplies the decay by the current LR | OLMo 2 describes exactly this (each step multiplies weights by 1 - 0.1 x lr). Llama 3's paper gives no value. Wortsman et al. use independent decay (1e-4, not scaled by LR), which lowered LR sensitivity but is not what PyTorch's AdamW does |
 | Precision | bf16 compute, fp32 master and optimizer state | |
 
@@ -252,10 +276,15 @@ restart 100 steps before the spike and skip 200 to 500 batches.
 | MiniCPM (muP) | 0.036B to 2.1B | ~1.0e-2 | |
 
 GPT-3 and OPT show peak LR falling with model size. OLMo 2 is non-monotonic on
-purpose: they found "higher learning rates universally perform better early on
-(as long as they avoid loss spikes)," tested 6e-4 through 3e-3 at 7B (3e-3
-spiked unrecoverably), and picked an aggressive 9e-4 for 13B. So the
-"bigger model, smaller LR" heuristic is a tendency, not a rule.
+purpose: the 13B ran at a higher peak than the 7B from the start. So the "bigger model,
+smaller LR" heuristic is a tendency, not a rule.
+
+**Don't pick a peak LR from a short run.** OLMo 2 tried 6e-4 to 3e-3 at 7B against
+3e-4. Higher rates had better training loss early on, "but eventually the lower
+learning rate setting overtakes the others"; between 3e-4 and 6e-4 the crossover came
+"well past 200B tokens", and "a shorter hyperparameter experiment might come to the
+wrong conclusion". The highest rate, 3e-3, had loss spikes during
+warmup that "did not recover fully".
 
 **Cosine versus WSD.** Warmup-stable-decay holds the LR constant for most of
 training and decays only at the end:
@@ -272,7 +301,9 @@ passes cosine between 10% and 20% at 124M, and that the fraction needed shrinks 
 longer runs (5% with a 1-sqrt shape nearly matched cosine at 20B tokens) [§3.2,
 Takeaway 3, Fig. 5-6]. Dremov, Hägele, Kosson and Jaggi (arXiv:2508.01483) study the
 cooldown's shape as a bias-variance trade-off and report gains from a higher AdamW
-beta2 during cooldown. Treat the fraction as a knob to test. The River Valley paper (Wen et al.) explains why
+beta2 during cooldown. Some of WSD's edge is an undertuned cosine: in Hägele et al.'s
+own test, cosine decayed below the usual 10% floor matched the 1-sqrt cooldown
+[Fig. 22]. Treat the fraction as a knob to test. The River Valley paper (Wen et al.) explains why
 the decay phase drops loss so sharply.
 
 Two reasons to prefer it. You do not have to commit to a total token budget in
@@ -312,10 +343,24 @@ findings matter when switching:
 - **The optimum moves anyway.** Qwen3.8-Next refit at 156B-A7B and found optimal
   LR 1.76e-3 and batch 8.4M tokens against 6.8e-4 and 4.2M under its previous
   recipe [§3.2, Fig. 9, Table 10]; batch-size warmup gave no gain and cost 18.8% more
-  steps at 10.8B-A0.89B [Fig. 8]. Keep the optimizer through post-training: a Muon
-  base reached MMLU 55.7 with Muon SFT and 50.2 with AdamW SFT [Moonlight Table 6].
+  steps at 10.8B-A0.89B [Fig. 8].
+- **Keeping the optimizer through post-training** helped a Muon base: MMLU 55.7 with
+  Muon SFT, 50.2 with AdamW SFT [Moonlight Table 6]. The evidence is one 16B MoE, and
+  the same table is mixed for an AdamW base (Muon SFT: MMLU 55.3 against 52.0, GSM8K
+  62.1 against 64.6).
 - **Logit growth.** Muon runs grow attention logits; Kimi K2's QK-clip (above) was
   built for this.
+- **It takes 2D tensors only.** A 3D parameter (fused expert weights) raises a
+  `ValueError`. Embeddings and the head are 2D, so it accepts them silently: route them
+  to AdamW yourself.
+
+**How much it buys is disputed.** Moonshot's claim of matching AdamW at about 52% of
+the FLOPs is the lab's own comparison. An independent study that tuned every optimizer
+found 1.4x over AdamW at 0.1B, falling to 1.1x at 1.2B [2509.02046 v3]. Another found
+that "no principled scaling rule for Muon works consistently across training settings"
+and that the best optimizer changes with batch size [2610.08975, preprint]. Use Muon if
+you can afford to refit LR and batch size; otherwise AdamW is the safe default
+[inference].
 
 Split fused QKV or gate-up matrices before orthogonalizing; orthogonalizing the
 fused matrix couples their scales [Qwen3.8-Next §3.1].
@@ -347,11 +392,11 @@ logs and both are late.
 |---|---|---|
 | Loss | none, it is the failure | |
 | Grad norm | near-zero lead | universal |
-| Final-layer output L2 norm | early; not quantified | Chameleon: output-norm growth strongly correlated with later divergence, in runs that diverged as late as 20-30% into training |
+| Final-layer output L2 norm | early; not quantified | Chameleon: output-norm growth strongly correlated with later divergence, in runs that diverged as late as 20-30% into training. Mixed-modal runs; its ablations without image generation did not diverge, so the signal is untested on text-only models |
 | Per-linear-layer output L2 norm | same | NVIDIA survey found QKV, output projection and the second FFN layer show >2x growth in a diverging run versus a converging one |
-| Max attention logit per head | before saturation | Wortsman: everything above 1e4 diverged |
+| Max attention logit per head | early if you watch the trend | Kimi K2 treats 1,000 as already dangerous and caps at 100. Wortsman's 1e4 is where runs had diverged |
 | Attention entropy | before collapse | Zhai et al. |
-| Update/param ratio per tensor | early | WeSaR ties elevated `\|dW\|/\|W\|` on small-norm tensors directly to early-training spikes |
+| Update/param ratio per tensor | early | WeSaR supposes that uneven `\|dW\|/\|W\|` across tensors, high on small-norm ones, causes early-training spikes |
 | Residual norm growth exponent | continuous | OLMo 2's `lambda = (1/L) * log(\|x_L\| / \|x_1\|)`, target ~0. OLMo 2 used it to compare initializations; no trained-model threshold is established. `scripts/residual_probe.py` computes it. |
 
 The 1e-3 update-ratio rule of thumb is folklore with no primary source, though
@@ -385,8 +430,9 @@ source you followed.
 8. **Widening the residual stream.** Hyper-connections were stable at 7B [HC §4.3]
    and unstable at 27B without mHC's doubly stochastic constraint [mHC §3.1].
 9. **QK-norm and long context.** QK-norm stabilizes training; Cohere reports it
-   hurt long-context retrieval at 8B [Rope to Nope §2.2.1; numbers in an image,
-   not read].
+   hurt long-context retrieval at 8B: needles at 65K scored 7.93 with QK-norm, 9.82
+   with plain RoPE and 9.03 with NoPE, at similar validation loss [Rope to Nope
+   Table 2].
 10. **Init std.** 0.02 in most models; DeepSeekMoE, V2 and V3 use 0.006
     [DeepSeekMoE §4.1.3; DeepSeek-V3 §4.2].
 11. **Batch-size ramps.** Llama 3 and DeepSeek-V2/V3 ramp batch size during the run;

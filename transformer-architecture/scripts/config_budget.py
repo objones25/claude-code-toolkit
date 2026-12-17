@@ -21,10 +21,13 @@ Usage:
     python config_budget.py --preset qwen3-30b-a3b        # MoE: total and active
     python config_budget.py --preset llama3-8b --json     # machine-readable
 
-Not modeled (refused by --from-hf-config with a message): linear-attention or
-state-space hybrids (Gated DeltaNet, Mamba), Qwen2-MoE's gated shared expert,
-MoE layers on a stride other than every layer, and multi-token-prediction heads
-(DeepSeek-V3's MTP module is excluded, as Hugging Face's implementation does).
+--from-hf-config reads only the model types in MODELED_TYPES, each compared with
+a published checkpoint or with the model transformers builds. Any other type is
+refused, because a block this script does not know would be counted as a Llama
+block and give a plausible wrong total. Also refused: linear-attention or
+state-space layers, Qwen2-MoE's gated shared expert, and MoE layers on a stride
+other than every layer. Vision towers and multi-token-prediction layers are left
+out of the total, and the report says so when the config has them.
 
 Every number is derived, not looked up. `--show-work` prints the arithmetic
 for the parameter count so you can check it by hand.
@@ -83,6 +86,9 @@ class Config:
     sliding_window: int | None = None
     n_sliding_layers: int = 0
     name: str = "custom"
+    # Set by from_hf: what the published checkpoint has that the total leaves out.
+    not_counted: tuple[str, ...] = ()
+    max_context: int | None = None     # longest context the config allows
 
     @property
     def is_moe(self) -> bool:
@@ -426,22 +432,35 @@ def training_memory(p: dict, bytes_per_param_state: int = 16) -> dict:
 
 def activation_memory(c: Config, batch: int, checkpointed: bool) -> int:
     """
-    Coarse estimate, bf16, FlashAttention (no materialized n x n matrix).
-    Checkpointed: only the block boundary is stored -> ~2 bytes * b * s * d * L.
-    Not checkpointed: the dominant terms are the MLP intermediates
-    (~2 * d_ff for a gated MLP) plus attention projections (~4 * head budget).
+    Bytes the blocks keep for the backward pass: bf16, FlashAttention (no n x n
+    matrix), RMSNorm computed in fp32. The logits are separate (logits_memory).
+    Checkpointed: only the block boundary is stored, 2 bytes * b * s * d * L.
+    Not checkpointed, per token and layer:
+      norms      fp32 input and bf16 output of each of the two pre-norms
+      attention  q, k and v as the kernel sees them (KV heads expanded) and the output
+      MLP        gated: both up projections, the activation and their product (4 x d_ff);
+                 plain: the activation's input and output (2 x d_ff)
+    Within 6% of the tensors autograd keeps for transformers' Llama on CPU. Fused or
+    compiled kernels keep less; optimizer steps and fragmentation need more.
     """
-    assert c.head_dim is not None and c.n_kv_heads is not None  # resolved in Config.__post_init__
-    per_tok_per_layer = 2 * c.d_model  # residual stream in/out
+    assert c.head_dim is not None  # resolved in Config.__post_init__
+    per_tok_per_layer = 2 * c.d_model  # residual stream at the block boundary
     if not checkpointed:
         width = c.d_ff
         if c.is_moe:                     # a token only materializes its own experts' intermediates
             assert c.moe_d_ff is not None  # resolved in Config.__post_init__
             moe_width = (c.top_k + c.n_shared_experts) * c.moe_d_ff
             width = (c.first_k_dense * c.d_ff + c.n_moe_layers * moe_width) / c.n_layers
-        per_tok_per_layer += 2 * (2 * width) + 2 * (2 * c.n_heads * c.head_dim
-                                                    + 2 * c.n_kv_heads * c.head_dim)
+        norms = 2 * (4 + 2) * c.d_model
+        attention = 2 * 4 * c.n_heads * c.head_dim
+        mlp = 2 * (4 if c.gated_mlp else 2) * width
+        per_tok_per_layer += norms + attention + mlp
     return int(batch * c.seq_len * c.n_layers * per_tok_per_layer)
+
+
+def logits_memory(c: Config, batch: int) -> int:
+    """Bytes of fp32 logits kept for the cross-entropy backward pass, at every position."""
+    return batch * c.seq_len * c.vocab * 4
 
 
 # ---------------------------------------------------------------------------
@@ -454,6 +473,13 @@ def validate(c: Config, p: dict, tokens: float | None) -> list[tuple[str, str]]:
     out: list[tuple[str, str]] = []
     d, L = c.d_model, c.n_layers
     assert c.head_dim is not None and c.n_kv_heads is not None  # resolved in Config.__post_init__
+
+    if c.not_counted:
+        out.append(("NOTE", f"the checkpoint also has {' and '.join(c.not_counted)}; every number "
+                            "here leaves that out, so its file size will be larger"))
+    if c.max_context and c.seq_len < c.max_context:
+        out.append(("NOTE", f"FLOPs, KV cache and activations use seq_len={c.seq_len:,}; the config allows "
+                            f"{c.max_context:,}. Set --seq-len to the length you will use"))
 
     if c.is_mla:
         out.append(("NOTE", f"MLA: the cache holds a {c.kv_lora_rank}-wide latent plus a "
@@ -704,9 +730,11 @@ def report(c: Config, tokens: float | None, batch: int, show_work: bool) -> str:
         kv_note += f"; {c.n_sliding_layers} sliding layers stop growing at {c.sliding_window} tokens"
     add(f"| KV cache | {hb(kv)}/token | {hb(kv_ctx)} at seq_len={c.seq_len}, bf16{kv_note} |")
     add(f"| KV cache, batch 32 | {hb(kv_ctx*32)} | full context |")
-    add(f"| optimizer state | {hb(mem['total'])} | bf16 weights+grads, fp32 master+Adam = 16 B/param |")
+    add(f"| weights, grads, optimizer | {hb(mem['total'])} | bf16 weights+grads, fp32 master+Adam = 16 B/param |")
     add(f"| activations (checkpointed) | {hb(activation_memory(c, batch, True))} | batch {batch} x seq {c.seq_len} |")
     add(f"| activations (no checkpointing) | {hb(activation_memory(c, batch, False))} | batch {batch} x seq {c.seq_len} |")
+    add(f"| logits and loss | {hb(logits_memory(c, batch))} | fp32, batch {batch} x seq {c.seq_len}; "
+        "less if the loss is computed in chunks |")
     add(f"| inference weights, bf16 | {hb(p['total']*2)} | |")
     add(f"| inference weights, int4 | {hb(p['total']*0.5)} | |")
     add("")
@@ -744,12 +772,24 @@ def report(c: Config, tokens: float | None, batch: int, show_work: bool) -> str:
 # ---------------------------------------------------------------------------
 
 
-QK_NORM_SCOPE = {"qwen3": "head", "qwen3_moe": "head", "gemma3_text": "head", "gemma3": "head",
+QK_NORM_SCOPE = {"qwen3": "head", "qwen3_moe": "head", "gemma3_text": "head",
                  "olmo2": "full", "olmoe": "full", "olmo3": "full"}
+
+
+# Exact against a published safetensors total or transformers' own parameter count, Dec 16, 2026.
+# Every one of these uses RMSNorm, RoPE and a gated MLP.
+MODELED_TYPES = frozenset({
+    "deepseek_v2", "deepseek_v3", "gemma2", "gemma3_text", "gpt_oss", "granite", "granitemoe",
+    "internlm2", "kimi_k2", "llama", "ministral", "ministral3", "mistral", "mixtral", "olmo2",
+    "olmo3", "olmoe", "phi3", "qwen2", "qwen3", "qwen3_moe", "smollm3"})
 
 
 def _unsupported(j: dict) -> list[str]:
     reasons = []
+    mt = j.get("model_type")
+    gpt2 = "n_embd" in j and mt in (None, "gpt2")
+    if not gpt2 and mt not in MODELED_TYPES:
+        reasons.append(f"model_type {mt!r}" if mt else "a config with no model_type")
     types = j.get("layer_types") or []
     if any(t not in ("full_attention", "sliding_attention") for t in types):
         reasons.append(f"layer_types contains {sorted(set(types) - {'full_attention', 'sliding_attention'})} "
@@ -765,12 +805,35 @@ def _unsupported(j: dict) -> list[str]:
 
 def from_hf(path: str) -> Config:
     with open(path) as fh:
-        j = json.load(fh)
-    j = j.get("text_config", j)                       # multimodal wrappers nest the LM config
+        outer = json.load(fh)
+    j = outer.get("text_config", outer)               # multimodal wrappers nest the LM config
     bad = _unsupported(j)
     if bad:
         raise ValueError(f"{path}: not modeled by this script: {'; '.join(bad)}. "
-                         "The total would be wrong; count those blocks by hand.")
+                         "The total would be wrong. If the blocks are Llama-style, pass the shape with "
+                         "--d-model and the other flags; otherwise count them by hand.")
+    not_counted = []
+    if "vision_config" in outer:
+        not_counted.append("the vision tower and its projector")
+    if j.get("num_nextn_predict_layers"):
+        not_counted.append(f"{j['num_nextn_predict_layers']} multi-token-prediction layer(s)")
+    try:
+        c = _language_model(j, path)
+    except KeyError as e:
+        raise ValueError(f"{path}: the config has no {e} key") from e
+    c.not_counted = tuple(not_counted)
+    c.max_context = j.get("max_position_embeddings")
+    return c
+
+
+def _rope_theta(j: dict) -> float:
+    """Top-level in older configs; under rope_parameters, sometimes per layer type, in newer ones."""
+    nested = j.get("rope_parameters") or {}
+    nested = nested.get("full_attention", nested)
+    return j.get("rope_theta") or nested.get("rope_theta") or 10000.0
+
+
+def _language_model(j: dict, path: str) -> Config:
     if "n_embd" in j:                                   # GPT-2-style key names
         d = j["n_embd"]
         return Config(
@@ -781,7 +844,6 @@ def from_hf(path: str) -> Config:
             norm="layernorm", attn_bias="all", mlp_bias=True, rope_theta=None,
         )
     mt = j.get("model_type", "")
-    act = j.get("hidden_act") or j.get("hidden_activation") or "silu"
     n_experts = j.get("num_local_experts") or j.get("n_routed_experts") or j.get("num_experts") or 0
     top_k = j.get("num_experts_per_tok") or j.get("experts_per_token") or 0
     kv_lora = j.get("kv_lora_rank") or 0
@@ -806,14 +868,12 @@ def from_hf(path: str) -> Config:
         d_ff=j["intermediate_size"],
         seq_len=min(j.get("max_position_embeddings", 2048), 32768),
         tie_embeddings=j.get("tie_word_embeddings", gemma),
-        gated_mlp=any(k in act for k in ("silu", "swish", "gelu_pytorch_tanh", "geglu")),
-        norm="layernorm" if "layer_norm_eps" in j else "rmsnorm",
         qk_norm=mt in QK_NORM_SCOPE,
         qk_norm_scope=QK_NORM_SCOPE.get(mt, "head"),
         attn_bias=("all" if j.get("attention_bias")
                    else ("qkv" if mt.startswith("qwen2") else "none")),
         mlp_bias=j.get("mlp_bias", False),
-        rope_theta=j.get("rope_theta", 10000.0),
+        rope_theta=_rope_theta(j),
         norms_per_layer=4 if gemma else 2,
         attn_sinks=gpt_oss,
         n_experts=n_experts,
@@ -866,6 +926,9 @@ def self_test() -> int:
 # ---------------------------------------------------------------------------
 
 
+RUN_OPTIONS = frozenset({"preset", "from_hf_config", "seq_len", "tokens", "batch", "show_work", "json", "self_test"})
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -907,8 +970,19 @@ def main() -> int:
     if a.self_test:
         return min(self_test(), 1)
 
+    source = "--from-hf-config" if a.from_hf_config else "--preset" if a.preset else None
+    if source:
+        ignored = ["--" + name.replace("_", "-") for name, value in vars(a).items()
+                   if name not in RUN_OPTIONS and value != ap.get_default(name)]
+        if ignored:
+            ap.error(f"{', '.join(ignored)} has no effect with {source}, which already sets the whole shape. "
+                     "To change it, pass every shape flag yourself")
+
     if a.from_hf_config:
-        c = from_hf(a.from_hf_config)
+        try:
+            c = from_hf(a.from_hf_config)
+        except (OSError, ValueError) as e:
+            ap.error(str(e))
         if a.seq_len:
             c.seq_len = a.seq_len
     elif a.preset:
@@ -923,18 +997,21 @@ def main() -> int:
         if missing:
             ap.error("need --preset, --from-hf-config, or all of: "
                      + ", ".join("--" + m.replace("_", "-") for m in need))
-        c = Config(
-            d_model=a.d_model, n_layers=a.n_layers, n_heads=a.n_heads,
-            n_kv_heads=a.n_kv_heads, head_dim=a.head_dim, vocab=a.vocab,
-            d_ff=a.d_ff, seq_len=a.seq_len or 2048, tie_embeddings=a.tie,
-            gated_mlp=not a.no_gated_mlp, qk_norm=a.qk_norm, qk_norm_scope=a.qk_norm_scope,
-            attn_bias=a.attn_bias, rope_theta=a.rope_theta, attn_sinks=a.attn_sinks,
-            n_experts=a.n_experts, top_k=a.top_k, n_shared_experts=a.n_shared_experts,
-            moe_d_ff=a.moe_d_ff, first_k_dense=a.first_k_dense, kv_lora_rank=a.kv_lora_rank,
-            q_lora_rank=a.q_lora_rank, qk_nope_head_dim=a.qk_nope_head_dim,
-            qk_rope_head_dim=a.qk_rope_head_dim, v_head_dim=a.v_head_dim,
-            sliding_window=a.sliding_window, n_sliding_layers=a.n_sliding_layers,
-        )
+        try:
+            c = Config(
+                d_model=a.d_model, n_layers=a.n_layers, n_heads=a.n_heads,
+                n_kv_heads=a.n_kv_heads, head_dim=a.head_dim, vocab=a.vocab,
+                d_ff=a.d_ff, seq_len=a.seq_len or 2048, tie_embeddings=a.tie,
+                gated_mlp=not a.no_gated_mlp, qk_norm=a.qk_norm, qk_norm_scope=a.qk_norm_scope,
+                attn_bias=a.attn_bias, rope_theta=a.rope_theta, attn_sinks=a.attn_sinks,
+                n_experts=a.n_experts, top_k=a.top_k, n_shared_experts=a.n_shared_experts,
+                moe_d_ff=a.moe_d_ff, first_k_dense=a.first_k_dense, kv_lora_rank=a.kv_lora_rank,
+                q_lora_rank=a.q_lora_rank, qk_nope_head_dim=a.qk_nope_head_dim,
+                qk_rope_head_dim=a.qk_rope_head_dim, v_head_dim=a.v_head_dim,
+                sliding_window=a.sliding_window, n_sliding_layers=a.n_sliding_layers,
+            )
+        except ValueError as e:
+            ap.error(str(e))
 
     if a.json:
         p = param_breakdown(c)

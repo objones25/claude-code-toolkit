@@ -81,3 +81,56 @@ def test_shipped_buggy_port_fails_exactly_two_checks(skill_root):
                            "--impl", str(skill_root / "examples" / "buggy_port.py")],
                           capture_output=True, text=True, timeout=300)
     assert proc.stdout.count("[FAIL]") == 2
+
+
+def test_impl_hook_fails_interleaved_rope(skill_root, tmp_path):
+    """A valid rotation, but a Hugging Face Llama checkpoint loads into it without an error
+    and produces garbage."""
+    proc = run_verify_with_impl(skill_root, tmp_path, """
+        import torch
+
+        def rotate(x, cos, sin):
+            half = x.shape[-1] // 2
+            c, s = cos[..., :half], sin[..., :half]
+            a, b = x[..., ::2], x[..., 1::2]
+            return torch.stack((a * c - b * s, a * s + b * c), -1).flatten(-2)
+
+        def apply_rope(q, k, cos, sin):
+            return rotate(q, cos, sin), rotate(k, cos, sin)
+    """)
+    assert proc.returncode != 0
+    assert "[FAIL] pairs dimension i with i + head_dim/2" in proc.stdout
+    assert proc.stdout.count("[FAIL]") == 1
+
+
+def test_impl_hook_fails_rope_turning_the_other_way(skill_root, tmp_path):
+    proc = run_verify_with_impl(skill_root, tmp_path, """
+        import torch
+
+        def rotate(x, cos, sin):
+            a, b = x.chunk(2, -1)
+            return x * cos - torch.cat((-b, a), -1) * sin
+
+        def apply_rope(q, k, cos, sin):
+            return rotate(q, cos, sin), rotate(k, cos, sin)
+    """)
+    assert proc.returncode != 0
+    assert proc.stdout.count("[FAIL]") == 1
+
+
+def test_impl_hook_fails_squaring_in_bf16(skill_root, tmp_path):
+    proc = run_verify_with_impl(skill_root, tmp_path, """
+        import torch
+        import torch.nn as nn
+
+        class RMSNorm(nn.Module):
+            def __init__(self, dim, eps=1e-6):
+                super().__init__()
+                self.eps, self.weight = eps, nn.Parameter(torch.ones(dim))
+
+            def forward(self, x):
+                return x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + self.eps) * self.weight
+    """)
+    assert proc.returncode != 0
+    assert "[FAIL] bf16 input is squared in fp32" in proc.stdout
+    assert proc.stdout.count("[FAIL]") == 1
