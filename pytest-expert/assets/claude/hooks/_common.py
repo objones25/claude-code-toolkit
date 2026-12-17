@@ -95,7 +95,8 @@ def project_python(project: Path) -> str:
 def pytest_command(python: str, *targets: str) -> list[str]:
     cmd = [python, "-m", "pytest", "-q", "-x", "--tb=short", "-p", "no:randomly", "-p", "no:cacheprovider"]
     try:
-        has_cov = subprocess.run([python, "-c", "import pytest_cov"], check=False, capture_output=True, timeout=60).returncode == 0
+        lookup = "import importlib.util, sys; sys.exit(importlib.util.find_spec('pytest_cov') is None)"
+        has_cov = subprocess.run([python, "-c", lookup], check=False, capture_output=True, timeout=10).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         has_cov = False  # the pytest run that follows reports the broken interpreter
     return cmd + (["--no-cov"] if has_cov else []) + list(targets)

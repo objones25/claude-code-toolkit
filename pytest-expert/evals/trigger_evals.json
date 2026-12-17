@@ -19,5 +19,9 @@
   {"query": "write a README for this Python library with install and usage sections", "should_trigger": false},
   {"query": "add structured JSON logging with request ids to my FastAPI service", "should_trigger": false},
   {"query": "shrink this Python Dockerfile, the image is 2 GB", "should_trigger": false},
-  {"query": "refactor this if/elif chain of payment providers into something pluggable", "should_trigger": false}
+  {"query": "refactor this if/elif chain of payment providers into something pluggable", "should_trigger": false},
+  {"query": "my Hypothesis test found a counterexample, is the test wrong or is my code wrong?", "should_trigger": true},
+  {"query": "add runtime invariants to this parser so a malformed header raises instead of returning None", "should_trigger": false},
+  {"query": "run the validation loop on my checkpoint and tell me the test accuracy", "should_trigger": false},
+  {"query": "which statistical test should I use to compare these two samples in scipy?", "should_trigger": false}
 ]

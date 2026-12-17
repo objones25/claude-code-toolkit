@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -867,6 +868,18 @@ def test_session_start_reports_an_unreadable_event(project, stdin_text):
     assert "not a JSON object" in out["systemMessage"]
 
 
+def test_session_start_warns_when_the_stop_gate_script_is_missing(git_project):
+    """Claude Code lets a Stop through when its hook cannot start, so nothing else would say the gate is off."""
+    (git_project / ".claude" / "hooks" / "pytest_expert_stop_gate.py").unlink()
+
+    out = fire(git_project, "pytest_expert_session_start.py", START)
+
+    assert out is not None
+    assert "pytest_expert_stop_gate.py is missing" in out["systemMessage"]
+    assert "nothing will check the tests" in out["systemMessage"]
+    assert json.loads(state_file_for(git_project, START).read_text())["base_sha"]
+
+
 def test_session_start_reports_a_state_file_it_cannot_write(git_project):
     state_file = state_file_for(git_project, START)
     state_file.mkdir()
@@ -925,19 +938,48 @@ def test_tail_keeps_the_end_and_marks_the_cut():
     assert common.MAX_CHARS < 10_000
 
 
-@pytest.mark.parametrize(
-    ("event", "expected"),
-    [("Stop", "block"), ("SubagentStop", "block"), ("PostToolUse", None), ("SessionStart", None)],
-)
-def test_settings_block_the_stop_when_the_gate_itself_cannot_run(event, expected):
-    """A gate whose script is missing or cannot start must not let the stop through.
+@pytest.mark.parametrize("event", ["Stop", "SubagentStop"])
+def test_the_gate_reports_its_own_timeouts_before_claude_code_gives_up_on_it(event):
+    """Claude Code lets a Stop through when the hook times out, so every check must be able to time out first."""
+    gate = (HOOKS / "pytest_expert_stop_gate.py").read_text()
+    common = (HOOKS / "_common.py").read_text()
+    limits = {name: int(value) for name, value in re.findall(r'int_env\("(PYTEST_EXPERT_\w+_TIMEOUT)", (\d+)\)', gate)}
+    assert set(limits) == {"PYTEST_EXPERT_STOP_TIMEOUT", "PYTEST_EXPERT_CHECK_TIMEOUT"}
+    helpers_s = [int(value) for value in re.findall(r"timeout=(\d+)\)", common)]
+    assert len(helpers_s) == 2, "the pytest-cov lookup and git rev-parse each have a fixed limit"
+    slowest_s = limits["PYTEST_EXPERT_STOP_TIMEOUT"] + 2 * limits["PYTEST_EXPERT_CHECK_TIMEOUT"] + sum(helpers_s)
 
-    Claude Code carries out the action when a hook fails unless the hook sets onFailure to
-    "block"; only the two gate events need that, the advisory hooks must not block on failure.
-    """
     settings = json.loads((SKILL_ROOT / "assets" / "claude" / "settings.json").read_text())
-    hooks = [hook for group in settings["hooks"][event] for hook in group["hooks"]]
-    assert [hook.get("onFailure") for hook in hooks] == [expected]
+
+    assert settings["hooks"][event][0]["hooks"][0]["timeout"] > slowest_s
+
+
+def test_the_post_edit_hook_reports_its_own_timeouts_before_claude_code_kills_it():
+    hook = (HOOKS / "pytest_expert_post_edit.py").read_text()
+    common = (HOOKS / "_common.py").read_text()
+    audit_s = re.findall(r'int_env\("PYTEST_EXPERT_CHECK_TIMEOUT", (\d+)\)', hook)
+    tests_s = re.findall(r"^PYTEST_RUN_TIMEOUT_S = (\d+)$", hook, re.MULTILINE)
+    lookup_s = re.findall(r"has_cov = .*timeout=(\d+)\)", common)
+    assert len(audit_s) == len(tests_s) == len(lookup_s) == 1
+
+    settings = json.loads((SKILL_ROOT / "assets" / "claude" / "settings.json").read_text())
+
+    assert settings["hooks"]["PostToolUse"][0]["hooks"][0]["timeout"] > int(audit_s[0]) + int(tests_s[0]) + int(lookup_s[0])
+
+
+def test_a_long_failure_does_not_push_the_other_problems_out_of_the_reason(project):
+    """The text is cut to what Claude Code shows, so one long section must not hide a check that could not run."""
+    hooks = project / ".claude" / "hooks"
+    (hooks / "audit_tests.py").write_text("import sys\nprint('bad arguments', file=sys.stderr)\nsys.exit(2)\n")
+    (project / "tests" / "test_x.py").write_text("def test_x():\n    assert list(range(3)) == 0, 'x' * 20_000\n")
+
+    out = fire(project, "pytest_expert_stop_gate.py", {"session_id": "long", "cwd": str(project)})
+
+    assert out is not None
+    assert "COULD NOT CHECK: audit_tests.py could not check (exit 2): bad arguments" in out["reason"]
+    assert "Fast suite failing:\n" in out["reason"]
+    assert out["reason"].startswith("pytest-expert: do not stop yet.")
+    assert len(out["reason"]) <= load_common().MAX_CHARS
 
 
 # Follow-up to the sequential mutation run of 2026-11-21.

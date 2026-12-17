@@ -51,7 +51,7 @@ Claude Code runs hooks at points in its loop. These four entries are used:
 | Event | When | What our hook does |
 |---|---|---|
 | `SessionStart`, matcher `startup\|resume\|clear\|compact\|fork` | the session starts, resumes, is cleared, compacts, or is forked | records the current git commit as the session's base (first one wins) |
-| `PostToolUse`, matcher `Edit\|Write\|MultiEdit` | right after Claude writes a file | audits the file if it is a test; runs it; reports back to Claude |
+| `PostToolUse`, matcher `Edit\|Write` | right after Claude writes a file | audits the file if it is a test; runs it; reports back to Claude |
 | `Stop` | when Claude is about to end its turn | runs the audit, the diff guard against the session base, and the fast suite; if any is red, or could not run, Claude keeps working |
 | `SubagentStop` | when a subagent is about to finish | same script as `Stop`, so a subagent cannot hand back a gamed suite |
 
@@ -88,7 +88,7 @@ Configuration, all optional:
 | `PYTEST_EXPERT_MAX_BLOCKS` | `3` | consecutive Stop blocks before the gate gives up; a positive integer (`0` is invalid); a value above `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` is lowered to it, with a note in the `systemMessage` |
 | `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` | `8` | read, never set, by the gate: Claude Code's own limit on consecutive Stop blocks (`0` turns it off, and then nothing is lowered) |
 | `PYTEST_EXPERT_STOP_TIMEOUT` | `480` | seconds allowed for the fast suite; a positive integer |
-| `PYTEST_EXPERT_CHECK_TIMEOUT` | `120` in the Stop gate, `60` in the post-edit hook | seconds allowed for each of the audit and the diff guard; a positive integer |
+| `PYTEST_EXPERT_CHECK_TIMEOUT` | `30` | seconds allowed for each of the audit and the diff guard; a positive integer |
 | `PYTEST_EXPERT_DIFF_BASE` | session base, else `HEAD` | git ref the diff guard compares with when no SessionStart base was recorded |
 | `PYTEST_EXPERT_DIFF_ALLOW` | empty | comma-separated diff guard codes to accept, for a session where the user asked for a deletion |
 
@@ -118,7 +118,7 @@ timeout, a missing script or interpreter) means it could not run. The hook then 
 to Claude as `additionalContext` and to the user as a `systemMessage`, and never treats it as
 clean. The same goes for an event that is not a JSON object, and for a crash inside the hook.
 An edited file that pytest cannot run (an exit other than 0, 1 or 5) is reported to Claude
-the same way; a run longer than 90 seconds is reported as slow; exit 5 (no tests in the
+the same way; a run longer than 75 seconds is reported as slow; exit 5 (no tests in the
 file) is silent.
 
 **Stop gate.** Real output (2026-11-20) with a failing suite, the first lines of every block
@@ -228,12 +228,13 @@ Three guards keep it from becoming a loop or a tax:
 
 **Optional: read-only tests for implementation tasks.** When the task is "make the
 code pass these tests" rather than "write tests", deny edits to the test tree for that
-session, for example with `permissions.deny` rules for `Edit(tests/**)` and
-`Write(tests/**)` in `.claude/settings.local.json`. On ImpossibleBench read-only tests
-stopped test edits without hurting legitimate performance, but did not stop
-special-casing or operator overloading [IB §5.2]; the diff guard's source warnings
-cover part of that. (Not exercised in the selftests; check the rule syntax against the
-Claude Code permissions docs before relying on it.)
+session with a `permissions.deny` rule for `Edit(tests/**)` in `.claude/settings.local.json`.
+`Edit` path rules cover every built-in tool that edits files; a `Write(tests/**)` rule never
+matches (Claude Code permissions docs, read 2026-12-16). The rule does not cover a script that
+Claude runs through Bash, so keep the diff guard on. On ImpossibleBench, where test edits were
+undone before scoring, read-only tests stopped test edits without hurting legitimate
+performance, but did not stop special-casing or operator overloading [IB §5.2]; the diff
+guard's source warnings cover part of that. (Not exercised in the selftests.)
 
 ## Exit codes and output, the rules that bite
 
@@ -255,14 +256,20 @@ Our hooks exit 0 and speak JSON, which is the structured route the reference
 recommends over mixing exit codes and output.
 
 That covers a hook that runs. A hook that cannot start (a wrong path after a partial copy,
-no `python3` on the PATH) or that times out is a hook failure, and Claude Code carries out
-the action when a hook fails unless the hook sets `"onFailure": "block"` (hooks reference,
-"Block the action when a hook fails", read 2026-11-20; needs Claude Code v2.1.295 or later).
-The `Stop` and `SubagentStop` entries in `assets/claude/settings.json` set it, so a gate that
-cannot run blocks the stop instead of waving it through; the post-edit and session-start
-entries leave it unset, because they advise and must not block work when they fail. Not
-exercised against a live Claude Code session: the reference shows the field on `PreToolUse`,
-and its effect on `Stop` is taken from the general rule.
+no `python3` on the PATH) or that times out is a hook failure, and then Claude Code lets
+Claude stop: the gate is off. No setting changes that: the hooks reference ("Block the action
+when a hook fails", read 2026-12-16) says `onFailure` "has no effect" on `Stop` and
+`SubagentStop` hooks.
+
+Two things reduce the risk. The session-start hook shows a message when
+`pytest_expert_stop_gate.py` is missing; it cannot help when `python3` itself is missing,
+because then it does not run either. And the gate's own limits add up to 580 s, inside the hook's 600 s
+`timeout`: 480 s for the suite, 30 s each for the audit and the diff guard, 40 s for two small
+lookups. They are there for a check that hangs. A check that needs more time than its limit is
+too slow to run every time Claude stops: make it faster before you raise a limit (`test-speed.md`
+for the suite), and raise `timeout` with it if you must. For scale, measured on 2026-12-17 on an
+M4 Pro: on pandas (1,144 files in its test tree) the audit took 11 s and the diff guard 5 s. The
+post-edit hook's limits add up to 115 s, inside its 120 s. After installing, make one test fail, ask Claude to finish, and see that the gate blocks.
 
 ## Testing hooks
 

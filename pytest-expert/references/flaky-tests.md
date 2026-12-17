@@ -22,6 +22,10 @@ Their rerun numbers depend on the kind of flakiness and the question
 | Is this passing test free of flakiness (95% confidence)? | about 170 reruns | about 31 random-order runs |
 | Was this one observed failure flaky (95% confidence, most tests)? | 1 rerun | 3 reruns |
 
+These figures come from the failure rates of tests that 400 runs had already shown to be flaky, so
+they say how often to rerun to catch flakiness of that kind. A test that fails more rarely than
+those did can pass 170 reruns and still be flaky.
+
 So two runs prove almost nothing about a test being clean, but they are often enough
 to classify a single failure. `flake_hunt.py` defaults to `--runs 31`, which matches the
 order-dependent figure, the common case; it says little about rare non-order-dependent

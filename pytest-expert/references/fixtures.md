@@ -112,7 +112,7 @@ Session scope for the setup cost, function scope for resetting to a known state.
 flags the reverse mistake: explicitly writing `scope="function"`, which is already the default.
 
 A narrower-scoped fixture cannot be requested by a wider-scoped one. A `session` fixture asking
-for `tmp_path` (function-scoped) is a `ScopeMismatch` error at collection. Use
+for `tmp_path` (function-scoped) is a `ScopeMismatch` error when the test is set up. Use
 `tmp_path_factory` instead.
 
 ## Teardown
@@ -158,8 +158,8 @@ Resolution walks upward from the test file, so a nearer `conftest.py` shadows a 
 name. That is a useful override mechanism and a nasty debugging surprise in equal measure: when
 a fixture is not what you expect, `pytest --fixtures <path>` shows which file won.
 
-The root `conftest.py` also determines `rootdir` behavior and is where `pytest_configure`,
-`pytest_collection_modifyitems`, and other hooks live. See `assets/conftest.py`.
+The root `conftest.py` is also where `pytest_configure`, `pytest_collection_modifyitems`, and
+other hooks live. See `assets/conftest.py`.
 
 ## Built-in fixtures
 
@@ -171,7 +171,7 @@ Verified present in pytest 9.2.0. These are the ones worth knowing by heart.
 | `tmp_path_factory` | session | `.mktemp("name")` for wider-scoped temp directories. |
 | `monkeypatch` | function | Temporary attribute/dict/env/cwd changes, undone at teardown. |
 | `capsys` | function | `.readouterr()` returns captured `(out, err)` at the Python level. |
-| `capteesys` | function | New in pytest 9: captures **and** still prints to the terminal. |
+| `capteesys` | function | New in pytest 8.4: captures **and** still prints to the terminal. |
 | `capfd` | function | Same, at the file-descriptor level: catches output from C extensions and subprocesses. |
 | `capsysbinary` / `capfdbinary` | function | Bytes rather than str. |
 | `caplog` | function | Captured log records: `.text`, `.records`, `.at_level(...)`. |
@@ -341,5 +341,5 @@ better answer; reach for this only inside a plugin.
 | `autouse` fixture the test depends on | Invisible dependency | Request it by name |
 | Assertions inside a fixture | A setup failure reports as ERROR, not FAILURE, and the message points at the wrong place | Assert in the test |
 | Fixture returning a tuple of unrelated things | Callers unpack junk they do not need | Separate fixtures |
-| `@pytest.fixture` on a function named `test_*` | pytest collects it as a test *and* a fixture | Rename it (ruff PT004/PT005) |
+| `@pytest.fixture` on a function named `test_*` | It reads as a test, but pytest only registers the fixture, so its body is never run as a test | Rename it |
 | Importing a fixture from another test module | Breaks under `--import-mode=importlib`; bypasses the resolution order | Move it to `conftest.py` |

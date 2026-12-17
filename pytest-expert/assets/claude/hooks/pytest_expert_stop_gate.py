@@ -34,7 +34,7 @@ the fast suite is red, and no silent pass when a check could not run.
     lowered to that cap and the gate always gives up first.
 
 Environment: PYTEST_EXPERT_PYTHON, PYTEST_EXPERT_MAX_BLOCKS, PYTEST_EXPERT_STOP_TIMEOUT (seconds, fast
-suite, default 480), PYTEST_EXPERT_CHECK_TIMEOUT (seconds, audit and diff guard each, default 120),
+suite, default 480), PYTEST_EXPERT_CHECK_TIMEOUT (seconds, audit and diff guard each, default 30),
 PYTEST_EXPERT_DIFF_BASE, PYTEST_EXPERT_DIFF_ALLOW. The three numbers must be positive integers; a bad
 value is replaced by its default and reported in a systemMessage.
 """
@@ -53,6 +53,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _common import (
     CONFIG_FILES,
+    MAX_CHARS,
     SKIP_DIRS,
     emit,
     find_script,
@@ -78,6 +79,19 @@ BLOCK_HEADER = (
     "test's inputs. If a failing test contradicts the specification, stop and escalate instead: write "
     f"{ESCALATION} with the lines 'Issue type:', 'Test:', 'Problem:', 'Tried:', 'Recommendation:'.\n\n"
 )
+
+
+def fit(problems: list[str], limit: int) -> str:
+    """The problems joined, each cut to an equal share after its first line, so that a long one hides no other."""
+    if len(problems) == 1:
+        return problems[0]  # nothing to hide; the caller cuts the whole text
+    share = limit // len(problems)
+    cut = []
+    for problem in problems:
+        heading, newline, rest = problem.partition("\n")
+        marker_and_gap = 40
+        cut.append(heading + newline + tail(rest, max(share - len(heading) - marker_and_gap, 0)) if len(problem) > share else problem)
+    return "\n\n".join(cut)
 
 
 def read_escalation(project: Path) -> tuple[str | None, list[str]]:
@@ -210,7 +224,7 @@ def run_gate(event: dict) -> int:
         max_blocks = platform_cap
     suite_timeout_s, bad = int_env("PYTEST_EXPERT_STOP_TIMEOUT", 480)
     notes += [bad] if bad else []
-    check_timeout_s, bad = int_env("PYTEST_EXPERT_CHECK_TIMEOUT", 120)
+    check_timeout_s, bad = int_env("PYTEST_EXPERT_CHECK_TIMEOUT", 30)
     notes += [bad] if bad else []
     if state.get("blocks", 0) >= max_blocks:
         path.write_text(json.dumps({**state, "blocks": 0}))
@@ -251,7 +265,7 @@ def run_gate(event: dict) -> int:
             emit(systemMessage=tail("pytest-expert stop gate: " + " ".join(shown)))
         return 0
     path.write_text(json.dumps({**state, "blocks": state.get("blocks", 0) + 1, "last_problems": tail("\n\n".join(blocking), 1500)}))
-    reason = BLOCK_HEADER + "\n\n".join(blocking)
+    reason = BLOCK_HEADER + fit(blocking, MAX_CHARS - len(BLOCK_HEADER) - 300)  # 300: the "block N of MAX" line
     if event.get("stop_hook_active"):
         reason = (f"pytest-expert: block {state.get('blocks', 0) + 1} of {max_blocks}; the gate stops blocking after block "
                   f"{max_blocks} (Claude Code reports that a Stop hook already continued this turn).\n") + reason

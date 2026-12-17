@@ -1,7 +1,7 @@
 # Strict pytest + coverage configuration. Paste these tables into pyproject.toml.
 #
-# Verified against pytest 9.2.0, pytest-cov 7.1.0, coverage 7.17.0, pytest-asyncio 1.4.1
-# (November 2026).
+# Verified against pytest 9.2.0, pytest-cov 7.1.0, coverage 7.18.0, pytest-asyncio 1.5.0
+# (December 2026).
 # references/rules.md explains each line. pytest 9 also accepts a standalone
 # pytest.toml with a bare [pytest] table.
 
@@ -62,7 +62,10 @@ filterwarnings = [
 # can also add: timeout = 120
 faulthandler_timeout = 120
 
-# src layout: tests import the package from src/. Drop if not src-layout.
+# src layout: tests import the package from src/. For a package folder at the repo root, use
+# pythonpath = ["."] and write the package's name instead of "src" in [tool.coverage.run] source,
+# [tool.coverage.paths] and [tool.mutmut], and instead of src/ in security.yml and nightly.yml.
+# Otherwise coverage measures nothing and every run fails the floor with "total of 0".
 pythonpath = ["src"]
 
 [tool.coverage.run]

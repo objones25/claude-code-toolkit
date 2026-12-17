@@ -29,7 +29,7 @@ Most reducers shrink a failing test case directly (delete lines, simplify values
 
 - Python autoformatter bugs (differential testing of yapf and black with a custom program generator): Hypothesis, Picire (delta debugging) and C-Reduce gave reduced cases of similar size; differences not significant [HR §4.1.2, Fig. 8].
 - C compiler bugs (Csmith programs): C-Reduce and Picire produced substantially smaller programs than Hypothesis [§4.1.2, Fig. 8].
-- Cost in SUT calls: Hypothesis 762 vs Picire 3,138.9 and C-Reduce 3,968 on Csmith (about four times fewer than Picire); on the Python formatting study 1,284.6 vs Picire 529.2 and C-Reduce 863.3 (about 50% more than Picire) [§4.1.2, Fig. 12].
+- Cost in SUT calls: Hypothesis 762 vs Picire 3,138.9 and C-Reduce 3,968 on Csmith (about four times fewer than Picire); on the Python formatting study 1,284.6 vs Picire 529.2 and C-Reduce 863.3 (about 2.4 times Picire's, and about 50% more than C-Reduce's) [§4.1.2, Fig. 12].
 - Overhead of going through the generator: generator evaluations per SUT call, geometric mean 95% CI 2.78-2.94 for Csmith [§4.1.2].
 - On SmartCheck's five synthetic QuickCheck benchmarks, Hypothesis was worse than QuickCheck only on "binheap", and only slightly [§4.3].
 - Hypothesis limits choice sequences to 8KB by default; all experiments kept that limit [§5].
@@ -45,7 +45,7 @@ Most reducers shrink a failing test case directly (delete lines, simplify values
 
 - Authors built the tool; evaluation is described as "mostly descriptive" to show adequacy, not superiority [§4].
 - Inputs capped at 8KB of choices; larger cases may behave differently [§5].
-- Hypothesis version 5.15.1 (2020); the skill pins 6.168.3, and the shrinker has changed since. The design principle is stable; pass counts are not.
+- Hypothesis version 5.15.1 (2020); the skill was last checked on 6.177.0, and the shrinker has changed since. The design principle is stable; pass counts are not.
 
 ## Disagreements
 

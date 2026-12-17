@@ -6,14 +6,15 @@ to every test below this directory with no import statement.
 What it buys you:
   * determinism  : stdlib and NumPy global RNGs reseeded before every test (during fixture
                    setup; pytest-randomly, if installed, reseeds again before the test body)
-  * isolation    : outbound network calls fail loudly (loopback and Unix sockets allowed)
+  * isolation    : outbound network calls made by a test fail loudly (loopback and Unix sockets
+                   allowed; _block_network lists what it cannot see)
   * hygiene      : cwd and app environment variables cannot leak between tests
   * hypothesis   : dev / ci / nightly / crosshair profiles, selected with --hypothesis-profile
   * markers      : tests under integration/, e2e/, symbolic/ are marked by directory
   * speed        : an unmarked test whose setup, call or teardown takes over 2 s fails,
                    naming the test and the phase (PYTEST_EXPERT_BUDGET_S changes it; 0 turns it off)
 
-Verified against pytest 9.2.0 and Hypothesis 6.170 (October 2026).
+Verified against pytest 9.2.0 and Hypothesis 6.177 (December 2026).
 """
 
 from __future__ import annotations
@@ -105,9 +106,13 @@ class NetworkBlockedError(RuntimeError):
 
 
 def _is_local(host: object) -> bool:
+    if host is None:  # getaddrinfo(None, port) means this machine
+        return True
+    if isinstance(host, bytes):
+        host = host.decode("ascii", errors="replace")
     if not isinstance(host, str):
         return False
-    if host in {"localhost", ""}:
+    if host.lower() in {"localhost", ""}:
         return True
     try:
         return ipaddress.ip_address(host.split("%")[0]).is_loopback
@@ -120,11 +125,15 @@ def _block_network(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPat
     """Make outbound network access fail immediately in unit tests.
 
     Blocks at the Python socket layer, which also catches calls made deep inside
-    dependencies. Patched: socket.connect, connect_ex, sendto and getaddrinfo (which
-    covers create_connection and UDP datagrams). Loopback and Unix-domain sockets stay
-    allowed so local test servers and multiprocessing keep working. Known gaps:
-    sendmsg, subprocesses (curl, git) and C extensions that open sockets without the
-    Python socket module.
+    dependencies. Patched: socket.connect, connect_ex, sendto, getaddrinfo (which
+    covers create_connection and UDP datagrams), gethostbyname and gethostbyname_ex.
+    Loopback and Unix-domain sockets stay allowed so local test servers and
+    multiprocessing keep working.
+
+    Known gaps: code that runs before this function-scoped fixture (imports, and module-
+    or session-scoped fixtures); a proxy on loopback named in HTTP_PROXY, which forwards
+    for you; sendmsg, gethostbyaddr and getnameinfo; subprocesses (curl, git); and C
+    extensions that open sockets without the Python socket module.
 
     Tests marked integration or e2e are exempt.
     """
@@ -141,6 +150,8 @@ def _block_network(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPat
     real_connect_ex = socket.socket.connect_ex
     real_sendto = socket.socket.sendto
     real_getaddrinfo = socket.getaddrinfo
+    real_gethostbyname = socket.gethostbyname
+    real_gethostbyname_ex = socket.gethostbyname_ex
 
     def allowed(sock: socket.socket, address: Any) -> bool:
         return sock.family == getattr(socket, "AF_UNIX", None) or (isinstance(address, tuple) and _is_local(address[0]))
@@ -166,10 +177,22 @@ def _block_network(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPat
             return real_getaddrinfo(host, *args, **kwargs)
         raise blocked(host)
 
+    def guarded_gethostbyname(host: Any) -> str:
+        if _is_local(host):
+            return real_gethostbyname(host)
+        raise blocked(host)
+
+    def guarded_gethostbyname_ex(host: Any) -> tuple[str, list[str], list[str]]:
+        if _is_local(host):
+            return real_gethostbyname_ex(host)
+        raise blocked(host)
+
     monkeypatch.setattr(socket.socket, "connect", guarded_connect)
     monkeypatch.setattr(socket.socket, "connect_ex", guarded_connect_ex)
     monkeypatch.setattr(socket.socket, "sendto", guarded_sendto)
     monkeypatch.setattr(socket, "getaddrinfo", guarded_getaddrinfo)
+    monkeypatch.setattr(socket, "gethostbyname", guarded_gethostbyname)
+    monkeypatch.setattr(socket, "gethostbyname_ex", guarded_gethostbyname_ex)
 
 
 @pytest.fixture(autouse=True)
@@ -201,7 +224,9 @@ def frozen_clock(monkeypatch: pytest.MonkeyPatch) -> list[float]:
 
     Patches time.time/monotonic/perf_counter/sleep on the time module. Code that did
     `from time import time` keeps the real function, and datetime.now() is not
-    affected. For those, inject a clock or use the time-machine package.
+    affected. For those, inject a clock or use the time-machine package. Not for asyncio
+    tests: the event loop reads time.monotonic, so with the clock stopped asyncio.sleep
+    and every timeout wait forever (see references/async-testing.md).
 
         def test_timeout(frozen_clock):
             start_job()
@@ -242,9 +267,14 @@ def pytest_configure(config: pytest.Config) -> None:
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    """Mark tests by directory, so the default -m deselection cannot be forgotten."""
+    """Mark tests by directory, so the default -m deselection cannot be forgotten.
+
+    Only folders below rootdir count: a checkout in ~/work/integration/ is not integration tests.
+    """
     for item in items:
-        parts = {p.name for p in Path(str(item.path)).parents}
+        if not item.path.is_relative_to(config.rootpath):
+            continue
+        parts = set(item.path.relative_to(config.rootpath).parent.parts)
         for name in DIRECTORY_MARKERS:
             if name in parts:
                 item.add_marker(getattr(pytest.mark, name))

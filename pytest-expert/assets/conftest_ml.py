@@ -6,14 +6,15 @@ torch import cost is only paid by tests that need it).
 Determinism settings follow PyTorch's own Reproducibility note:
 https://docs.pytorch.org/docs/stable/notes/randomness.html
 
-Verified against PyTorch 2.13.
+Verified against PyTorch 2.15 on CPU. The CUDA lines were not run.
 """
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import random
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 
 import pytest
 
@@ -42,9 +43,17 @@ def _torch_determinism() -> Iterator[None]:
     actual reproducibility bug -- note that under filterwarnings=error a warn
     will itself fail the test, which is usually what you want.
 
-    Determinism is slower. That is the trade you are making on purpose.
+    With warn_only=True the CUDA attention backends also only warn: their backward pass
+    stays nondeterministic (see "Determinism first" in references/ml-testing.md).
+
+    Determinism is slower. That is the trade you are making on purpose. The settings found
+    at the start are put back afterwards. Without torch installed this does nothing, so it
+    cannot skip the tests that never use torch.
     """
-    torch = pytest.importorskip("torch")
+    if importlib.util.find_spec("torch") is None:
+        yield
+        return
+    import torch
 
     # CUBLAS needs this set before the first CUDA context to be deterministic.
     os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
@@ -58,15 +67,18 @@ def _torch_determinism() -> Iterator[None]:
     except ImportError:
         pass
 
-    if torch.cuda.is_available():
-        torch.backends.cudnn.benchmark = False
-        torch.backends.cudnn.deterministic = True
+    cudnn = torch.backends.cudnn
+    found_cudnn = (cudnn.benchmark, cudnn.deterministic)
+    found_mode = torch.are_deterministic_algorithms_enabled()
+    found_warn_only = torch.is_deterministic_algorithms_warn_only_enabled()
 
+    cudnn.benchmark, cudnn.deterministic = False, True
     torch.use_deterministic_algorithms(True, warn_only=True)
     try:
         yield
     finally:
-        torch.use_deterministic_algorithms(False)
+        cudnn.benchmark, cudnn.deterministic = found_cudnn
+        torch.use_deterministic_algorithms(found_mode, warn_only=found_warn_only)
 
 
 # --------------------------------------------------------------------------
@@ -89,36 +101,16 @@ def device(request: pytest.FixtureRequest):
 
 @pytest.fixture
 def seeded_generator():
-    """A torch.Generator with fixed state, for reproducible DataLoader shuffling.
+    """A torch.Generator with fixed state, for reproducible DataLoader loading.
 
-    Pass to DataLoader(generator=...) alongside worker_init_fn so multi-worker
-    loading is reproducible too -- workers otherwise get their own RNG state.
+    Pass it as DataLoader(generator=...). It fixes the shuffle order and the base seed from
+    which DataLoader seeds random, NumPy and torch in every worker, so no worker_init_fn is
+    needed for those three.
     """
     torch = pytest.importorskip("torch")
     g = torch.Generator()
     g.manual_seed(SEED)
     return g
-
-
-@pytest.fixture
-def seed_worker() -> Callable[[int], None]:
-    """worker_init_fn for DataLoader. Straight from the PyTorch docs.
-
-        DataLoader(ds, num_workers=2, worker_init_fn=seed_worker, generator=g)
-    """
-    torch = pytest.importorskip("torch")
-
-    def _seed_worker(_worker_id: int) -> None:
-        worker_seed = torch.initial_seed() % 2**32
-        random.seed(worker_seed)
-        try:
-            import numpy as np
-
-            np.random.seed(worker_seed)
-        except ImportError:
-            pass
-
-    return _seed_worker
 
 
 # --------------------------------------------------------------------------

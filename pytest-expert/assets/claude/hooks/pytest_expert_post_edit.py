@@ -11,7 +11,7 @@ timeout, a missing script) means the audit could not run. That is reported to Cl
 as additionalContext and to the user as a systemMessage, never read as "clean".
 
 Set PYTEST_EXPERT_RUN_EDITED_TESTS=0 to skip running the file.
-PYTEST_EXPERT_CHECK_TIMEOUT (seconds, default 60) bounds the audit.
+PYTEST_EXPERT_CHECK_TIMEOUT (seconds, default 30) bounds the audit.
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ from _common import (
     tail,
 )
 
-PYTEST_RUN_TIMEOUT_S = 90
+PYTEST_RUN_TIMEOUT_S = 75
 
 
 def is_test_file(path: Path) -> bool:
@@ -69,7 +69,7 @@ def check_edit(event: dict) -> None:
         return
     python = project_python(project)
 
-    timeout_s, bad_setting = int_env("PYTEST_EXPERT_CHECK_TIMEOUT", 60)
+    timeout_s, bad_setting = int_env("PYTEST_EXPERT_CHECK_TIMEOUT", 30)
     audit_script = find_script("audit_tests.py")
     if audit_script is None:
         warn(missing_script_message("audit_tests.py"))

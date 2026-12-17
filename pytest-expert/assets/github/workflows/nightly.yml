@@ -19,7 +19,7 @@ env:
   # The 2 s duration budget in tests/conftest.py guards the per-push suite. Nightly jobs run
   # under mutation, fuzzing or long Hypothesis profiles, so it is off here.
   PYTEST_EXPERT_BUDGET_S: "0"
-  MUTATION_MAX_SURVIVORS: "25"
+  MUTATION_MAX_UNDETECTED: "25"
 
 jobs:
   hypothesis:
@@ -53,9 +53,21 @@ jobs:
           python-version: "3.13"
       - run: python -m pip install -e ".[test,symbolic]"
       - name: Solver-backed property tests
-        run: pytest -m symbolic --no-cov -p no:randomly
+        run: |
+          set -o pipefail
+          pytest -m symbolic --no-cov -p no:randomly | tee symbolic.log || {
+            status=$?
+            test "$status" -eq 5  # pytest: no tests collected
+          }
+          grep -Eq '[0-9]+ passed' symbolic.log ||
+            echo "::warning::no symbolic test ran (none collected, or all skipped), so this step checked nothing"
       - name: Contract check (PEP 316 docstrings)
-        run: crosshair check --analysis_kind=PEP316 --per_condition_timeout=20 src/
+        run: |
+          set -o pipefail
+          crosshair check --analysis_kind=PEP316 --per_condition_timeout=20 src/ 2>&1 | tee contracts.log
+          if grep -q 'no checkable functions' contracts.log; then
+            echo "::warning::no PEP 316 contract in src/, so this step checked nothing"
+          fi
 
   fuzz:
     name: atheris
@@ -73,8 +85,14 @@ jobs:
       - run: python -m pip install -e ".[test,fuzz]"
       - name: Fuzz every target for 5 minutes
         run: |
+          shopt -s nullglob
+          targets=(fuzz/fuzz_*.py)
+          if [ "${#targets[@]}" -eq 0 ]; then
+            echo "::warning::no fuzz/fuzz_*.py target, so this step checked nothing"
+            exit 0
+          fi
           mkdir -p fuzz/crashes
-          for target in fuzz/fuzz_*.py; do
+          for target in "${targets[@]}"; do
             name=$(basename "$target" .py)
             corpus="fuzz/corpus/${name#fuzz_}"
             mkdir -p "$corpus"
@@ -103,12 +121,14 @@ jobs:
           python-version: "3.13"
       - run: python -m pip install -e ".[test,mutation]"
       - run: mutmut run --max-children 4
-      - name: Gate on surviving mutants
+      # Everything that is not a detection counts: survived, but also suspicious, no tests,
+      # segfault and not checked, which mean that nothing was proved.
+      - name: Gate on undetected mutants
         run: |
           mutmut results > mutation-report.txt
-          survivors=$(grep -c ": survived" mutation-report.txt || true)
-          echo "surviving mutants: $survivors (limit $MUTATION_MAX_SURVIVORS)"
-          test "$survivors" -le "$MUTATION_MAX_SURVIVORS"
+          undetected=$(grep -cvE ': (killed|timeout|caught by type check)$' mutation-report.txt || true)
+          echo "undetected mutants: $undetected (limit $MUTATION_MAX_UNDETECTED)"
+          test "$undetected" -le "$MUTATION_MAX_UNDETECTED"
       - name: Upload report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
