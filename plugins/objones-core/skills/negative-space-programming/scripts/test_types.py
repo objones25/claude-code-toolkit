@@ -31,7 +31,7 @@ EXPECTED_IN_BEFORE = frozenset({
     "reportOptionalMemberAccess",
     "reportGeneralTypeIssues",
     "reportArgumentType",
-    "reportPossiblyUnboundVariable",  # config key: reportPossiblyUnbound
+    "reportPossiblyUnboundVariable",
     "reportUnnecessaryIsInstance",
     "reportImplicitOverride",
 })

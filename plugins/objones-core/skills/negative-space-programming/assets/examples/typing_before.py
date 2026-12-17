@@ -11,8 +11,7 @@ Rule IDs reproduced (Pylance shows the same IDs as pyright):
     reportOptionalMemberAccess        item.get(...) on Item | None
     reportGeneralTypeIssues           {**item} where item may be None
     reportArgumentType                TypedDict passed where `dict` is declared
-    reportPossiblyUnbound             loop variable used after a loop that may not run
-                                      (JSON output names it reportPossiblyUnboundVariable)
+    reportPossiblyUnboundVariable     loop variable used after a loop that may not run
     reportUnnecessaryIsInstance       isinstance() that restates the annotation
     reportImplicitOverride            subclass method without @override
 """

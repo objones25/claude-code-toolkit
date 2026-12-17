@@ -1,13 +1,14 @@
 # Checker settings this skill's own code passes. Copy the sections you want.
-# Run from the skill root:  pyright  |  mypy  |  ruff check  |  python scripts/test_types.py
+# Run from the skill root:  pyright --project .  |  mypy  |  ruff check  |  python scripts/test_types.py
 
 [tool.pyright]
 typeCheckingMode = "strict"
 pythonVersion = "3.10"
-extraPaths = ["assets"]
+extraPaths = ["assets", "assets/examples"]
 # typing_before.py fails on purpose; scripts/test_types.py checks it explicitly.
-exclude = ["assets/examples/typing_before.py", "**/__pycache__"]
-# Beyond strict: rules that catch negative space strict mode leaves on.
+# evals/files holds code for an agent to fix or leave alone.
+exclude = ["assets/examples/typing_before.py", "evals/files", "**/__pycache__"]
+# Beyond strict: rules that catch negative space strict mode leaves off.
 reportImplicitOverride = "error"
 reportUnnecessaryTypeIgnoreComment = "error"
 reportUninitializedInstanceVariable = "error"
@@ -19,6 +20,7 @@ reportCallInDefaultInitializer = "error"
 strict = true
 python_version = "3.10"
 mypy_path = "assets"
+files = ["assets", "scripts"]
 warn_unreachable = true
 enable_error_code = ["redundant-expr", "truthy-bool", "possibly-undefined",
                      "ignore-without-code", "explicit-override", "exhaustive-match"]
@@ -27,7 +29,7 @@ exclude = ["assets/examples/typing_before\\.py$"]
 [tool.ruff]
 target-version = "py310"
 line-length = 100
-extend-exclude = ["assets/examples/typing_before.py"]
+extend-exclude = ["assets/examples/typing_before.py", "evals/files"]
 
 [tool.ruff.lint]
 select = ["ALL"]

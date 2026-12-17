@@ -22,7 +22,6 @@ Run a skill's tests from its own folder with the `test-command` in its `SKILL.md
 | async-expert | `--with httpx` | `scripts` |
 | bash-scripting-specialist | none | `scripts/tests` |
 | hook-writer | none | `tests` |
-| negative-space-programming | `--with numpy --with mypy --with pyright --with pyyaml` | `scripts` |
 | pytorch | `--with torch --with torchvision --with numpy` | `tests` (about 4 minutes) |
 | scientific-computing | none, but it needs network access | `scripts/tests` |
 

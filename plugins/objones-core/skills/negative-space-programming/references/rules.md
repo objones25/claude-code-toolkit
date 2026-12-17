@@ -115,8 +115,11 @@ negated *expressions*.
 
 ## 7. Keep assertions on in production
 
-Production is where the states you never imagined actually occur `[TS]`, so that is where the
-checks earn their keep. Turning them off for speed optimizes the case you already tested.
+Production is where the states you never imagined actually occur, so that is where the checks earn
+their keep. Turning them off for speed optimizes the case you already tested. TigerBeetle runs "with
+assertions enabled in production that simply crash the replica if a violation is detected" `[TB-DST]`.
+Not everyone agrees: `[P10]` allows side-effect-free assertions to be "selectively disabled after
+testing in performance-critical code".
 
 Concretely in Python: this means not depending on `assert`, since `-O` and `PYTHONOPTIMIZE` remove
 it (`references/python.md`). Where an assertion is genuinely hot (inside a per-element loop), hoist
@@ -152,10 +155,11 @@ class Split:
         require(not (set(self.train) & set(self.val)), "overlapping split")
 ```
 
-Every function taking a `Split` now gets the no-overlap property for free, and `frozen=True` means
-nobody can invalidate it later. Related: declare variables at the smallest possible scope, and
-compute them close to where they are used, so there is less distance in which an invariant can rot
-`[TS]`.
+Every function taking a `Split` now gets the no-overlap property for free, and `frozen=True` blocks
+later assignment to its fields. That stops accidents, not intent: `object.__setattr__` still works,
+and a frozen instance can hold a mutable list, which is why the fields here are tuples. Related:
+declare variables at the smallest possible scope, and compute them close to where they are used, so
+there is less distance in which an invariant can rot `[TS]`.
 
 ## 10. Assertions must be pure
 
@@ -187,10 +191,11 @@ These come from the same sources and cost nothing to apply once the ten are in p
 | Tag | Source |
 |---|---|
 | `[P10]` | Gerard J. Holzmann, *The Power of 10: Rules for Developing Safety-Critical Code*, NASA/JPL, https://spinroot.com/gerard/pdf/P10.pdf |
-| `[TS]` | *TigerStyle*, TigerBeetle, https://github.com/tigerbeetle/tigerbeetle/blob/main/docs/TIGER_STYLE.md (Safety section). Talk: Joran Dirk Greef, *TigerStyle! Or How To Design Safer Systems in Less Time* |
+| `[TS]` | *TigerStyle*, TigerBeetle, https://github.com/tigerbeetle/tigerbeetle/blob/main/docs/TIGER_STYLE.md (mostly the Safety section). Talk: Joran Dirk Greef, *TigerStyle! Or How To Design Safer Systems in Less Time* |
 | `[OSDI14]` | Yuan et al., *Simple Testing Can Prevent Most Critical Failures*, OSDI '14, https://www.usenix.org/system/files/conference/osdi14/osdi14-paper-yuan.pdf |
+| `[TB-DST]` | *Protocol-Aware Deterministic Simulation Testing*, TigerBeetle, https://tigerbeetle.com/blog/2026-08-20-protocol-aware-dst (read 2026-12-17) |
 | | *Pair assertions*: https://tigerbeetle.com/blog/2023-12-27-it-takes-two-to-contract |
-| | Framing article: https://double-trouble.dev/post/negativ-space-programming/ (secondary; its examples are Zig, and it notes it is AI-drafted) |
+| | Framing article: https://double-trouble.dev/post/negativ-space-programming/ (secondary; its examples are Zig, and the blog tags it "gptpost") |
 
 Where this file paraphrases TigerStyle, the wording is ours; TIGER_STYLE.md is Apache-2.0 licensed
 if you want to quote it directly.

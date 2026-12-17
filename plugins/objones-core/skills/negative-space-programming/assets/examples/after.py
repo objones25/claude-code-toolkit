@@ -2,15 +2,17 @@
 
     python scripts/audit_negative_space.py assets/examples/after.py
 
-Note what changed and what did not: no function grew an abstraction, no control
-flow moved. The checks encode facts that were already true in the author's head.
-The one structural change is at the checkpoint boundary, where `cast()` (a claim
-the checker trusts) became `_as_checkpoint()` (a claim the program verifies).
+Most of the change is checks that encode facts already in the author's head. Two
+places also changed behaviour. `fetch_with_retry` looped forever and swallowed
+every exception; it now makes a bounded number of attempts and raises. At the
+checkpoint boundary, `cast()` (a claim the checker trusts) became
+`_as_checkpoint()` (a claim the program verifies).
 """
 
 from __future__ import annotations
 
 import random
+import sys
 import time
 from http import HTTPStatus
 from pathlib import Path
@@ -20,6 +22,8 @@ from negative_space import CheckFailed, bounded, check_finite, expect, require
 
 MAX_RETRIES = 5
 RETRY_SLEEP_S = 1.0
+# The client errors that waiting can fix. A real client also honours Retry-After.
+RETRYABLE_CLIENT_ERRORS = frozenset({HTTPStatus.REQUEST_TIMEOUT, HTTPStatus.TOO_MANY_REQUESTS})
 
 
 class Response(Protocol):
@@ -98,11 +102,12 @@ def fetch_with_retry(client: HttpClient, url: str) -> bytes:
         else:
             if response.status == HTTPStatus.OK:
                 return expect(response.body, "200 response with no body")
-            if 400 <= response.status < 500:  # client error: will not become 200 by waiting
+            if 400 <= response.status < 500 and response.status not in RETRYABLE_CLIENT_ERRORS:
                 msg = f"{url} returned {response.status} on attempt {attempt}"
                 raise OSError(msg)
             last_error = OSError(f"{url} returned {response.status} on attempt {attempt}")
-        time.sleep(RETRY_SLEEP_S)
+        if attempt < MAX_RETRIES:
+            time.sleep(RETRY_SLEEP_S)
 
     require(attempt == MAX_RETRIES, f"retry loop exited early at attempt {attempt}")
     msg = f"{url} failed after {MAX_RETRIES} attempts"
@@ -166,8 +171,11 @@ def running_mean(values: list[float], window: int) -> list[float]:
         out.append(total / min(i + 1, window))
 
     require(len(out) == len(values), "output length diverged from input")
-    require(min(out) >= min(values), "mean below the minimum input")
-    require(max(out) <= max(values), "mean above the maximum input")
+    # The running total rounds at each step, so exact bounds would reject valid input:
+    # three values of 0.1 average to 0.10000000000000002.
+    rounding = 2 * len(values) * sys.float_info.epsilon * max(map(abs, values))
+    require(min(out) >= min(values) - rounding, "mean below the minimum input")
+    require(max(out) <= max(values) + rounding, "mean above the maximum input")
     return out
 
 

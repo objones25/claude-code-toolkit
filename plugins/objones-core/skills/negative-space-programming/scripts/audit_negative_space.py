@@ -3,6 +3,7 @@
 
 Checks (all AST-based, standard library only, Python 3.10+):
 
+  NSP000  file that cannot be decoded or parsed -- reported whatever --select says
   NSP001  function with fewer than the minimum number of runtime checks
   NSP002  assert on a tuple literal -- always true, never fires
   NSP003  side effect inside a check -- behaviour changes when checks are off
@@ -10,7 +11,8 @@ Checks (all AST-based, standard library only, Python 3.10+):
   NSP005  unbounded loop -- `while True` with no bound, or `for` over an
           infinite iterator (itertools.count/cycle, repeat(x), iter(f, sentinel))
   NSP006  bare `except:` -- catches SystemExit and KeyboardInterrupt too
-  NSP007  swallowed exception -- handler neither raises nor logs
+  NSP007  swallowed exception -- handler whose body does nothing: pass, `...`,
+          continue, break, or a bare `return` / `return None`
   NSP008  bare `assert` outside tests (--strict only) -- removed by python -O
   NSP009  unused `# nsp: ignore` -- the suppression no longer matches a finding
 
@@ -20,7 +22,11 @@ Usage:
     python audit_negative_space.py src/ --strict --json
     python audit_negative_space.py src/ --select NSP005,NSP007
 
-Exits 1 if any finding is reported, 0 if clean. Suppress a finding with a
+Exits 1 if any finding is reported, 0 if clean, 2 if it could not check: a bad
+argument, or a path with no Python files in it. Folders such as .venv and build
+are skipped inside a path, never because the path itself lies below one.
+
+Suppress a finding with a
 trailing comment on the line it is reported on: `# nsp: ignore` (all codes) or
 `# nsp: ignore NSP005 <reason>`. Only real comments count; the text inside a
 string literal is not a suppression.
@@ -55,8 +61,6 @@ else:
 CHECK_FUNCS = frozenset({"require", "invariant", "precondition", "postcondition",
                          "ensure", "check", "unreachable", "verify", "expect",
                          "_require"})
-LOG_ATTRS = frozenset({"debug", "info", "warning", "warn", "error", "exception",
-                       "critical", "log", "print", "capture_exception"})
 MUTATORS = frozenset({"append", "extend", "insert", "pop", "remove", "clear",
                       "update", "add", "discard", "sort", "write", "writelines",
                       "send", "close", "commit", "execute", "setdefault",
@@ -144,12 +148,6 @@ def _call_name(func: ast.AST) -> str:  # nsp: ignore NSP001  pure total mapping
     return ""
 
 
-def _calls_named(node: ast.AST, names: frozenset[str]) -> bool:
-    _require(names, "empty name set would always return False")
-    return any(isinstance(sub, ast.Call) and _call_name(sub.func) in names
-               for sub in ast.walk(node))
-
-
 def _is_check_stmt(node: ast.stmt) -> bool:  # nsp: ignore NSP001  pure predicate
     """An assert, a call to a check helper, or a guard clause that raises."""
     if isinstance(node, ast.Assert):
@@ -210,16 +208,21 @@ def _decorator_names(fn: FunctionNode) -> set[str]:
             if (name := _call_name(sub))}
 
 
+def _does_nothing(stmt: ast.stmt) -> bool:  # nsp: ignore NSP001  pure predicate
+    """`pass`, `continue`, `break`, a bare constant such as `...`, or returning None."""
+    if isinstance(stmt, ast.Expr):
+        return isinstance(stmt.value, ast.Constant)
+    if isinstance(stmt, ast.Return):
+        return stmt.value is None or (isinstance(stmt.value, ast.Constant)
+                                      and stmt.value.value is None)
+    return isinstance(stmt, ast.Pass | ast.Continue | ast.Break)
+
+
 def _handler_swallows(handler: ast.ExceptHandler) -> bool:
-    """True when the handler neither re-raises nor reports."""
+    """True when every statement in the handler does nothing. A handler that
+    returns or assigns some other fallback value is not flagged."""
     _require(handler.body, "an except handler cannot have an empty body")
-    if any(isinstance(sub, ast.Raise) for sub in ast.walk(handler)):
-        return False
-    if _calls_named(handler, LOG_ATTRS):
-        return False
-    meaningful = [s for s in handler.body
-                  if not isinstance(s, ast.Pass | ast.Continue | ast.Break)]
-    return not meaningful
+    return all(_does_nothing(stmt) for stmt in handler.body)
 
 
 def _loop_is_bounded(loop: ast.While) -> bool:
@@ -390,7 +393,7 @@ class Auditor(ast.NodeVisitor):
                      "name the exceptions you expect")
         elif _handler_swallows(node):
             self.add(node, "NSP007",
-                     "handler neither raises nor logs; the failure is erased. "
+                     "handler does nothing with the exception; the failure is erased. "
                      "Re-raise, log with context, or put `# nsp: ignore NSP007 "
                      "<reason>` on the except line if it is truly ignorable")
         self.generic_visit(node)
@@ -422,16 +425,24 @@ def _apply_suppressions(findings: list[Finding], suppressed: dict[int, set[str]]
     return kept
 
 
+def _unparsable(path: Path, line: int, reason: str) -> Finding:
+    return Finding(str(path), line, "NSP000", SEVERITY["NSP000"], "<module>",
+                   f"could not parse: {reason}")
+
+
 def audit_file(path: Path, *, min_assertions: int, strict: bool) -> list[Finding]:
     _require(path.is_file(), f"not a file: {path}")
     _require(min_assertions >= 0,
              f"min_assertions must be non-negative, got {min_assertions}")
-    source = path.read_text(encoding="utf-8")
     try:
+        # tokenize.open honours a coding line and a byte-order mark, as Python does.
+        with tokenize.open(path) as handle:
+            source = handle.read()
         tree = ast.parse(source, filename=str(path))
-    except SyntaxError as exc:
-        return [Finding(str(path), exc.lineno or 0, "NSP000", "error",
-                        "<module>", f"could not parse: {exc.msg}")]
+    except SyntaxError as exc:  # also raised for an unknown or conflicting codec
+        return [_unparsable(path, exc.lineno or 0, exc.msg)]
+    except ValueError as exc:  # undecodable bytes; null bytes before Python 3.12
+        return [_unparsable(path, 0, str(exc))]
 
     auditor = Auditor(path, min_assertions=min_assertions, strict=strict)
     auditor.visit(tree)
@@ -439,18 +450,30 @@ def audit_file(path: Path, *, min_assertions: int, strict: bool) -> list[Finding
                                strict=strict)
 
 
-def collect(paths: list[str]) -> list[Path]:
-    _require(paths, "no paths given")
+def collect(path: Path) -> list[Path]:
+    """Python files at `path`, leaving out vendored and build folders inside it."""
+    _require(path.exists(), f"path does not exist: {path}")
+    if path.is_dir():
+        files = sorted(q for q in path.rglob("*.py")
+                       if not SKIP_DIRS & set(q.relative_to(path).parts))
+    else:
+        files = [path] if path.suffix == ".py" else []
+    _require(all(f.suffix == ".py" for f in files), "collected a non-Python file")
+    return files
+
+
+def _files_to_check(parser: argparse.ArgumentParser, paths: list[str]) -> list[Path]:
+    """Every file to audit, or exit 2. Exiting 0 for a path that held nothing to
+    check would let a mistyped CI path pass."""
+    _require(paths, "argparse should require at least one path")
     files: list[Path] = []
     for raw in paths:
-        p = Path(raw)
-        _require(p.exists(), f"path does not exist: {raw}")
-        if p.is_dir():
-            files.extend(sorted(q for q in p.rglob("*.py")
-                                if not (SKIP_DIRS & set(q.parts))))
-        elif p.suffix == ".py":
-            files.append(p)
-    _require(all(f.suffix == ".py" for f in files), "collected a non-Python file")
+        path = Path(raw)
+        found = collect(path) if path.exists() else []
+        if not found:
+            parser.error(f"no Python files to check: {raw}" if path.exists()
+                         else f"path does not exist: {raw}")
+        files.extend(found)
     return files
 
 
@@ -465,7 +488,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="also flag plain `assert` outside tests (NSP008)")
     parser.add_argument("--json", action="store_true", help="emit JSON")
     parser.add_argument("--select", default="",
-                        help="comma-separated codes to report, e.g. NSP005,NSP007")
+                        help="comma-separated codes to report, e.g. NSP005,NSP007 "
+                             "(NSP000 is always reported)")
     args = parser.parse_args(argv)
     min_assertions: int = args.min_assertions
     select: str = args.select
@@ -478,17 +502,14 @@ def main(argv: list[str] | None = None) -> int:
     selected = {c.strip().upper() for c in select.split(",") if c.strip()}
     if not selected <= set(SEVERITY):
         parser.error(f"unknown code(s): {sorted(selected - set(SEVERITY))}")
-    missing = [p for p in paths if not Path(p).exists()]
-    if missing:
-        parser.error(f"path(s) do not exist: {missing}")
-
-    files = collect(paths)
+    files = _files_to_check(parser, paths)
     findings: list[Finding] = []
     for path in files:
         findings.extend(audit_file(path, min_assertions=min_assertions,
                                    strict=bool(args.strict)))
     if selected:
-        findings = [f for f in findings if f.code in selected]
+        # An unparsable file was not checked at all, so no selection may hide it.
+        findings = [f for f in findings if f.code in selected | {"NSP000"}]
     findings.sort(key=lambda f: (f.path, f.line, f.code))
     scanned = {str(p) for p in files}
     _require({f.path for f in findings} <= scanned, "finding for a file never scanned")
