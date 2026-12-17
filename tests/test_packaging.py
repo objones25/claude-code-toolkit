@@ -3,11 +3,11 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 PLUGINS = REPO / "plugins"
-PRIVATE = {"accessible-course-materials", "lesson-design"}  # kept out of git, so they sit at the root
 EXPECTED = {
     "objones-core": {
         "async-expert", "bash-scripting-specialist", "design-patterns-expert", "documentation-expert",
@@ -58,9 +58,9 @@ def test_plugins_hold_the_agreed_skills():
 
 
 def test_no_skill_is_left_outside_a_plugin():
-    top_level = [path for path in REPO.iterdir() if path.is_dir() and path.name not in {"archive", "plugins", "docs"}]
-    stray = {md.parent.name for folder in top_level if not folder.name.startswith(".") for md in folder.rglob("SKILL.md")}
-    stray -= PRIVATE
+    listed = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard", "*SKILL.md"], cwd=REPO,
+                            capture_output=True, text=True, check=True).stdout.splitlines()
+    stray = {path for path in listed if not path.startswith(("archive/", "plugins/"))}
     assert not stray, f"move these into a plugin: {sorted(stray)}"
     assert {folder.name for folder in PLUGINS.iterdir() if folder.is_dir()} == set(EXPECTED)
 
