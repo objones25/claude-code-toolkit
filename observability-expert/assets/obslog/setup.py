@@ -29,6 +29,7 @@ import os
 import queue
 import sys
 import threading
+import weakref
 from typing import Any, Literal
 
 Format = Literal["console", "json"]
@@ -60,6 +61,10 @@ class ContextQueueHandler(logging.handlers.QueueHandler):
     constraint there, not formatting.
     """
 
+    def __init__(self, queue: Any) -> None:
+        super().__init__(queue)
+        _queue_handlers.add(self)
+
     def prepare(self, record: logging.LogRecord) -> logging.LogRecord:
         return record
 
@@ -70,9 +75,17 @@ class ContextQueueHandler(logging.handlers.QueueHandler):
         # configure() -- without this, every record would sit in the queue
         # and nothing would ever be printed.
         listener = getattr(self, "listener", None)
-        if listener is not None and not getattr(listener, "_obslog_started", False):
+        if listener is not None:
             _start_listener(listener)
+            if listener._thread is None:
+                # Stopped at interpreter exit. Nothing will read the queue again,
+                # so write the record here instead of losing it.
+                listener.handle(record)
+                return
         super().emit(record)
+
+
+_queue_handlers: weakref.WeakSet[ContextQueueHandler] = weakref.WeakSet()
 
 
 # Libraries that log at INFO on every network call or figure render. Left at
@@ -96,6 +109,13 @@ CONSOLE_FORMAT = (
 DATE_FORMAT = "%Y-%m-%dT%H:%M:%S%z"
 
 
+def _level_number(name: str) -> int:
+    number = logging.getLevelName(name)
+    if not isinstance(number, int):
+        raise ValueError(f"unknown log level {name!r}")
+    return number
+
+
 def build_config(
     *,
     level: str = "INFO",
@@ -112,7 +132,27 @@ def build_config(
     scan_messages_for_secrets: bool = False,
 ) -> dict[str, Any]:
     """Return the dictConfig dict. Separated from `configure` so it can be
-    inspected, diffed, or dumped to YAML in a test."""
+    inspected, diffed, or dumped to YAML in a test.
+
+    `library_levels` adds to `DEFAULT_LIBRARY_LEVELS` and wins where both name a
+    library. The defaults never go below the root level; yours are used as given.
+    """
+    # The root level is the lowest level any sink wants, so a suppressed debug()
+    # stops at the logger and costs almost nothing. Without a file the console has
+    # no cutoff of its own: that is what lets `getLogger("app.db").setLevel("DEBUG")`
+    # turn one module up while the process runs.
+    root_level = min(level, file_level, key=_level_number) if log_file else level
+
+    # Never below the root level: wandb at INFO must not print when the caller
+    # asked for ERROR.
+    levels = {
+        name: max(lvl, root_level, key=_level_number)
+        for name, lvl in DEFAULT_LIBRARY_LEVELS.items()
+    }
+    for name, lvl in (library_levels or {}).items():
+        _level_number(lvl)  # refuses an unknown name
+        levels[name] = lvl
+
     static: dict[str, Any] = {}
     if service:
         static["service"] = service
@@ -153,7 +193,7 @@ def build_config(
     handlers: dict[str, Any] = {
         "stdout": {
             "class": "logging.StreamHandler",
-            "level": level,
+            "level": level if log_file else "NOTSET",
             "formatter": fmt,
             "filters": sink_filters,
             "stream": "ext://sys.stdout",
@@ -191,13 +231,8 @@ def build_config(
         "filters": filters,
         "formatters": formatters,
         "handlers": handlers,
-        "loggers": {
-            name: {"level": lvl}
-            for name, lvl in (library_levels or DEFAULT_LIBRARY_LEVELS).items()
-        },
-        # Root at DEBUG lets each handler decide its own cutoff; a root level
-        # above a handler's level would silently veto that handler.
-        "root": {"level": "DEBUG", "handlers": root_handlers},
+        "loggers": {name: {"level": lvl} for name, lvl in levels.items()},
+        "root": {"level": root_level, "handlers": root_handlers},
     }
 
 
@@ -229,6 +264,8 @@ def configure(
     if resolved_fmt not in ("console", "json"):
         raise ValueError(f"LOG_FORMAT must be 'console' or 'json', got {resolved_fmt!r}")
 
+    if use_queue is None:
+        use_queue = os.getenv("LOG_QUEUE", "1") not in ("0", "false", "False")
     config = build_config(
         level=(level or os.getenv("LOG_LEVEL", "INFO")).upper(),
         fmt=resolved_fmt,
@@ -236,17 +273,19 @@ def configure(
         version=version or os.getenv("SERVICE_VERSION"),
         env=env or os.getenv("ENVIRONMENT"),
         log_file=log_file or os.getenv("LOG_FILE"),
-        use_queue=(
-            use_queue
-            if use_queue is not None
-            else os.getenv("LOG_QUEUE", "1") not in ("0", "false", "False")
-        ),
+        use_queue=use_queue,
         **kwargs,
     )
+    # A listener left over from an earlier call would keep its thread for good.
+    previous = _queue_listener()
+    if previous is not None:
+        _stop_once(previous)
     logging.config.dictConfig(config)
-    _start_queue_listener()
+    listener = _queue_listener()
+    if listener is not None:
+        _start_listener(listener)
 
-    if config["root"]["handlers"] != ["queue"] and sys.version_info < (3, 12):
+    if use_queue and sys.version_info < (3, 12):
         logging.getLogger(__name__).debug(
             "queue-based logging needs Python 3.12+ for dictConfig auto-wiring; "
             "handlers are running inline. Use configure_queue_manually() to get "
@@ -261,20 +300,11 @@ def configure(
     return config
 
 
-def _start_queue_listener() -> None:
-    """Start the listener thread for a dictConfig-created QueueHandler (3.12+).
-
-    dictConfig builds the listener but does not start it -- starting a thread as
-    a side effect of parsing config would be surprising. `getHandlerByName` is
-    the documented way to reach a handler you named in the config dict.
-    """
+def _queue_listener() -> logging.handlers.QueueListener | None:
+    """The listener dictConfig built for our queue handler, if there is one (3.12+)."""
     if sys.version_info < (3, 12):
-        return
-    handler = logging.getHandlerByName("queue")
-    listener = getattr(handler, "listener", None)
-    if listener is None:
-        return
-    _start_listener(listener)
+        return None
+    return getattr(logging.getHandlerByName("queue"), "listener", None)
 
 
 _listener_lock = threading.Lock()
@@ -282,16 +312,63 @@ _listener_lock = threading.Lock()
 
 def _start_listener(listener: logging.handlers.QueueListener) -> None:
     """Start a listener at most once, so a record logged after the atexit stop
-    does not try to spawn a thread during interpreter shutdown."""
+    does not try to spawn a thread during interpreter shutdown.
+
+    dictConfig builds the listener but does not start it -- starting a thread as
+    a side effect of parsing config would be surprising.
+    """
+    if getattr(listener, "_obslog_started", False):
+        return
     with _listener_lock:
         if getattr(listener, "_obslog_started", False):
             return
-        listener._obslog_started = True  # type: ignore[attr-defined]
         if getattr(listener, "_thread", None) is None:
-            listener.start()
+            try:
+                listener.start()
+            except RuntimeError:  # obs: allow LOG007 -- logging here would recurse
+                # 3.12+ refuses new threads during shutdown; emit() writes inline.
+                listener._thread = None
+        listener._obslog_started = True  # type: ignore[attr-defined]
         # Without this, records still sitting in the queue at interpreter
         # shutdown are lost -- exactly when you most want the last few lines.
         atexit.register(_stop_once, listener)
+        # A multiprocessing child leaves through os._exit, which skips atexit.
+        util = sys.modules.get("multiprocessing.util")
+        if util is None:
+            return
+        if sys.modules["multiprocessing.process"].parent_process():
+            _stop_at_child_exit(listener)
+        # A forkserver child imports the main module first and clears its exit
+        # hooks afterwards, so a listener started by that import registers again.
+        util.register_after_fork(listener, _stop_at_child_exit)
+
+
+def _stop_at_child_exit(listener: logging.handlers.QueueListener) -> None:
+    sys.modules["multiprocessing.util"].Finalize(
+        None, _stop_once, args=(listener,), exitpriority=0
+    )
+
+
+def _restart_queues_after_fork() -> None:
+    """Give a forked child its own queue; the listener thread starts on first use.
+
+    fork copies the queue and the "started" flag but not the thread, so records
+    would pile up unread. The copied queue may also hold a lock another thread
+    had at that moment, and records the parent is going to print itself.
+    """
+    global _listener_lock
+    _listener_lock = threading.Lock()
+    for handler in list(_queue_handlers):
+        listener = getattr(handler, "listener", None)
+        if listener is None:
+            continue
+        handler.queue = listener.queue = queue.Queue(-1)
+        listener._thread = None
+        listener._obslog_started = False
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_restart_queues_after_fork)
 
 
 def configure_queue_manually(
@@ -325,8 +402,8 @@ def configure_queue_manually(
     listener = logging.handlers.QueueListener(
         log_queue, *handlers, respect_handler_level=True
     )
-    listener.start()
-    atexit.register(_stop_once, listener)
+    queue_handler.listener = listener
+    _start_listener(listener)
     return listener
 
 

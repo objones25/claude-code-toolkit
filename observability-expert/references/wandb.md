@@ -1,9 +1,10 @@
 # Weights & Biases: experiment tracking that stays trustworthy
 
 Read this when instrumenting anything with a training loop, or when W&B runs exist but
-turn out to be unusable later. Verified against **wandb 0.31.0** (2026-10-16) on Python
-3.13 and 3.14, with 0.28.2 for comparison: signatures were introspected from the installed
-package and behavior notes executed in offline mode. Anything surprising is reproduced in
+turn out to be unusable later. Verified against **wandb 0.31.3** (2026-12-03) on Python
+3.13, after 0.31.0 and 0.28.2: signatures were introspected from the installed package and
+behavior notes executed in offline mode. What needs a server (online resume, aliases,
+sweeps, the public API, shared mode) was checked against the docs or the source only. Anything surprising is reproduced in
 `verified-behavior.md`.
 
 Contents: [What W&B is for](#what-wb-is-for) · [Setup and auth](#setup-and-auth) ·
@@ -22,7 +23,7 @@ which is the question a log file answers badly and a directory of TensorBoard ev
 answers not at all.
 
 It is not a logging system. Events, errors, and tracebacks stay in stdlib logging;
-`references/rules.md` has the division of labor. W&B does capture your process's
+`SKILL.md` has the division of labor. W&B does capture your process's
 stdout/stderr into the run (`settings.console` defaults to `"wrap"`), so console log
 records show up on the run page as a side effect. That is convenient, and no substitute
 for a real log stream.
@@ -53,7 +54,7 @@ integrations (HF `Trainer(report_to="wandb")`, Lightning's `WandbLogger`) get co
 | `online` | Default. Live sync. |
 | `offline` | Writes to `./wandb/offline-run-*`; sync later with `wandb sync <dir>`. Keep the folder. |
 | `disabled` | Every run method becomes a no-op. This is what unit tests should use. |
-| `shared` | Experimental: several processes on different machines log to one run. |
+| `shared` | Several processes log to one run. See [below](#distributed-and-multi-process-runs). |
 
 Without a key, `wandb.init()` in a script raises `UsageError` ("No API key configured")
 rather than going offline, and with a key but no network it raises `CommError` after
@@ -101,8 +102,9 @@ or OOM kill is handled by neither; the server marks that run **crashed** once it
 heartbeats stop. In a notebook, prefer the `with` block per cell; if you hold a run
 across cells, call `run.finish()` yourself.
 
-`obslog.wandb_run.start_run()` wraps this: offline fallback, `define_metric` setup, the
-run id bound into the logging context, and a `logger.exception` on the way out so the
+`obslog.wandb_run.start_run()` wraps this: secrets removed from the config, offline
+fallback, `define_metric` setup, the run id bound into the logging context for as long as
+the run is open, and a `logger.exception` on the way out so the
 training log and the dashboard tell the same story.
 
 Identity parameters, and what each is actually for:
@@ -145,8 +147,10 @@ guard is off there; values that change during training (a learning rate under a
 schedule) belong in `run.log`, not config.
 
 Secrets must not go in (rule LOG008): a run config is readable by everyone with project
-access and is returned by the public API. `obslog.wandb_run.redact_config` strips
-secret-looking keys if a config dict is assembled from the environment.
+access and is returned by the public API. `start_run` replaces the value of secret-looking
+keys at any depth, including inside dataclasses, `argparse.Namespace` and OmegaConf
+containers, and logs a warning that names them. Before a direct `wandb.init` or a
+`run.config.update(...)`, call `obslog.wandb_run.redact_config` yourself.
 
 ## Logging metrics
 
@@ -247,8 +251,9 @@ Versions are `v0, v1, ...`; aliases (`latest`, `best`, `prod`) are movable point
 by alias in code so the pipeline follows the pointer instead of a hardcoded version.
 
 Verified gotcha: reading `artifact.aliases` or `.version` on the object returned by
-`log_artifact` raises `ArtifactNotLoggedError` until the upload finishes. Call
-`artifact.wait()` first, and expect it to stay unavailable in offline mode.
+`log_artifact` raises `ArtifactNotLoggedError` until the upload finishes, so call
+`artifact.wait()` first. In offline mode `wait()` raises the same error, and
+`run.use_artifact(...)` raises `TypeError`, so code that may run offline has to skip both.
 
 Type conventions worth keeping: `dataset`, `model`, `eval-results`. The type is what
 groups artifacts in the UI and what `api.artifact(..., type=...)` filters on.
@@ -265,9 +270,10 @@ server round trip is unavailable.
 
 ```python
 run = wandb.init(project="lm", id=stable_id, resume="allow", config=cfg)
-if run.resumed:                    # online only; False in an offline process
-    start_step = run.step          # continue the history rather than restarting it
 ```
+
+This continues the run's history. Take the epoch and step to resume from out of your
+checkpoint, not from `run.step` (`ml-training.md`, "Checkpoints and resumption").
 
 `resume` values: `"allow"` (resume if the id exists, else create), `"must"` (fail if it
 does not exist), `"never"` (fail if it does), `"auto"` (resume from local run state after a
@@ -284,7 +290,7 @@ but the training process still has to take its resume point from the checkpoint.
 
 ## Distributed and multi-process runs
 
-Two supported shapes:
+Three shapes:
 
 1. **One run, rank 0 logs** (simplest). Only rank 0 calls `wandb.init` and `run.log`;
    other ranks all-reduce their metrics to rank 0 first. Everything lands on one run,
@@ -293,10 +299,29 @@ Two supported shapes:
    The UI aggregates the group. Use when per-rank behavior (a stalling rank, imbalanced
    memory) is what you are debugging.
 
+3. **One run, every process writes to it** (shared mode). Every process calls `init` with the
+   same project and the same run id, and exactly one is the primary:
+
+   ```python
+   run = wandb.init(
+       project="lm", id=shared_run_id,
+       settings=wandb.Settings(
+           mode="shared",
+           x_label=f"rank-{rank}",              # tells the console logs apart
+           x_primary=(rank == 0),
+           x_update_finish_state=(rank == 0),   # only the primary may end the run
+       ),
+   )
+   ```
+
+   It needs a server, SDK 0.19.9 or newer, and W&B Server 0.68 or newer if you host it
+   yourself. The settings with `x_` are a public preview. This snippet follows the W&B docs
+   and was **not run**; the setting names exist in 0.31.3. `start_run(settings=...)` passes
+   them through, and uses the mode set there.
+
 Keep each run object in the process that created it. Passing `step=` from several
 processes is where the SDK itself warns about data loss ("setting step in
-multiprocessing can result in data loss"). The experimental `mode="shared"` exists for
-the primary/worker case if you truly need one run across machines.
+multiprocessing can result in data loss").
 
 ## Sweeps
 
@@ -330,8 +355,8 @@ def train_one():
 
 Points that decide whether a sweep is useful:
 
-- The `metric.name` must match a key you actually log, exactly. A typo yields a sweep that
-  optimizes nothing and reports no error.
+- The `metric.name` must match a key you actually log, exactly. Check that the first run
+  shows a value in the sweep's table. (Whether W&B warns about a typo was not checked.)
 - `bayes` needs enough completed runs to model the space; with only a handful it is little
   better than `random` (a rule of thumb, not a documented threshold).
 - `early_terminate` with hyperband kills unpromising runs early. Brackets count how many
@@ -369,7 +394,7 @@ for artifact in best.logged_artifacts():
 ```
 
 Filters use MongoDB-style operators (`{"summary_metrics.accuracy": {"$gt": 0.9}}`,
-`$and`, `$lt`, date ranges on `created_at`). `run.history()` returns a sampled time series
+`$and`, `$lt`, date ranges on `createdAt`; only `order` spells it `created_at`). `run.history()` returns a sampled time series
 and `run.scan_history()` the full one, when the summary is not enough. For a local run
 that has not been synced, `wandb leet inspect --summary <wandb dir>` (0.31.0) prints its
 state, last metric values and config.
@@ -378,7 +403,7 @@ state, last metric values and config.
 
 - **Application logs.** Events, errors, tracebacks -> stdlib logging.
 - **Production service metrics.** Request rates and latency percentiles belong in a metrics
-  system (Prometheus/OTel), not in run history.
+  system (`service-metrics.md`), not in run history.
 - **Large data.** Artifacts version files; they are not a data lake. Reference-type
   artifacts point at S3/GCS instead of copying.
 - **Anything private that cannot leave the machine.** Offline mode still writes to disk in

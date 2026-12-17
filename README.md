@@ -16,7 +16,7 @@ Two dated reports from November 2026 give the background: [docs/SKILL_AUDIT.md](
 | [design-patterns-expert](design-patterns-expert/) | Helps choose, or decline, a design pattern for Python code, with runnable examples and a script that checks the skill's version-dependent claims. |
 | [documentation-expert](documentation-expert/) | Writes and audits READMEs, API references and docstrings, using scripts that check doc claims against the source. |
 | [negative-space-programming](negative-space-programming/) | Adds runtime checks for what must never happen (assertions, bounded loops, the split between programmer and operating errors), with an audit script. |
-| [observability-expert](observability-expert/) | Sets up Python logging, structured JSON logs, correlation IDs and Weights & Biases tracking, with a 17-check audit script and a drop-in `obslog` package. |
+| [observability-expert](observability-expert/) | Sets up Python logging, structured JSON logs, correlation IDs, service metrics and Weights & Biases tracking, with a 17-check audit script and a drop-in `obslog` package. |
 | [pytest-expert](pytest-expert/) | Builds, audits and hardens pytest suites, with scripts that catch tests that cannot fail and tests weakened to get green, plus mutation, flaky-test, CI and hook tooling. |
 
 ### Infrastructure and tooling

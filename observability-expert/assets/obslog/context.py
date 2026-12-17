@@ -35,6 +35,8 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
 
+from obslog.json_formatter import BUILTIN_RECORD_ATTRS
+
 # One ContextVar holding a dict, rather than one ContextVar per field, so callers
 # can add fields the filter has never heard of. The default is a module-level
 # empty dict that is never mutated -- every set() below installs a fresh copy.
@@ -54,7 +56,15 @@ def bind_log_context(**fields: Any) -> contextvars.Token[dict[str, Any]]:
 
     The token is what `ContextVar.reset()` takes to restore the previous value.
     Prefer the `log_context` context manager, which handles the reset for you.
+    In a thread pool it is the only safe choice: the pool reuses its threads, so
+    a bare bind in one job stays in place and labels the next job's records.
+
+    Raises KeyError for a name logging itself puts on a record (`name`, `msg`,
+    `args`...), as `extra={...}` does. Overwriting one corrupts every record.
     """
+    reserved = BUILTIN_RECORD_ATTRS.intersection(fields)
+    if reserved:
+        raise KeyError(f"reserved by logging, pick another field name: {sorted(reserved)}")
     merged = {**_log_context.get(), **fields}
     return _log_context.set(merged)
 
@@ -93,9 +103,8 @@ class ContextFilter(logging.Filter):
         self.defaults = defaults or {}
 
     def filter(self, record: logging.LogRecord) -> bool:
-        for key, value in self.defaults.items():
+        # In order of precedence: `extra` from the call, the context, the defaults.
+        for key, value in {**self.defaults, **_log_context.get()}.items():
             if not hasattr(record, key):
                 setattr(record, key, value)
-        for key, value in _log_context.get().items():
-            setattr(record, key, value)
         return True

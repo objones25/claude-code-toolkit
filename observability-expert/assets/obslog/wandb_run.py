@@ -32,7 +32,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Literal, cast
 
-from obslog.context import bind_log_context
+from obslog.context import log_context
+from obslog.redact import redact_mapping
 
 logger = logging.getLogger(__name__)
 
@@ -72,6 +73,13 @@ def resolve_mode(requested: str | None = None) -> str:
     return "offline"
 
 
+def _mode_in(settings: Any) -> str | None:
+    """The mode the caller set in `settings`, or None if they left it alone."""
+    if isinstance(settings, Mapping):
+        return settings.get("mode")
+    return settings.mode if "mode" in getattr(settings, "model_fields_set", ()) else None
+
+
 @contextmanager
 def start_run(
     *,
@@ -86,6 +94,7 @@ def start_run(
     mode: str | None = None,
     entity: str | None = None,
     dir: str | None = None,
+    settings: Any = None,
     step_metrics: Mapping[str, str] | None = None,
     summary_goals: Mapping[str, str] | None = None,
 ) -> Iterator[Any]:
@@ -103,11 +112,14 @@ def start_run(
         config: hyperparameters and inputs. Pass the whole config object
             (`vars(args)`, `dataclasses.asdict(cfg)`, an OmegaConf container),
             not a hand-picked subset: the field you leave out is the one that
-            explains the anomaly three weeks later.
+            explains the anomaly three weeks later. Values whose name looks
+            secret are replaced, at any depth, and a warning names them.
         run_id / resume: pass a stable id (and resume="allow") to make a
             preempted job continue the same run instead of starting a new one.
             Online only: in offline mode `run.resumed` is False and `run.step`
             restarts at 0, so take the resume point from your checkpoint.
+        settings: a `wandb.Settings` or dict, passed to `wandb.init` as it is.
+            A mode set in it counts as `mode=`, which wins if both are given.
         step_metrics: metric name -> x-axis metric name, e.g.
             {"val/loss": "epoch"}. Lets each metric carry its own x-axis so you
             never have to pass `step=` to `log()`.
@@ -117,12 +129,18 @@ def start_run(
     import wandb  # imported lazily so `import obslog` never needs wandb
     from wandb.errors import AuthenticationError, CommError
 
+    mode = mode or _mode_in(settings)
     resolved_mode = resolve_mode(mode)
-    if resolved_mode == "offline" and mode is None:
+    if resolved_mode == "offline" and mode is None and not os.getenv("WANDB_MODE"):
         logger.warning(
             "no W&B credentials found; running offline. sync later with "
             "`wandb sync wandb/offline-run-*`"
         )
+
+    redacted: list[str] = []
+    safe_config = redact_mapping(config, redacted)
+    if redacted:
+        logger.warning("redacted from the wandb config: %s", ", ".join(redacted))
 
     init_kwargs: dict[str, Any] = dict(
         entity=entity,
@@ -133,11 +151,12 @@ def start_run(
         id=run_id,
         resume=resume,
         dir=dir,
+        settings=settings,
     )
     try:
         run = wandb.init(
             project=project,
-            config=dict(config),
+            config=safe_config,
             # wandb validates the string itself; the Literal is only for the stubs
             mode=cast(_WandbMode, resolved_mode),
             **init_kwargs,
@@ -161,38 +180,35 @@ def start_run(
         resolved_mode = "offline"
         run = wandb.init(
             project=project,
-            config=dict(config),
+            config=safe_config,
             # wandb validates the string itself; the Literal is only for the stubs
             mode=cast(_WandbMode, resolved_mode),
             **init_kwargs,
         )
 
-    for metric, step_metric in (step_metrics or {}).items():
-        run.define_metric(metric, step_metric=step_metric)
-    for metric, goal in (summary_goals or {}).items():
-        run.define_metric(metric, summary=goal)
-
-    # run.url is None offline -- guard rather than formatting a None into logs.
-    bind_log_context(wandb_run_id=run.id)
-    logger.info(
-        "wandb run started: id=%s name=%s mode=%s url=%s",
-        run.id,
-        run.name,
-        resolved_mode,
-        run.url or "(offline)",
-    )
-
-    try:
-        yield run
-    except BaseException:
-        # finish(exit_code=1) is what marks the run failed. Logging it here
-        # means the training log and the dashboard agree on what happened.
-        logger.exception("run %s failed", run.id)
-        run.finish(exit_code=1)
-        raise
-    else:
-        run.finish()
-        logger.info("wandb run %s finished", run.id)
+    with log_context(wandb_run_id=run.id):
+        try:
+            for metric, step_metric in (step_metrics or {}).items():
+                run.define_metric(metric, step_metric=step_metric)
+            for metric, goal in (summary_goals or {}).items():
+                run.define_metric(metric, summary=goal)
+            logger.info(
+                "wandb run started: id=%s name=%s mode=%s url=%s",
+                run.id,
+                run.name,
+                resolved_mode,
+                run.url or "(offline)",  # None offline
+            )
+            yield run
+        except BaseException:
+            # finish(exit_code=1) is what marks the run failed. Logging it here
+            # means the training log and the dashboard agree on what happened.
+            logger.exception("run %s failed", run.id)
+            run.finish(exit_code=1)
+            raise
+        else:
+            run.finish()
+            logger.info("wandb run %s finished", run.id)
 
 
 def log_checkpoint(
@@ -237,14 +253,10 @@ def log_checkpoint(
 
 
 def redact_config(config: Mapping[str, Any]) -> dict[str, Any]:
-    """Drop secret-looking keys before they are written to a run's config.
+    """A copy of `config` with secret-looking values replaced, at any depth.
 
-    A run config is visible to everyone with project access and is exported by
-    the public API. An API key that lands there is disclosed, not stored.
+    `start_run` already does this. Use it before `run.config.update(...)` or a
+    direct `wandb.init`. A run config is visible to everyone with project access
+    and is exported by the public API, so a key that lands there is disclosed.
     """
-    from obslog.redact import REDACTED, is_secret_name
-
-    return {
-        key: (REDACTED if is_secret_name(str(key)) else value)
-        for key, value in config.items()
-    }
+    return redact_mapping(config)

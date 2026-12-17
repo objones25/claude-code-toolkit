@@ -49,13 +49,13 @@ you call, not where output is configured.
 ### LOG004: no print for diagnostics
 
 `print` writes to stdout with no level, no timestamp, no logger name, and no way to turn
-it off or route it elsewhere. Under a process supervisor, in a container, or in a Jupyter
-kernel, it may not be captured at all. And it cannot be silenced by a consumer of your
-code, which is why a library that prints is a library people vendor and patch.
+it off or route it elsewhere. When stdout is a pipe, as under a supervisor or in a
+container, Python also buffers it in blocks, so the last lines before a hard kill are lost.
+And a consumer of your code cannot silence it.
 
 `print` is legitimate as a program's *output*: a CLI's results, a script's report. The
 audit treats a module with an `if __name__ == "__main__":` block as an entry point where
-printing is allowed, and flags it everywhere else.
+printing is allowed, and flags it everywhere else. `print(..., file=handle)` is left alone.
 
 ### LOG005: only entry points configure logging
 
@@ -101,7 +101,9 @@ This is the highest-value check in the audit. It produces the bug report that sa
 genuinely expected and harmless, that is a `logger.debug` line explaining why, not
 silence. Returning a fallback value counts as handling it, and so does the
 optional-dependency idiom (`except ImportError: torch = None`); the audit accepts both.
-A bare `continue` in a loop does not count.
+A bare `continue` or `return` does not count. The audit accepts any `raise` inside the
+block, even one that only runs under an `if`, and it does not know about error trackers such
+as Sentry or about `sys.exit()`: mark those with a comment.
 
 ### LOG008: no secrets, anywhere near a log
 
@@ -113,11 +115,16 @@ Twitter's 2018 incident (plaintext passwords written to an internal log, ~330M u
 to reset) is the canonical example: the logging was internal, the log was not the
 attacker's target, and the exposure was real anyway.
 
-`assets/obslog/redact.py` redacts secret-looking fields as a safety net, and
-`wandb_run.redact_config` does the same for run configs. Both, and the audit, match names
-word by word (`hf_token`, `apiKey`, `db_password`), so ML names that merely contain a
-secret-ish substring (`max_tokens`, `tokenizer`, `tokens_per_sec`, `author`, `passes`)
-are left alone. Neither is a substitute for not passing the value.
+`assets/obslog/redact.py` replaces the value of secret-looking *fields* as a safety net, at
+any depth of mappings, sequences, dataclasses and `argparse.Namespace`, and `start_run` does the same for the run config (with a warning that names the
+keys). Both, and the audit, match names word by word (`hf_token`, `apiKey`, `db_password`,
+`openai_key`), so ML names that merely look similar (`max_tokens`, `tokenizer`,
+`next_token`, `author`, `pass_rate`) are left alone.
+
+The net has holes. Message text is scanned only with `scan_messages_for_secrets=True`, so by
+default `logger.info("password=%s", pw)` goes through. Exception messages and tracebacks are
+never scanned, and neither is a string under a harmless field name. It is no substitute for
+not passing the value.
 
 ### LOG009: `warn` is deprecated
 
@@ -132,7 +139,9 @@ configuration time unless the new config names it or one of its ancestors (verif
 3.11 to 3.15: with `"loggers": {"named": ...}`, `named.child` stays enabled and `lib` is
 disabled). Since libraries create their loggers at import, and imports happen before
 `configure()`, the default silences exactly the third-party diagnostics you will want
-during the next incident. The audit flags the key when it is absent or explicitly `True`.
+during the next incident. The audit flags the key when it is absent or explicitly `True`, in
+`dictConfig`, `fileConfig` and Django's `LOGGING = {...}`. A config built in another module,
+or with `**base`, is out of its sight.
 
 ## W&B rules
 

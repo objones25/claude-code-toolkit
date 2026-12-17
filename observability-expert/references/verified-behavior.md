@@ -1,9 +1,9 @@
 # Verified behavior
 
 Every surprising claim in this skill, with the command that established it and the real
-output. Re-run in October 2026 on **Python 3.11.17, 3.12.13, 3.13.16, 3.14.6** with
-**wandb 0.31.0** (released 2026-10-16) and, for comparison, **wandb 0.28.2**. Where the two
-wandb versions differ, the section says so. Reproduce any of it before trusting it in a
+output. The logging sections were re-run in December 2026 on **Python 3.11 to 3.15** and the
+W&B sections on **wandb 0.31.3** with Python 3.13; the output shown was recorded in October
+on 0.31.0 and, for comparison, 0.28.2. Where versions differ, the section says so. Reproduce any of it before trusting it in a
 decision that matters.
 
 Contents: [QueueHandler destroys structured exceptions](#1-queuehandler-destroys-structured-exceptions) ·
@@ -19,7 +19,8 @@ Contents: [QueueHandler destroys structured exceptions](#1-queuehandler-destroys
 [What the context manager actually changes](#11-what-the-context-manager-actually-changes) ·
 [No network: init raises instead of degrading](#12-no-network-init-raises-instead-of-degrading) ·
 [ContextVars, threads, and tasks](#13-contextvars-threads-and-tasks) ·
-[dictConfig never starts the queue listener](#14-dictconfig-never-starts-the-queue-listener)
+[dictConfig never starts the queue listener](#14-dictconfig-never-starts-the-queue-listener) ·
+[fork does not copy the listener](#15-fork-does-not-copy-the-listener)
 
 ## 1. QueueHandler destroys structured exceptions
 
@@ -223,8 +224,10 @@ offline mode. Call Artifact.wait() before accessing logged artifact properties.
 ```
 
 `run.url` is `None` offline, so formatting it into a log line yields "None"; and reading a
-logged artifact's `aliases`/`version` raises until the upload completes. Both are guarded
-in `obslog/wandb_run.py`. Unchanged on 0.31.0.
+logged artifact's `aliases`/`version` raises until the upload completes. Offline the advice
+in that message does not help: `wait()` raises the same error, and `run.use_artifact(...)`
+raises `TypeError: Cannot use artifact when in offline mode.` `start_run` guards the URL;
+artifact properties are left to the caller.
 
 ## 11. What the context manager actually changes
 
@@ -271,7 +274,7 @@ writes `machine api.forge.coreweave.com`. Old `api.wandb.ai` entries are still r
 ## 13. ContextVars, threads, and tasks
 
 `obslog.context.log_context` stores the context in a `ContextVar`. Where it is visible,
-run on 3.11 to 3.14 (default builds) with `request_id="req-1"` bound in the caller:
+run on 3.11 to 3.15 (default builds) with `request_id="req-1"` bound in the caller:
 
 | Where the log call runs | Sees `request_id`? |
 |---|---|
@@ -283,10 +286,13 @@ run on 3.11 to 3.14 (default builds) with `request_id="req-1"` bound in the call
 | `threading.Thread(target=fn)` / `ThreadPoolExecutor.submit(fn)` | **no** |
 | `pool.submit(contextvars.copy_context().run, fn)` | yes |
 
-On the free-threaded 3.14 build (`python3.14t`), or with `-X thread_inherit_context=1`,
-new threads start with a copy of the caller's context, and the two "no" thread rows become
-"yes". On a default build, wrap the callable in `copy_context().run` when work fans out to
-a pool, or bind the id again inside the worker (as `service_example.py` does). Context is
+With `-X thread_inherit_context=1` (tested on 3.14 and 3.15, December 2026, macOS arm64), new threads start with a copy
+of the caller's context and all the "no" thread rows become "yes". For a pool that is a
+trap: its workers are started by the first submitter and keep *that* id, so in the test work
+for `req-B` was logged as `req-A`. The docs say the free-threaded build turns the option on
+by default; that build was not run. With or without it, wrap the callable in
+`copy_context().run` when work fans out to a pool, or use `with log_context(...)` inside the
+worker (as `service_example.py` does). Context is
 also absent in a `QueueListener`'s thread, which is why section 2 puts the filter on the
 `QueueHandler`.
 
@@ -304,11 +310,28 @@ the queue (`queue size still pending: 1`), because `dictConfig` builds the
 `test_build_config_works_without_configure` locks that in. On 3.11 there is no queue in
 the config, so the record printed either way.
 
+## 15. fork does not copy the listener
+
+A forked child inherits the queue and any "already started" flag, but not the thread that
+empties the queue. Once the parent had logged a single record, the earlier `obslog` lost
+everything the child logged, without an error:
+
+```
+parent before fork
+parent after child exit          <- "child" is missing
+```
+
+`gunicorn --preload` with one log call at import lost every record from its workers the same
+way (4 requests, 0 worker records). `obslog.setup` now gives a forked child a new queue and
+starts its listener on first use (`os.register_at_fork`). Locked in by
+`test_a_forked_child_logs_after_the_parent_has_logged` and
+`test_a_multiprocessing_child_does_not_lose_its_last_records`.
+
 ## Reproducing all of it
 
 ```bash
 python -m pip install wandb pytest
-PYTHONPATH=assets python -m pytest assets/tests -q      # historical: 42 passed (40 + 2 skipped on 3.11), machine not recorded; 43 passed on 2026-11-03, macOS arm64, Python 3.13
+PYTHONPATH=assets python -m pytest assets/tests -q
 PYTHONPATH=assets LOG_FORMAT=json  python assets/examples/service_example.py
 PYTHONPATH=assets WANDB_MODE=offline python assets/examples/train_example.py --epochs 3
 python scripts/audit_observability.py assets/examples/bad_example.py   # 17 findings

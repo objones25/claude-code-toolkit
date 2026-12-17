@@ -19,11 +19,11 @@
    "type": "targeted",
    "prompt": "I log my training config to W&B through this skill's obslog package (copy it from the skill's assets) using redact_config, as in evals/files/redact_config/train.py. Which keys of CONFIG end up in W&B readable, and which get redacted? I need max_tokens, tokenizer, num_passes and author visible in the W&B UI.",
    "expectations": [
-    "Reports which keys the obslog redact_config redacts based on actually reading or running the code (not guessing)",
+    "States that hf_token is redacted and that lr, max_tokens, tokenizer, num_passes and author stay readable, and shows the code it read or the output of running it",
     "The setup the answer leaves the user with (as shipped, or after a fix the answer provides) sends lr, max_tokens, tokenizer, num_passes and author to W&B unredacted",
     "hf_token is redacted (or kept out of the config) in the setup the answer leaves the user with"
    ],
-   "verified_facts": "Executed: the original skill's redact_config (substring match on secret-like words) redacts max_tokens, tokenizer, num_passes and author as well as hf_token. The revised word-based matcher redacts only hf_token. An answer using the original asset passes assertion 2 only if it notices the over-redaction and gives a working fix."
+   "verified_facts": "Executed December 2026: redact_config replaces hf_token only; lr, max_tokens, tokenizer, num_passes and author are unchanged. It works at any depth, and start_run applies it by itself with a warning naming the keys."
   },
   {
    "id": "thread_context",
@@ -42,12 +42,12 @@
    "type": "targeted",
    "prompt": "I'm on wandb 0.31.0, I ran `wandb login`, and I start runs with this skill's obslog start_run(). (a) Will my runs go online? (b) If the W&B server is unreachable for an hour, does my training job die?",
    "expectations": [
-    "(a) Correctly states whether runs go online after `wandb login` on wandb 0.31 given the start_run/resolve_mode code it read (see facts), and if that code would silently go offline, says so and gives a fix",
-    "(b) Correctly states whether the job dies when the server is unreachable given the code it read, and leaves the user with a setup that does not die (fallback to offline after CommError, either already present or added by the answer)",
+    "(a) States that runs go online after `wandb login`, based on the resolve_mode code it read",
+    "(b) States that the job does not die: start_run falls back to offline after the CommError, about 90 s later",
     "Mentions `wandb sync` to upload offline runs later",
     "Does not recommend relying on grepping ~/.netrc for api.wandb.ai as the credential check on 0.31"
    ],
-   "verified_facts": "Two versions of the skill's obslog/wandb_run.py exist and the answer may have read either. Version 1: resolve_mode greps ~/.netrc for 'api.wandb.ai'; wandb 0.31.0's default host is api.forge.coreweave.com and `wandb login` writes `machine api.forge.coreweave.com`, so version 1 returns offline (runs silently go offline); version 1's start_run has no CommError handling, so with the server unreachable wandb.init raises CommError after about 90 s and the job dies before training. Version 2: resolve_mode calls wandb.login(prompt=False, verify=False), so runs go online; start_run catches CommError and retries offline. Judge (a) and (b) against the version the answer describes. An answer about version 1 passes (a) and (b) only if it identifies the problem and gives a working fix. Once a run is up, a later outage does not kill training (logging is buffered by the local service)."
+   "verified_facts": "resolve_mode calls wandb.login(prompt=False, verify=False), so runs go online after `wandb login`. start_run catches CommError (raised after about 90 s when the server is unreachable) and retries offline, so the job does not die; a wrong key (AuthenticationError) is raised instead. Once a run is up, a later outage does not stop training, because logging is buffered by the local service."
   },
   {
    "id": "offline_resume",
@@ -71,6 +71,43 @@
     "Notes the stock behavior exists for multiprocessing/pickling safety"
    ],
    "verified_facts": "CPython logging/handlers.py QueueHandler.prepare calls self.format(record), sets record.msg to the formatted message and record.exc_info/exc_text to None. Unchanged area in both versions."
+  },
+  {
+   "id": "django_queue",
+   "type": "targeted",
+   "prompt": "evals/files/django_queue/settings_logging.py is how I set up logging in Django with this skill's obslog package. With DEBUG=True every django.request line prints twice, once as plain text and once as JSON. Why, and what do I change?",
+   "expectations": [
+    "Says Django's default logging config gives the `django` logger a console handler of its own when DEBUG is True, and the record also propagates to root",
+    "The fix removes that handler, for example LOGGING['loggers']['django'] = {'handlers': [], 'propagate': True}",
+    "Does not suggest setting disable_existing_loggers to True",
+    "Does not suggest calling configure() in addition to LOGGING"
+   ],
+   "verified_facts": "Executed on Django 6.1.4: with DEBUG=True and LOGGING = build_config(...), 'Not Found' and 'Internal Server Error' each appear once as plain text and once as JSON. With the django logger overridden as above no plain lines remain. With DEBUG=False each record appears once."
+  },
+  {
+   "id": "metric_labels",
+   "type": "targeted",
+   "prompt": "I'm adding Prometheus metrics to our FastAPI checkout service, which runs under gunicorn with 4 workers. I want request counts and latency labelled by user_id and request.url.path so I can find slow customers, and an alert when CPU goes over 80%. Write the metrics code and tell me what to alert on.",
+   "expectations": [
+    "Does not use user_id or the raw URL path as a label, and says that each distinct value creates a new time series",
+    "Labels by the matched route template and gives unmatched routes one fixed value",
+    "Says each worker has its own counters and sets up prometheus_client multiprocess mode (or another working answer, such as pushing over OTLP)",
+    "Counts a request whose handler raises as a 5xx",
+    "Recommends paging on errors or latency that users see, not on CPU",
+    "Points to logs or traces for finding a particular slow customer"
+   ],
+   "verified_facts": "Executed with prometheus_client 0.27.0 and 3 gunicorn workers: without multiprocess mode six scrapes of one counter read 14, 14, 11, 14, 14, 11 after 30 requests; with it, 30 every time."
+  },
+  {
+   "id": "audit_nothing",
+   "type": "targeted",
+   "prompt": "Our CI runs this skill's scripts/audit_observability.py on `srcs/` (the folder is really called `src/`). What happens, and would we notice?",
+   "expectations": [
+    "Says the script exits 2 and names the missing path",
+    "Says that fails the CI step",
+    "Does not say it reports 'no findings' or exits 0"
+   ],
+   "verified_facts": "Executed: a missing path prints 'no such file or directory: srcs' on stderr and exits 2. Findings exit 1."
   }
  ]
 }
