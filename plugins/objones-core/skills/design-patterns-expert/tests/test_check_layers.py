@@ -47,6 +47,69 @@ if TYPE_CHECKING:
     assert v.type_checking_only
 
 
+def test_imports_in_the_else_of_a_type_checking_block_are_runtime_imports(write, tmp_path: Path, capsys) -> None:
+    make_pkg(write, """
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    import sqlalchemy
+else:
+    import redis
+""")
+    violations, _ = cl.check(tmp_path, "shop.domain", ["sqlalchemy", "redis"])
+    assert {v.imported: v.type_checking_only for v in violations} == {"sqlalchemy": True, "redis": False}
+    assert cl.main([str(tmp_path), "--inner", "shop.domain", "--forbid", "redis"]) == 1
+    assert "TYPE_CHECKING" not in capsys.readouterr().out
+
+
+def test_unparseable_inner_module_is_an_error_not_a_violation(write, tmp_path: Path, capsys) -> None:
+    make_pkg(write, "def f(:\n")
+    assert cl.main([str(tmp_path), "--inner", "shop.domain", "--forbid", "shop.adapters"]) == 2
+    captured = capsys.readouterr()
+    assert "orders.py" in captured.err
+    assert "violation" not in captured.out
+
+
+def test_module_with_a_byte_order_mark_is_checked(write, tmp_path: Path) -> None:
+    make_pkg(write, "")
+    (tmp_path / "shop/domain/orders.py").write_bytes(b"\xef\xbb\xbfimport redis\n")
+    assert [v.imported for v in cl.check(tmp_path, "shop.domain", ["redis"])[0]] == ["redis"]
+
+
+def test_from_imports_outside_type_checking_are_not_marked(write, tmp_path: Path) -> None:
+    make_pkg(write, "from shop.adapters import memory\nfrom shop import adapters\n")
+    violations, _ = cl.check(tmp_path, "shop.domain", ["shop.adapters"])
+    assert [v.type_checking_only for v in violations] == [False, False]
+
+
+def test_from_package_import_under_type_checking_is_marked(write, tmp_path: Path) -> None:
+    make_pkg(write, """
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from shop import adapters
+""")
+    (v,) = cl.check(tmp_path, "shop.domain", ["shop.adapters"])[0]
+    assert v.type_checking_only
+
+
+def test_bad_root_or_no_forbidden_module_is_an_argument_error(write, tmp_path: Path) -> None:
+    make_pkg(write, "")
+    assert cl.main([str(tmp_path / "nope"), "--inner", "shop.domain", "--forbid", "x"]) == 2
+    assert cl.main([str(tmp_path), "--inner", "shop.domain"]) == 2
+
+
+def test_violation_exits_1_and_is_printed(write, tmp_path: Path, capsys) -> None:
+    make_pkg(write, "import redis\n")
+    assert cl.main([str(tmp_path), "--inner", "shop.domain", "--forbid", "redis"]) == 1
+    assert "shop.domain.orders:1: imports redis (forbidden: redis)" in capsys.readouterr().out
+
+
+def test_relative_imports_from_a_package_init_are_resolved(write, tmp_path: Path) -> None:
+    make_pkg(write, "")
+    write("shop/domain/__init__.py", "from ..adapters import memory\nfrom .orders import Order\n")
+    violations, _ = cl.check(tmp_path, "shop.domain", ["shop.adapters"])
+    assert [(v.module, v.line, v.imported) for v in violations] == [("shop.domain", 1, "shop.adapters")]
+
+
 def test_prefix_does_not_match_a_longer_name(write, tmp_path: Path) -> None:
     make_pkg(write, "import requests_toolbelt\n")
     assert cl.check(tmp_path, "shop.domain", ["requests"])[0] == []

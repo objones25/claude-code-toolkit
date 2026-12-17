@@ -277,6 +277,174 @@ def test_missing_path_is_an_error_not_a_clean_report(write, tmp_path: Path, caps
     assert "recommend no pattern" not in captured.out
 
 
+UNPARSEABLE = "def f(:\n"
+CLEAN = "def f(a): ...\n"
+
+
+@pytest.mark.parametrize(("name", "source"), [("broken.py", UNPARSEABLE), ("notes.txt", "hello\n")])
+@pytest.mark.parametrize("flags", [[], ["--fail-on-findings"], ["--only", "god_class"]])
+def test_scanning_nothing_is_an_error_not_a_clean_report(name: str, source: str, flags: list[str],
+                                                         write, capsys) -> None:
+    path = write(name, source)
+    assert ds.main([str(path), *flags]) == 2
+    captured = capsys.readouterr()
+    assert name in captured.out
+    assert "No structural smells found" not in captured.out and "No findings of kind" not in captured.out
+    assert "nothing was scanned" in captured.err
+
+
+def test_directory_without_python_files_is_an_error(write, tmp_path: Path, capsys) -> None:
+    write("pkg/notes.txt", "hello\n")
+    assert ds.main([str(tmp_path / "pkg")]) == 2
+    assert "nothing was scanned" in capsys.readouterr().err
+
+
+def test_partly_scanned_clean_report_names_the_file_it_missed(write, tmp_path: Path, capsys) -> None:
+    write("ok.py", CLEAN)
+    write("broken.py", UNPARSEABLE)
+    assert ds.main([str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert "1 file(s)" in out and "broken.py" in out
+    assert "recommend no pattern" not in out
+    assert ds.main([str(tmp_path), "--fail-on-findings"]) == 2
+
+
+def test_partly_scanned_report_with_findings_names_the_file_it_missed(write, tmp_path: Path, capsys) -> None:
+    write("m.py", POSITIVES["dispatch_chain"])
+    write("broken.py", UNPARSEABLE)
+    assert ds.main([str(tmp_path), "--fail-on-findings"]) == 1
+    out = capsys.readouterr().out
+    assert "[dispatch_chain]" in out and "broken.py" in out
+
+
+def test_json_reports_unscanned_files_and_exits_2(write, capsys) -> None:
+    path = write("broken.py", UNPARSEABLE)
+    assert ds.main([str(path), "--json"]) == 2
+    data = json.loads(capsys.readouterr().out)
+    assert data["files_scanned"] == 0 and "broken.py" in data["errors"][0]
+
+
+def test_clean_scan_still_recommends_no_pattern(write, capsys) -> None:
+    assert ds.main([str(write("ok.py", CLEAN))]) == 0
+    out = capsys.readouterr().out
+    assert "in 1 file(s)" in out and "recommend no pattern" in out
+
+
+@pytest.mark.parametrize("raw", [
+    b"\xef\xbb\xbf" + POSITIVES["long_param_list"].encode(),
+    b"# -*- coding: latin-1 -*-\n# caf\xe9\n" + POSITIVES["long_param_list"].encode(),
+], ids=["utf-8 BOM", "latin-1 cookie"])
+def test_files_python_can_decode_are_scanned(raw: bytes, tmp_path: Path) -> None:
+    path = tmp_path / "m.py"
+    path.write_bytes(raw)
+    assert kinds(path) == ["long_param_list"]
+
+
+@pytest.mark.parametrize(("source", "flagged"), [
+    ('f = lambda: open("x")\n', False),
+    ('f = lambda handle=open("x"): handle\n', True),
+    ('DATA = open("x").read()\n', True),
+])
+def test_import_time_io_ignores_lambda_bodies_but_not_their_defaults(source: str, flagged: bool, write) -> None:
+    assert ("import_time_io" in kinds(write("m.py", source))) is flagged
+
+
+# The last value that passes and the first that is flagged, for each size threshold.
+@pytest.mark.parametrize(("kind", "at_limit", "over_limit", "detail"), [
+    ("long_param_list", "def f(a, b, c, d, e): ...\n", "def f(a, b, c, d, e, g): ...\n", "6 parameters"),
+    ("long_function", "x = 1\n\n\ndef f():\n" + "    x = 1\n" * 60,
+     "x = 1\n\n\ndef f():\n" + "    x = 1\n" * 61,
+     "spans 61 lines"),
+    ("god_class", "class C:\n" + "".join(f"    def m{i}(self): ...\n" for i in range(10)),
+     "class C:\n" + "".join(f"    def m{i}(self): ...\n" for i in range(11)), "11 public methods"),
+])
+def test_size_thresholds_are_exclusive(kind: str, at_limit: str, over_limit: str, detail: str, write) -> None:
+    assert kind not in kinds(write("at.py", at_limit))
+    (finding,) = [f for f in ds.scan([str(write("over.py", over_limit))]).findings if f.kind == kind]
+    assert detail in finding.detail
+
+
+def test_class_pattern_match_needs_three_cases(write) -> None:
+    def source(n: int) -> str:
+        return "def f(x):\n    match x:\n" + "".join(f"        case C{i}(): return {i}\n" for i in range(n))
+    assert "isinstance_chain" not in kinds(write("two.py", source(2)))
+    assert "isinstance_chain" in kinds(write("three.py", source(3)))
+
+
+@pytest.mark.parametrize("source", [
+    "import redis as r\nCONN = r.Redis()\n",
+    "from sqlalchemy import create_engine\nENGINE = create_engine('sqlite://')\n",
+    "import sqlite3\nDB = sqlite3.connect('x.db')\n",
+])
+def test_import_time_io_sees_infra_calls_through_aliases(source: str, write) -> None:
+    assert "import_time_io" in kinds(write("m.py", source))
+
+
+def test_ordinary_module_level_calls_are_not_import_time_io(write) -> None:
+    source = "import re\nimport redis\nRX = re.compile('x')\nCACHE = dict()\nERR = redis.RedisError('x')\n"
+    assert "import_time_io" not in kinds(write("m.py", source))
+
+
+@pytest.mark.parametrize(("source", "flagged"), [
+    ("import redis as r\ndef f():\n    return r.Redis()\n", True),
+    ("from redis import Redis as Store\ndef f():\n    return Store()\n", True),
+    ("import redis\ndef f():\n    return redis.RedisError()\n", False),
+    ("class Order: ...\ndef f():\n    return Order()\n", False),
+])
+def test_construction_follows_import_aliases_and_ignores_plain_objects(source: str, flagged: bool, write) -> None:
+    assert ("concrete_construction" in kinds(write("m.py", source))) is flagged
+
+
+def test_branches_on_different_subjects_are_not_one_dispatch(write) -> None:
+    source = "def f(a, b, c):\n    if a == 1: return 1\n    elif b == 1: return 2\n    elif c == 1: return 3\n"
+    assert "dispatch_chain" not in kinds(write("m.py", source))
+
+
+@pytest.mark.parametrize("params", ["x, flag=False", "x, flag: 'bool'", "flag: bool, /"])
+def test_boolean_positional_sees_defaults_and_string_annotations(params: str, write) -> None:
+    assert "boolean_positional" in kinds(write("m.py", f"def f({params}): ...\n"))
+
+
+@pytest.mark.parametrize("body", ["    _instance = None\n", "    def __new__(cls): return object.__new__(cls)\n"])
+def test_singleton_needs_both_new_and_an_instance_attribute(body: str, write) -> None:
+    assert "singleton" not in kinds(write("m.py", "class C:\n" + body))
+
+
+def test_singleton_by_qualified_base_class(write) -> None:
+    assert "singleton" in kinds(write("m.py", "import lib\nclass C(lib.SingletonBase): ...\n"))
+
+
+def test_cache_on_method_sees_the_qualified_decorator(write) -> None:
+    source = "import functools\nclass C:\n    @functools.lru_cache(maxsize=8)\n    def f(self, k): ...\n"
+    assert "cache_on_method" in kinds(write("m.py", source))
+
+
+def test_threshold_and_domain_flags_change_the_scan(write, tmp_path: Path, capsys) -> None:
+    path = write("m.py", POSITIVES["dispatch_chain"])
+    assert ds.main([str(path), "--dispatch-branches", "4", "--fail-on-findings"]) == 0
+    assert ds.main([str(path), "--threshold", "dispatch_branches=4", "--fail-on-findings"]) == 0
+    pricing = write("pricing/m.py", "import redis\n")
+    assert ds.main([str(pricing), "--fail-on-findings"]) == 0
+    assert ds.main([str(tmp_path / "pricing"), "--fail-on-findings"]) == 0
+    write("pricing/__init__.py")
+    assert ds.main([str(tmp_path / "pricing"), "--domain-dirs", "pricing", "--fail-on-findings"]) == 1
+
+
+def test_virtualenv_folders_are_skipped(write, tmp_path: Path) -> None:
+    write("ok.py", CLEAN)
+    write(".venv/lib/m.py", POSITIVES["dispatch_chain"])
+    report = ds.scan([str(tmp_path)])
+    assert report.files_scanned == 1 and report.findings == []
+
+
+def test_text_report_shows_location_snippet_and_counts(write, capsys) -> None:
+    path = write("m.py", POSITIVES["long_param_list"])
+    ds.main([str(path)])
+    out = capsys.readouterr().out
+    assert "L1  [long_param_list]" in out and "| def f(a, b, c, d, e, g): ..." in out
+    assert "1 finding(s) across 1 file(s): long_param_list=1" in out
+
+
 def test_filtered_empty_report_does_not_claim_no_pattern(write, capsys) -> None:
     path = write("m.py", POSITIVES["dispatch_chain"])
     assert ds.main([str(path), "--only", "god_class"]) == 0

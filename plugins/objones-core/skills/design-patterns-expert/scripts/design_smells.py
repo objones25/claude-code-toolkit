@@ -13,8 +13,11 @@ Usage:
     python design_smells.py src/ --threshold max_params=7 --domain-dirs core,rules
     python design_smells.py src/ --fail-on-findings        # exit 1 if anything is found (CI)
 
+Files that cannot be parsed, and named files that are not .py, are listed as not scanned.
+
 Stdlib only. Exit codes: 0 report produced, 1 findings with --fail-on-findings,
-2 bad arguments (for example an unknown kind passed to --only).
+2 bad arguments (for example an unknown kind passed to --only), nothing scanned, or
+--fail-on-findings with no findings but some files not scanned.
 """
 
 from __future__ import annotations
@@ -24,6 +27,7 @@ import ast
 import json
 import re
 import sys
+import tokenize
 from collections.abc import Iterator
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -217,6 +221,15 @@ def _walk_own_body(fn: ast.AST) -> Iterator[ast.AST]:
             stack.extend(ast.iter_child_nodes(node))
 
 
+def _walk_import_time(stmt: ast.stmt) -> Iterator[ast.AST]:
+    """ast.walk without lambda bodies, which do not run on import. Their defaults do."""
+    stack: list[ast.AST] = [stmt]
+    while stack:
+        node = stack.pop()
+        yield node
+        stack.extend([node.args] if isinstance(node, ast.Lambda) else ast.iter_child_nodes(node))
+
+
 def _decorator_names(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> list[str]:
     names = []
     for d in fn.decorator_list:
@@ -256,15 +269,15 @@ class Scanner(ast.NodeVisitor):
     # -- module level ------------------------------------------------------ #
 
     def visit_Module(self, node: ast.Module) -> None:
+        self.generic_visit(node)  # first, so import aliases are known when calls are checked
         for stmt in node.body:
             self._check_import_time_io(stmt)
-        self.generic_visit(node)
 
     def _check_import_time_io(self, stmt: ast.stmt) -> None:
         if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef,
                              ast.Import, ast.ImportFrom, ast.If)):
             return  # `if __name__ == "__main__":` and other guarded blocks are fine
-        for call in (n for n in ast.walk(stmt) if isinstance(n, ast.Call)):
+        for call in (n for n in _walk_import_time(stmt) if isinstance(n, ast.Call)):
             name = _unparse(call.func)
             root = _root_module(name)
             last = name.rsplit(".", 1)[-1]
@@ -466,6 +479,12 @@ SKIP_DIRS = {".venv", "venv", "node_modules", "__pycache__", ".git", "build", "d
              ".tox", ".mypy_cache", ".ruff_cache", ".pytest_cache"}
 
 
+def read_python(path: Path) -> str:
+    """Source text decoded the way Python does it: byte order mark and coding cookie included."""
+    with tokenize.open(path) as f:
+        return f.read()
+
+
 def iter_python_files(targets: list[str]) -> list[tuple[Path, Path]]:
     """(file, scan_root) pairs."""
     out: list[tuple[Path, Path]] = []
@@ -483,11 +502,13 @@ def scan(targets: list[str], thresholds: dict[str, int] | None = None,
          domain_hints: frozenset[str] = DOMAIN_HINTS) -> Report:
     t = {**DEFAULT_THRESHOLDS, **(thresholds or {})}
     report = Report()
+    report.errors += [f"{name}: not a .py file" for name in targets
+                      if Path(name).is_file() and Path(name).suffix != ".py"]
     for path, root in iter_python_files(targets):
         try:
-            source = path.read_text(encoding="utf-8")
+            source = read_python(path)
             tree = ast.parse(source, filename=str(path))
-        except (SyntaxError, UnicodeDecodeError, OSError) as exc:
+        except (SyntaxError, ValueError, OSError) as exc:  # ValueError: bad encoding, or null bytes on 3.11
             report.errors.append(f"{path}: {exc}")
             continue
         report.files_scanned += 1
@@ -499,12 +520,18 @@ def scan(targets: list[str], thresholds: dict[str, int] | None = None,
 
 
 def render(report: Report, filtered: set[str] | None = None) -> str:
+    not_scanned = ["\nNot scanned:", *(f"  {e}" for e in report.errors)] if report.errors else []
+    if not report.files_scanned:
+        return "\n".join(["No files were scanned, so this says nothing about the code.", *not_scanned])
     if not report.findings:
         if filtered:
-            return (f"No findings of kind {', '.join(sorted(filtered))} in "
-                    f"{report.files_scanned} file(s). Other kinds were not checked.")
-        return (f"No structural smells found in {report.files_scanned} file(s).\n"
-                "That is a real result: recommend no pattern.")
+            summary = (f"No findings of kind {', '.join(sorted(filtered))} in "
+                       f"{report.files_scanned} file(s). Other kinds were not checked.")
+        else:
+            summary = f"No structural smells found in {report.files_scanned} file(s)."
+            if not report.errors:
+                summary += "\nThat is a real result: recommend no pattern."
+        return "\n".join([summary, *not_scanned])
     out: list[str] = []
     by_file: dict[str, list[Finding]] = {}
     for f in report.findings:
@@ -523,9 +550,7 @@ def render(report: Report, filtered: set[str] | None = None) -> str:
                + ", ".join(f"{k}={v}" for k, v in sorted(counts.items())))
     out.append("Leads, not verdicts. Confirm each against how the code actually changes "
                "before recommending a pattern.")
-    if report.errors:
-        out += ["\nCould not parse:", *(f"  {e}" for e in report.errors)]
-    return "\n".join(out)
+    return "\n".join(out + not_scanned)
 
 
 def _parse_threshold(text: str) -> tuple[str, int]:
@@ -581,7 +606,14 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({**asdict(report), "thresholds": {**DEFAULT_THRESHOLDS, **thresholds}}, indent=2))
     else:
         print(render(report, wanted or None))
-    return 1 if args.fail_on_findings and report.findings else 0
+    if not report.files_scanned:
+        print("error: nothing was scanned", file=sys.stderr)
+        return 2
+    if args.fail_on_findings:
+        if report.findings:
+            return 1
+        return 2 if report.errors else 0
+    return 0
 
 
 if __name__ == "__main__":
