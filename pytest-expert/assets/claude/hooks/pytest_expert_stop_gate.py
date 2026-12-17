@@ -53,6 +53,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _common import (
     CONFIG_FILES,
+    MAX_CHARS,
     SKIP_DIRS,
     emit,
     find_script,
@@ -78,6 +79,19 @@ BLOCK_HEADER = (
     "test's inputs. If a failing test contradicts the specification, stop and escalate instead: write "
     f"{ESCALATION} with the lines 'Issue type:', 'Test:', 'Problem:', 'Tried:', 'Recommendation:'.\n\n"
 )
+
+
+def fit(problems: list[str], limit: int) -> str:
+    """The problems joined, each cut to an equal share after its first line, so that a long one hides no other."""
+    if len(problems) == 1:
+        return problems[0]  # nothing to hide; the caller cuts the whole text
+    share = limit // len(problems)
+    cut = []
+    for problem in problems:
+        heading, newline, rest = problem.partition("\n")
+        marker_and_gap = 40
+        cut.append(heading + newline + tail(rest, max(share - len(heading) - marker_and_gap, 0)) if len(problem) > share else problem)
+    return "\n\n".join(cut)
 
 
 def read_escalation(project: Path) -> tuple[str | None, list[str]]:
@@ -251,7 +265,7 @@ def run_gate(event: dict) -> int:
             emit(systemMessage=tail("pytest-expert stop gate: " + " ".join(shown)))
         return 0
     path.write_text(json.dumps({**state, "blocks": state.get("blocks", 0) + 1, "last_problems": tail("\n\n".join(blocking), 1500)}))
-    reason = BLOCK_HEADER + "\n\n".join(blocking)
+    reason = BLOCK_HEADER + fit(blocking, MAX_CHARS - len(BLOCK_HEADER) - 300)  # 300: the "block N of MAX" line
     if event.get("stop_hook_active"):
         reason = (f"pytest-expert: block {state.get('blocks', 0) + 1} of {max_blocks}; the gate stops blocking after block "
                   f"{max_blocks} (Claude Code reports that a Stop hook already continued this turn).\n") + reason

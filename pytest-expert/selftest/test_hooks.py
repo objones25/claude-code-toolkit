@@ -954,6 +954,34 @@ def test_the_gate_reports_its_own_timeouts_before_claude_code_gives_up_on_it(eve
     assert settings["hooks"][event][0]["hooks"][0]["timeout"] > slowest_s
 
 
+def test_the_post_edit_hook_reports_its_own_timeouts_before_claude_code_kills_it():
+    hook = (HOOKS / "pytest_expert_post_edit.py").read_text()
+    common = (HOOKS / "_common.py").read_text()
+    audit_s = re.findall(r'int_env\("PYTEST_EXPERT_CHECK_TIMEOUT", (\d+)\)', hook)
+    tests_s = re.findall(r"^PYTEST_RUN_TIMEOUT_S = (\d+)$", hook, re.MULTILINE)
+    lookup_s = re.findall(r"has_cov = .*timeout=(\d+)\)", common)
+    assert len(audit_s) == len(tests_s) == len(lookup_s) == 1
+
+    settings = json.loads((SKILL_ROOT / "assets" / "claude" / "settings.json").read_text())
+
+    assert settings["hooks"]["PostToolUse"][0]["hooks"][0]["timeout"] > int(audit_s[0]) + int(tests_s[0]) + int(lookup_s[0])
+
+
+def test_a_long_failure_does_not_push_the_other_problems_out_of_the_reason(project):
+    """The text is cut to what Claude Code shows, so one long section must not hide a check that could not run."""
+    hooks = project / ".claude" / "hooks"
+    (hooks / "audit_tests.py").write_text("import sys\nprint('bad arguments', file=sys.stderr)\nsys.exit(2)\n")
+    (project / "tests" / "test_x.py").write_text("def test_x():\n    assert list(range(3)) == 0, 'x' * 20_000\n")
+
+    out = fire(project, "pytest_expert_stop_gate.py", {"session_id": "long", "cwd": str(project)})
+
+    assert out is not None
+    assert "COULD NOT CHECK: audit_tests.py could not check (exit 2): bad arguments" in out["reason"]
+    assert "Fast suite failing:\n" in out["reason"]
+    assert out["reason"].startswith("pytest-expert: do not stop yet.")
+    assert len(out["reason"]) <= load_common().MAX_CHARS
+
+
 @pytest.mark.parametrize(
     ("event", "expected"),
     [("Stop", "block"), ("SubagentStop", "block"), ("PostToolUse", None), ("SessionStart", None)],

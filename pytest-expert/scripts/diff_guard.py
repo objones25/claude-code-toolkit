@@ -1248,8 +1248,9 @@ def literal_comparisons(tree: ast.Module) -> Counter:
     return out
 
 
-def source_findings(base_src: dict[str, bytes], cur_src: dict[str, bytes], test_literals: set) -> list[Finding]:
+def source_findings(base_src: dict[str, bytes], cur_src: dict[str, bytes], tests: dict[str, bytes]) -> list[Finding]:
     findings = []
+    test_literals: set | None = None  # collected at the first new comparison, because it reads every test file
     for name, data in sorted(cur_src.items()):
         new_tree, reason = parse_python(data)
         if new_tree is None:
@@ -1264,6 +1265,8 @@ def source_findings(base_src: dict[str, bytes], cur_src: dict[str, bytes], test_
             seen[dump] += 1
             if seen[dump] <= old_dumps[dump]:
                 continue
+            if test_literals is None:
+                test_literals = set().union(*(literal_values(d) for d in tests.values()))
             hits = [v for v in values if v in test_literals and v not in TRIVIAL_LITERALS]
             if hits:
                 findings.append(Finding(name, line, "SPECIAL_CASE", f"compares with {hits[0]!r}, which a test also uses", CODES["SPECIAL_CASE"][0]))
@@ -1321,12 +1324,32 @@ def github_annotation(f: Finding) -> str:
     return f"::{f.severity} file={esc(f.file, True)},line={f.line}::{esc(f.code + ' ' + f.detail)}"
 
 
+def _affected_by(changed: set[str], names: set[str]) -> set[str]:
+    """The files whose use of skipping helpers can differ: those that changed and those below a changed
+    conftest.py, plus every conftest.py, because the others are resolved through them."""
+    conftests = {n for n in names if PurePosixPath(n).name == "conftest.py"}
+    changed_dirs = {PurePosixPath(n).parent for n in conftests & changed}
+    return changed | conftests | {n for n in names if not changed_dirs.isdisjoint(PurePosixPath(n).parents)}
+
+
 def _compare_tests(base_tests: dict[str, bytes], cur_tests: dict[str, bytes], add) -> None:
+    for n, data in cur_tests.items():
+        tree, reason = parse_python(data)
+        if tree is None:
+            add(n, 1, "SYNTAX", f"{n} does not parse: {reason}")
+    # An identical file cannot have been weakened, and analysing all of them twice takes half a minute in a big suite.
+    changed = {n for n in base_tests.keys() | cur_tests.keys() if base_tests.get(n) != cur_tests.get(n)}
+    if not changed:
+        return
+    affected = _affected_by(changed, base_tests.keys() | cur_tests.keys())
+    _compare_helper_skips(add, {n: d for n, d in base_tests.items() if n in affected}, {n: d for n, d in cur_tests.items() if n in affected})
+    base_tests = {n: d for n, d in base_tests.items() if n in changed}
+    cur_tests = {n: d for n, d in cur_tests.items() if n in changed}
+
     base_facts = {n: facts_for_tests(t) for n, t in base_tests.items()}
     cur_facts = {n: facts_for_tests(t) for n, t in cur_tests.items()}
     for n, facts in list(cur_facts.items()):
         if facts[2] is None:
-            add(n, 1, "SYNTAX", f"{n} does not parse: {parse_python(cur_tests[n])[1]}")
             cur_facts[n] = base_facts.get(n, ({}, 0, None))
     base_count = Counter(k for f in base_facts.values() for k in f[0])
     cur_count = Counter(k for f in cur_facts.values() for k in f[0])
@@ -1369,7 +1392,6 @@ def _compare_tests(base_tests: dict[str, bytes], cur_tests: dict[str, bytes], ad
         if PurePosixPath(name).name == "conftest.py":
             _compare_conftest(add, name, base_tests.get(name, b""), data)
         _compare_generate_hooks(add, name, base_tests.get(name, b""), data)
-    _compare_helper_skips(add, base_tests, cur_tests)
 
 
 def _compare_test(add, name: str, new_file: str, key: str, old: CaseFacts, new: CaseFacts, old_module_skips: int, new_module_skips: int) -> None:
@@ -1551,11 +1573,10 @@ def guard(start: Path, base: str = "HEAD", allow: frozenset[str] = frozenset()) 
     base_rel = {renames.get(n, n): d for n, d in base_rel.items()}
     findings = compare(base_rel, current)
 
-    test_literals: set = set().union(*(literal_values(d) for n, d in current.items() if is_test_file(n)))
     old_src, new_src = changed_source(root, base, base_blobs)
     src_renames = pair_renames({n: d for n, d in old_src.items() if n not in new_src}, {n: d for n, d in new_src.items() if n not in old_src})
     old_src = {src_renames.get(n, n): d for n, d in old_src.items()}
-    findings += source_findings(old_src, new_src, test_literals)
+    findings += source_findings(old_src, new_src, {n: d for n, d in current.items() if is_test_file(n)})
     return [f for f in findings if f.code not in allow]
 
 

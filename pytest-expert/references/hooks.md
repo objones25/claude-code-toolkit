@@ -88,7 +88,7 @@ Configuration, all optional:
 | `PYTEST_EXPERT_MAX_BLOCKS` | `3` | consecutive Stop blocks before the gate gives up; a positive integer (`0` is invalid); a value above `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` is lowered to it, with a note in the `systemMessage` |
 | `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` | `8` | read, never set, by the gate: Claude Code's own limit on consecutive Stop blocks (`0` turns it off, and then nothing is lowered) |
 | `PYTEST_EXPERT_STOP_TIMEOUT` | `480` | seconds allowed for the fast suite; a positive integer |
-| `PYTEST_EXPERT_CHECK_TIMEOUT` | `30` in the Stop gate, `60` in the post-edit hook | seconds allowed for each of the audit and the diff guard; a positive integer |
+| `PYTEST_EXPERT_CHECK_TIMEOUT` | `30` | seconds allowed for each of the audit and the diff guard; a positive integer |
 | `PYTEST_EXPERT_DIFF_BASE` | session base, else `HEAD` | git ref the diff guard compares with when no SessionStart base was recorded |
 | `PYTEST_EXPERT_DIFF_ALLOW` | empty | comma-separated diff guard codes to accept, for a session where the user asked for a deletion |
 
@@ -118,7 +118,7 @@ timeout, a missing script or interpreter) means it could not run. The hook then 
 to Claude as `additionalContext` and to the user as a `systemMessage`, and never treats it as
 clean. The same goes for an event that is not a JSON object, and for a crash inside the hook.
 An edited file that pytest cannot run (an exit other than 0, 1 or 5) is reported to Claude
-the same way; a run longer than 90 seconds is reported as slow; exit 5 (no tests in the
+the same way; a run longer than 75 seconds is reported as slow; exit 5 (no tests in the
 file) is silent.
 
 **Stop gate.** Real output (2026-11-20) with a failing suite, the first lines of every block
@@ -268,7 +268,9 @@ because then it does not run either. And the gate's own limits add up to 580 s, 
 `timeout`: 480 s for the suite, 30 s each for the audit and the diff guard, 40 s for two small
 lookups. They are there for a check that hangs. A check that needs more time than its limit is
 too slow to run every time Claude stops: make it faster before you raise a limit (`test-speed.md`
-for the suite), and raise `timeout` with it if you must. After installing, make one test fail, ask Claude to finish, and see that the gate blocks.
+for the suite), and raise `timeout` with it if you must. For scale, measured on 2026-12-17 on an
+M4 Pro: on pandas (1,144 files in its test tree) the audit took 11 s and the diff guard 5 s. The
+post-edit hook's limits add up to 115 s, inside its 120 s. After installing, make one test fail, ask Claude to finish, and see that the gate blocks.
 
 ## Testing hooks
 

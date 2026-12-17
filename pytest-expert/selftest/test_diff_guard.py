@@ -1619,3 +1619,41 @@ def test_the_number_of_git_processes_does_not_grow_with_the_number_of_files(repo
     guard_mod.guard(repo)
 
     assert len(started) == 8, "repo root, base check, tree, two file lists, changed files, two batch reads"
+
+
+def test_only_test_files_that_differ_from_the_base_are_analysed(guard_mod, monkeypatch):
+    """A large suite must not cost minutes when one file changed."""
+    analysed = []
+    facts = guard_mod.facts_for_tests
+    read_module = guard_mod._read_module
+    monkeypatch.setattr(guard_mod, "facts_for_tests", lambda data: analysed.append(data) or facts(data))
+    monkeypatch.setattr(guard_mod, "_read_module", lambda file, data: analysed.append(data) or read_module(file, data))
+    base = {f"tests/test_{i}.py": f"def test_{i}():\n    assert f({i}) == {i}\n".encode() for i in range(20)}
+    edited = b"def test_3():\n    pass\n"
+
+    findings = guard_mod.compare(base, {**base, "tests/test_3.py": edited})
+
+    assert [f.code for f in findings] == ["TEST_EMPTIED"]
+    assert set(analysed) == {base["tests/test_3.py"], edited}
+
+
+def test_a_conftest_edit_reaches_the_unchanged_tests_below_it_only(guard_mod):
+    conftest = b"import pytest\n\n\ndef gate():\n    pytest.skip('no')\n\n\ndef need():\n    return 1\n"
+    skipping = conftest.replace(b"return 1", b"return gate()")
+    uses = b"from conftest import need\n\n\ndef test_a():\n    need()\n    assert f() == 4\n"
+    base = {"a/conftest.py": conftest, "a/b/test_x.py": uses, "c/conftest.py": conftest, "c/test_y.py": uses}
+
+    findings = guard_mod.compare(base, {**base, "a/conftest.py": skipping})
+
+    assert [(f.file, f.code) for f in findings] == [("a/conftest.py", "SKIP_VIA_HELPER")]
+    assert "1 test use it" in findings[0].detail
+
+
+def test_an_unchanged_test_file_that_does_not_parse_is_still_reported(guard_mod):
+    broken = {"tests/test_a.py": b"def test_broken(:\n"}
+    assert [f.code for f in guard_mod.compare(broken, dict(broken))] == ["SYNTAX"]
+
+
+def test_test_literals_are_collected_only_for_a_new_comparison(repo_with_src, guard_mod, monkeypatch):
+    monkeypatch.setattr(guard_mod, "literal_values", lambda data: pytest.fail("read the tests for nothing"))
+    assert source_findings(repo_with_src, guard_mod, BASE_SRC + "\n\nLIMIT = 5\n") == []
