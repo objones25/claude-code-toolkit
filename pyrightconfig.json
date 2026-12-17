@@ -14,6 +14,7 @@
     "archive/kubernetes-expert",
     "lesson-design",
     "plugins/objones-ml/skills/massively-parallel-rl",
+    "plugins/objones-core/skills/install-rules",
     "plugins/objones-core/skills/negative-space-programming",
     "plugins/objones-core/skills/observability-expert",
     "plugins/objones-core/skills/pytest-expert",
@@ -116,6 +117,12 @@
       "root": "plugins/objones-ml/skills/massively-parallel-rl",
       "extraPaths": [
         "plugins/objones-ml/skills/massively-parallel-rl/scripts"
+      ]
+    },
+    {
+      "root": "plugins/objones-core/skills/install-rules",
+      "extraPaths": [
+        "plugins/objones-core/skills/install-rules/scripts"
       ]
     },
     {
