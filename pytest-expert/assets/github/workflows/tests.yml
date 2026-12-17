@@ -32,7 +32,7 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install linters
-        run: python -m pip install ruff==0.17.3
+        run: python -m pip install ruff==0.17.7
       - name: Audit test suite
         run: python scripts/audit_tests.py tests/ --format github
       - name: Lint
@@ -48,7 +48,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.13", "3.14"]
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -89,4 +89,9 @@ jobs:
       - name: Install
         run: python -m pip install -e ".[test]"
       - name: Integration tests
-        run: pytest -m integration --no-cov -ra
+        run: |
+          pytest -m integration --no-cov -ra || {
+            status=$?
+            test "$status" -eq 5  # pytest: no tests collected
+            echo "::warning::no integration tests were collected, so this step checked nothing"
+          }

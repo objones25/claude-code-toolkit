@@ -29,8 +29,10 @@ jobs:
         with:
           python-version: "3.13"
       - run: python -m pip install pip-audit==2.10.1 -e .
+      # Not --strict: it turns every skipped package into an error, and this project itself is
+      # always skipped (it is editable, and may not be on PyPI).
       - name: pip-audit (installed environment)
-        run: pip-audit --skip-editable --strict
+        run: pip-audit --skip-editable
 
   sast:
     name: static security lint
@@ -45,7 +47,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - run: python -m pip install ruff==0.17.3
+      - run: python -m pip install ruff==0.17.7
       - name: Bandit rules via ruff (S)
         run: ruff check --select S --output-format=github src/
 
@@ -62,7 +64,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - run: python -m pip install zizmor==1.31.1
+      - run: python -m pip install zizmor==1.33.1
       - name: zizmor
         run: zizmor --format=github .github/
         env:
@@ -84,7 +86,7 @@ jobs:
           python-version: "3.13"
       - run: python -m pip install pre-commit==4.7.0
       - name: gitleaks over full history
-        run: pre-commit run gitleaks --all-files
+        run: pre-commit run gitleaks-history --hook-stage manual --all-files
 
   dependency-review:
     name: dependency review
@@ -94,6 +96,6 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: moderate

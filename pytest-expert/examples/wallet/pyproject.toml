@@ -12,7 +12,8 @@ requires-python = ">=3.11"
 test = ["pytest>=9.0", "pytest-cov>=7", "pytest-xdist>=3.8", "pytest-randomly>=5", "pytest-timeout>=2.4", "hypothesis>=6.150"]
 symbolic = ["crosshair-tool>=0.0.100", "hypothesis-crosshair>=0.0.30"]
 fuzz = ["atheris>=3"]
-mutation = ["mutmut>=3.8"]
+# 3.10.0 left 65 of 196 mutants "suspicious" here: see references/mutation-testing.md.
+mutation = ["mutmut==3.8.1"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
