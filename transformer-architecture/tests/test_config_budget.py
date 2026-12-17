@@ -301,3 +301,32 @@ def test_logits_have_their_own_memory_row(budget):
                       vocab=49152, seq_len=2048, tie_embeddings=True)
     assert budget.logits_memory(c, 8) == 8 * 2048 * 49152 * 4
     assert "| logits and loss |" in budget.report(c, None, 8, False)
+
+
+def run_cli(skill_root, *args):
+    return subprocess.run([sys.executable, str(skill_root / "scripts" / "config_budget.py"), *args],
+                          capture_output=True, text=True, check=False)
+
+
+@pytest.mark.parametrize("source", [("--preset", "llama3-8b"), ("--from-hf-config", "CONFIG")])
+@pytest.mark.parametrize(("flag", "value"), [("--n-layers", ("4",)), ("--tie", ()), ("--n-experts", ("8",))])
+def test_a_shape_flag_next_to_a_complete_config_is_refused(skill_root, tmp_path, source, flag, value):
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"model_type": "llama", "hidden_size": 64, "num_hidden_layers": 2, "num_attention_heads": 4,
+                                  "vocab_size": 100, "intermediate_size": 128}))
+    out = run_cli(skill_root, source[0], source[1].replace("CONFIG", str(config)), flag, *value)
+    assert out.returncode == 2
+    assert f"{flag} has no effect with {source[0]}" in out.stderr
+
+
+def test_run_options_still_work_with_a_preset(skill_root):
+    out = run_cli(skill_root, "--preset", "llama3-8b", "--seq-len", "4096", "--batch", "2", "--tokens", "1e9", "--json")
+    assert out.returncode == 0
+    assert json.loads(out.stdout)["config"]["seq_len"] == 4096
+
+
+def test_an_impossible_shape_is_refused_without_a_traceback(skill_root):
+    out = run_cli(skill_root, "--d-model", "100", "--n-layers", "2", "--n-heads", "3", "--vocab", "10", "--d-ff", "10")
+    assert out.returncode == 2
+    assert "Traceback" not in out.stderr
+    assert "head" in out.stderr

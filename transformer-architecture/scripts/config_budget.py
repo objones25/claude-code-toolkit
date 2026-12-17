@@ -926,6 +926,9 @@ def self_test() -> int:
 # ---------------------------------------------------------------------------
 
 
+RUN_OPTIONS = frozenset({"preset", "from_hf_config", "seq_len", "tokens", "batch", "show_work", "json", "self_test"})
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -967,6 +970,14 @@ def main() -> int:
     if a.self_test:
         return min(self_test(), 1)
 
+    source = "--from-hf-config" if a.from_hf_config else "--preset" if a.preset else None
+    if source:
+        ignored = ["--" + name.replace("_", "-") for name, value in vars(a).items()
+                   if name not in RUN_OPTIONS and value != ap.get_default(name)]
+        if ignored:
+            ap.error(f"{', '.join(ignored)} has no effect with {source}, which already sets the whole shape. "
+                     "To change it, pass every shape flag yourself")
+
     if a.from_hf_config:
         try:
             c = from_hf(a.from_hf_config)
@@ -986,18 +997,21 @@ def main() -> int:
         if missing:
             ap.error("need --preset, --from-hf-config, or all of: "
                      + ", ".join("--" + m.replace("_", "-") for m in need))
-        c = Config(
-            d_model=a.d_model, n_layers=a.n_layers, n_heads=a.n_heads,
-            n_kv_heads=a.n_kv_heads, head_dim=a.head_dim, vocab=a.vocab,
-            d_ff=a.d_ff, seq_len=a.seq_len or 2048, tie_embeddings=a.tie,
-            gated_mlp=not a.no_gated_mlp, qk_norm=a.qk_norm, qk_norm_scope=a.qk_norm_scope,
-            attn_bias=a.attn_bias, rope_theta=a.rope_theta, attn_sinks=a.attn_sinks,
-            n_experts=a.n_experts, top_k=a.top_k, n_shared_experts=a.n_shared_experts,
-            moe_d_ff=a.moe_d_ff, first_k_dense=a.first_k_dense, kv_lora_rank=a.kv_lora_rank,
-            q_lora_rank=a.q_lora_rank, qk_nope_head_dim=a.qk_nope_head_dim,
-            qk_rope_head_dim=a.qk_rope_head_dim, v_head_dim=a.v_head_dim,
-            sliding_window=a.sliding_window, n_sliding_layers=a.n_sliding_layers,
-        )
+        try:
+            c = Config(
+                d_model=a.d_model, n_layers=a.n_layers, n_heads=a.n_heads,
+                n_kv_heads=a.n_kv_heads, head_dim=a.head_dim, vocab=a.vocab,
+                d_ff=a.d_ff, seq_len=a.seq_len or 2048, tie_embeddings=a.tie,
+                gated_mlp=not a.no_gated_mlp, qk_norm=a.qk_norm, qk_norm_scope=a.qk_norm_scope,
+                attn_bias=a.attn_bias, rope_theta=a.rope_theta, attn_sinks=a.attn_sinks,
+                n_experts=a.n_experts, top_k=a.top_k, n_shared_experts=a.n_shared_experts,
+                moe_d_ff=a.moe_d_ff, first_k_dense=a.first_k_dense, kv_lora_rank=a.kv_lora_rank,
+                q_lora_rank=a.q_lora_rank, qk_nope_head_dim=a.qk_nope_head_dim,
+                qk_rope_head_dim=a.qk_rope_head_dim, v_head_dim=a.v_head_dim,
+                sliding_window=a.sliding_window, n_sliding_layers=a.n_sliding_layers,
+            )
+        except ValueError as e:
+            ap.error(str(e))
 
     if a.json:
         p = param_breakdown(c)

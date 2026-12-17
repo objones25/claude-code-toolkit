@@ -193,3 +193,67 @@ def test_a_huge_spike_does_not_blind_the_rule_after_it_leaves_the_window(spikes)
     loss = noisy(1200)
     loss[300], loss[900] = 1e12, 7.0
     assert spikes.spikes(loss, window=200) == [300, 900]
+
+
+# --- logs it would misread -------------------------------------------------------------
+
+def spiky_loss() -> list[float]:
+    loss = noisy(200)
+    loss[150] = 50.0
+    return loss
+
+
+def test_loss_rows_without_a_step_are_refused_when_other_rows_have_one(skill_root, tmp_path):
+    rows = [{"loss": v} for v in spiky_loss()] + [{"step": 200, "eval_loss": 1.0}]
+    log = tmp_path / "run.jsonl"
+    log.write_text("\n".join(json.dumps(r) for r in rows))
+    out = subprocess.run([sys.executable, str(skill_root / "scripts" / "spike_monitor.py"), str(log)],
+                         capture_output=True, text=True, check=False)
+    assert out.returncode == 2
+    assert "200 rows have values but no step" in out.stderr
+
+
+@pytest.mark.parametrize("name", ["step", "global_step", "trainer/global_step", "_step"])
+def test_steps_are_read_under_the_names_trainers_use(spikes, tmp_path, name):
+    log = tmp_path / "run.csv"
+    log.write_text(f"{name},loss\n" + "".join(f"{i * 10},{v}\n" for i, v in enumerate(spiky_loss())))
+    assert spikes.analyse(spikes.load(log))["series"]["loss"]["spike_steps"] == [1500]
+
+
+def test_a_log_without_steps_says_that_row_numbers_are_used(spikes, tmp_path):
+    log = tmp_path / "run.csv"
+    log.write_text("loss,lr\n" + "".join(f"{v},0.1\n" for v in spiky_loss()))
+    r = spikes.analyse(spikes.load(log))
+    assert r["series"]["loss"]["spike_steps"] == [150]
+    assert "no step column" in " ".join(r["findings"])
+
+
+def test_a_byte_order_mark_does_not_hide_the_first_column(spikes, tmp_path):
+    log = tmp_path / "excel.csv"
+    log.write_text("step,loss\n" + "".join(f"{i * 10},{v}\n" for i, v in enumerate(spiky_loss())), encoding="utf-8-sig")
+    assert spikes.analyse(spikes.load(log))["series"]["loss"]["spike_steps"] == [1500]
+
+
+def test_an_output_norm_that_starts_at_zero_is_reported(spikes):
+    r = spikes.analyse({"step": [float(i) for i in range(20)], "output_norm": [0.0] * 5 + [1.0] * 15})
+    assert "starts at 0" in " ".join(r["findings"])
+
+
+@pytest.mark.parametrize(("line", "message"), [("[1, 2.0]", "line 1 is not a JSON object"), ('{"step": 1, "loss": [2.0]}', "loss is not a number")])
+def test_json_lines_of_the_wrong_shape_are_refused_with_the_reason(skill_root, tmp_path, line, message):
+    log = tmp_path / "run.jsonl"
+    log.write_text(line + "\n")
+    out = subprocess.run([sys.executable, str(skill_root / "scripts" / "spike_monitor.py"), str(log)],
+                         capture_output=True, text=True, check=False)
+    assert out.returncode == 2
+    assert message in out.stderr
+
+
+def test_the_logit_limit_option_moves_the_warning(skill_root, tmp_path):
+    log = tmp_path / "run.csv"
+    log.write_text("step,max_attn_logit\n0,10\n1,300\n2,320\n")
+    script = str(skill_root / "scripts" / "spike_monitor.py")
+    shown = {limit: subprocess.run([sys.executable, script, str(log), "--logit-limit", limit],
+                                   capture_output=True, text=True, check=True).stdout for limit in ("200", "400")}
+    assert "passed 200 at step 1" in shown["200"]
+    assert "no spikes or growth signals" in shown["400"]

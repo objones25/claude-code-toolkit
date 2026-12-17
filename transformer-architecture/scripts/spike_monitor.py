@@ -9,6 +9,8 @@ makes them obvious.
 
 Columns it knows: step, loss, grad_norm, max_attn_logit, output_norm. Others are ignored, and a log
 with none of the last four is an error, because "no findings" would then mean "nothing checked".
+The step may also be called global_step, trainer/global_step or _step. Without any of them the rows
+are numbered and the report says so; a log where only some rows have a step is an error.
 Blank cells are fine (a log with eval rows mixed in). If the step number goes back, the run was
 resumed from a checkpoint: the replayed steps are compared with what came before the checkpoint.
 
@@ -57,6 +59,7 @@ from pathlib import Path
 
 WINDOW, SIGMAS = 1000, 7.0
 SERIES = ("loss", "grad_norm", "max_attn_logit", "output_norm")
+STEP_NAMES = ("step", "global_step", "trainer/global_step", "_step")    # first one present wins
 LOGIT_WARNING, LOGIT_DIVERGED = 1e3, 1e4
 MIN_SLOPE_VALUES, MIN_SLOPE_STEPS = 100, 1000
 MIN_LOSS_VALUES = 100
@@ -65,23 +68,36 @@ Points = list[tuple[float, float]]          # (step, value)
 
 def load(path: Path) -> dict[str, list[float | None]]:
     """The columns this script knows, one entry per row; None where the row has no value."""
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8-sig")         # spreadsheets write a byte order mark first
     rows = ([json.loads(line) for line in text.splitlines() if line.strip()]
             if path.suffix in (".jsonl", ".ndjson") else list(csv.DictReader(text.splitlines())))
+    for i, row in enumerate(rows, 1):
+        if not isinstance(row, dict):
+            raise ValueError(f"{path}: line {i} is not a JSON object")
     if not rows:
         raise ValueError(f"{path} has no rows")
 
     def cell(row: dict, name: str) -> float | None:
         v = row.get(name)
-        return None if v in ("", None) else float(v)
+        try:
+            return None if v in ("", None) else float(v)
+        except (TypeError, ValueError):
+            raise ValueError(f"{path}: {name} is not a number: {v!r}") from None
 
-    cols = {name: [cell(row, name) for row in rows] for name in ("step", *SERIES)}
+    cols = {name: [cell(row, name) for row in rows] for name in SERIES}
     cols = {name: values for name, values in cols.items() if any(v is not None for v in values)}
     if not any(name in cols for name in SERIES):
         found = sorted({str(k) for row in rows for k in row})
         raise ValueError(f"{path} has none of the columns {', '.join(SERIES)}. "
                          f"It has: {', '.join(found)}. Rename the ones you want checked")
-    cols.setdefault("step", [float(i) for i in range(len(rows))])
+    for name in STEP_NAMES:
+        steps = [cell(row, name) for row in rows]
+        if any(v is not None for v in steps):
+            lost = sum(s is None and any(values[i] is not None for values in cols.values()) for i, s in enumerate(steps))
+            if lost:
+                raise ValueError(f"{path}: {lost} row{'s have' if lost != 1 else ' has'} values but no {name}, "
+                                 "so they cannot be placed. Log the step on every row")
+            return {"step": steps, **cols}
     return cols
 
 
@@ -162,8 +178,9 @@ def loss_rise(values: list[float]) -> tuple[float, float] | None:
 
 def analyse(cols: dict, window: int = WINDOW, sigmas: float = SIGMAS,
             logit_limit: float = LOGIT_WARNING) -> dict:
-    steps = cols["step"]
-    report: dict = {"steps": len(steps), "window": window, "sigmas": sigmas, "series": {}, "findings": []}
+    n_rows = len(next(iter(cols.values())))
+    steps = cols.get("step") or [float(i) for i in range(n_rows)]
+    report: dict = {"steps": n_rows, "window": window, "sigmas": sigmas, "series": {}, "findings": []}
     findings = report["findings"]
 
     series: dict[str, Points] = {}
@@ -230,8 +247,13 @@ def analyse(cols: dict, window: int = WINDOW, sigmas: float = SIGMAS,
     if series.get("output_norm"):
         o = [v for _, v in find_spikes(series["output_norm"], window, sigmas)[1]]
         q = max(1, len(o) // 10)
-        ratio = statistics.mean(o[-q:]) / statistics.mean(o[:q])
-        report["series"]["output_norm"]["last_tenth_over_first_tenth"] = round(ratio, 3)
+        first, last = statistics.mean(o[:q]), statistics.mean(o[-q:])
+        ratio = last / first if first > 0 else 0.0
+        if first > 0:
+            report["series"]["output_norm"]["last_tenth_over_first_tenth"] = round(ratio, 3)
+        else:
+            findings.append(f"output_norm starts at {first:g}, so its growth was not checked. A norm should be above 0: "
+                            "check what is logged")
         if ratio > 2:
             findings.append(
                 f"final-layer output norm grew {ratio:.1f}x from the first to the last tenth of the log; "
@@ -239,6 +261,8 @@ def analyse(cols: dict, window: int = WINDOW, sigmas: float = SIGMAS,
                 "norm reordering")
     if not findings:
         findings.append(f"no spikes or growth signals found in {', '.join(series)}")
+    if "step" not in cols:
+        findings.append("the log has no step column, so every step above is a row number")
     return report
 
 
