@@ -2,28 +2,29 @@
   "include": [
     "accessible-course-materials",
     "archive/annotate-research-paper",
-    "async-expert",
-    "audit-skill",
-    "bash-scripting-specialist",
-    "building-effective-agents",
-    "design-patterns-expert",
+    "plugins/objones-core/skills/async-expert",
+    "plugins/objones-tooling/skills/audit-skill",
+    "plugins/objones-core/skills/bash-scripting-specialist",
+    "plugins/objones-agents/skills/building-effective-agents",
+    "plugins/objones-core/skills/design-patterns-expert",
     "archive/dockerfile-expert",
-    "documentation-expert",
-    "hook-writer",
-    "hooks",
+    "plugins/objones-core/skills/documentation-expert",
+    "plugins/objones-tooling/skills/hook-writer",
+    "plugins/objones-core/hooks",
     "archive/kubernetes-expert",
     "lesson-design",
-    "massively-parallel-rl",
-    "negative-space-programming",
-    "observability-expert",
-    "pytest-expert",
-    "pytorch",
-    "robot-learning-expert",
-    "scientific-computing",
-    "scriptify",
-    "setup",
-    "skill-builder",
-    "transformer-architecture"
+    "plugins/objones-ml/skills/massively-parallel-rl",
+    "plugins/objones-core/skills/negative-space-programming",
+    "plugins/objones-core/skills/observability-expert",
+    "plugins/objones-core/skills/pytest-expert",
+    "plugins/objones-ml/skills/pytorch",
+    "plugins/objones-ml/skills/robot-learning-expert",
+    "plugins/objones-ml/skills/scientific-computing",
+    "plugins/objones-core/skills/scriptify",
+    "plugins/objones-tooling/skills/setup",
+    "plugins/objones-tooling/skills/skill-builder",
+    "plugins/objones-ml/skills/transformer-architecture",
+    "tests"
   ],
   "exclude": [
     "**/__pycache__",
@@ -31,13 +32,13 @@
     "**/node_modules"
   ],
   "ignore": [
-    "async-expert/assets/examples/bad_example.py",
-    "async-expert/evals/files/hang/service.py",
-    "async-expert/evals/files/unawaited/test_notify.py",
-    "documentation-expert/evals/files",
-    "negative-space-programming/assets/examples/typing_before.py",
-    "scientific-computing/evals/files/neumann_eigs/laplacian.py",
-    "setup/evals/files"
+    "plugins/objones-core/skills/async-expert/assets/examples/bad_example.py",
+    "plugins/objones-core/skills/async-expert/evals/files/hang/service.py",
+    "plugins/objones-core/skills/async-expert/evals/files/unawaited/test_notify.py",
+    "plugins/objones-core/skills/documentation-expert/evals/files",
+    "plugins/objones-core/skills/negative-space-programming/assets/examples/typing_before.py",
+    "plugins/objones-ml/skills/scientific-computing/evals/files/neumann_eigs/laplacian.py",
+    "plugins/objones-tooling/skills/setup/evals/files"
   ],
   "venvPath": ".",
   "venv": ".venv",
@@ -54,33 +55,33 @@
       "extraPaths": []
     },
     {
-      "root": "async-expert",
+      "root": "plugins/objones-core/skills/async-expert",
       "extraPaths": [
-        "async-expert/assets"
+        "plugins/objones-core/skills/async-expert/assets"
       ]
     },
     {
-      "root": "audit-skill",
+      "root": "plugins/objones-tooling/skills/audit-skill",
       "extraPaths": [
-        "audit-skill/scripts"
+        "plugins/objones-tooling/skills/audit-skill/scripts"
       ]
     },
     {
-      "root": "bash-scripting-specialist",
+      "root": "plugins/objones-core/skills/bash-scripting-specialist",
       "extraPaths": []
     },
     {
-      "root": "building-effective-agents",
+      "root": "plugins/objones-agents/skills/building-effective-agents",
       "extraPaths": [
-        "building-effective-agents/scripts"
+        "plugins/objones-agents/skills/building-effective-agents/scripts"
       ]
     },
     {
-      "root": "design-patterns-expert",
+      "root": "plugins/objones-core/skills/design-patterns-expert",
       "extraPaths": [
-        "design-patterns-expert/examples",
-        "design-patterns-expert/examples/ports_adapters",
-        "design-patterns-expert/scripts"
+        "plugins/objones-core/skills/design-patterns-expert/examples",
+        "plugins/objones-core/skills/design-patterns-expert/examples/ports_adapters",
+        "plugins/objones-core/skills/design-patterns-expert/scripts"
       ]
     },
     {
@@ -88,19 +89,19 @@
       "extraPaths": []
     },
     {
-      "root": "documentation-expert",
+      "root": "plugins/objones-core/skills/documentation-expert",
       "extraPaths": []
     },
     {
-      "root": "hook-writer",
+      "root": "plugins/objones-tooling/skills/hook-writer",
       "extraPaths": [
-        "hook-writer/scripts"
+        "plugins/objones-tooling/skills/hook-writer/scripts"
       ]
     },
     {
-      "root": "hooks",
+      "root": "plugins/objones-core/hooks",
       "extraPaths": [
-        "hooks"
+        "plugins/objones-core/hooks"
       ]
     },
     {
@@ -112,68 +113,68 @@
       "extraPaths": []
     },
     {
-      "root": "massively-parallel-rl",
+      "root": "plugins/objones-ml/skills/massively-parallel-rl",
       "extraPaths": [
-        "massively-parallel-rl/scripts"
+        "plugins/objones-ml/skills/massively-parallel-rl/scripts"
       ]
     },
     {
-      "root": "negative-space-programming",
+      "root": "plugins/objones-core/skills/negative-space-programming",
       "extraPaths": [
-        "negative-space-programming/assets"
+        "plugins/objones-core/skills/negative-space-programming/assets"
       ]
     },
     {
-      "root": "observability-expert",
+      "root": "plugins/objones-core/skills/observability-expert",
       "extraPaths": [
-        "observability-expert/assets"
+        "plugins/objones-core/skills/observability-expert/assets"
       ]
     },
     {
-      "root": "pytest-expert",
+      "root": "plugins/objones-core/skills/pytest-expert",
       "extraPaths": [
-        "pytest-expert/examples",
-        "pytest-expert/examples/wallet/src"
+        "plugins/objones-core/skills/pytest-expert/examples",
+        "plugins/objones-core/skills/pytest-expert/examples/wallet/src"
       ]
     },
     {
-      "root": "pytorch",
+      "root": "plugins/objones-ml/skills/pytorch",
       "extraPaths": []
     },
     {
-      "root": "robot-learning-expert",
+      "root": "plugins/objones-ml/skills/robot-learning-expert",
       "extraPaths": [
-        "robot-learning-expert/scripts"
+        "plugins/objones-ml/skills/robot-learning-expert/scripts"
       ]
     },
     {
-      "root": "scientific-computing",
+      "root": "plugins/objones-ml/skills/scientific-computing",
       "extraPaths": []
     },
     {
-      "root": "scriptify",
+      "root": "plugins/objones-core/skills/scriptify",
       "extraPaths": [
-        "scriptify/scripts",
-        "scriptify/hooks",
-        "scriptify/assets/templates",
-        "scriptify/examples/signup-form/tests"
+        "plugins/objones-core/skills/scriptify/scripts",
+        "plugins/objones-core/skills/scriptify/hooks",
+        "plugins/objones-core/skills/scriptify/assets/templates",
+        "plugins/objones-core/skills/scriptify/examples/signup-form/tests"
       ]
     },
     {
-      "root": "setup",
+      "root": "plugins/objones-tooling/skills/setup",
       "extraPaths": [
-        "setup/scripts",
-        "setup/tests"
+        "plugins/objones-tooling/skills/setup/scripts",
+        "plugins/objones-tooling/skills/setup/tests"
       ]
     },
     {
-      "root": "skill-builder",
+      "root": "plugins/objones-tooling/skills/skill-builder",
       "extraPaths": [
-        "skill-builder/scripts"
+        "plugins/objones-tooling/skills/skill-builder/scripts"
       ]
     },
     {
-      "root": "transformer-architecture",
+      "root": "plugins/objones-ml/skills/transformer-architecture",
       "extraPaths": []
     }
   ]
