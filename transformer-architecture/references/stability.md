@@ -45,7 +45,7 @@ A NaN spreads through the whole model within one step, so the loss tells you not
 
 1. **Find the first bad step.** `scripts/spike_monitor.py <log>` reports the first non-finite value in each column. If grad norm went bad a step before the loss, the backward pass produced it. Clipping doesn't contain a NaN: `clip_grad_norm_` with one NaN gradient turns every gradient into NaN. Pass `error_if_nonfinite=True` to stop at that step instead.
 2. **Find the first bad tensor.** Reload the last good checkpoint and replay that batch.
-   - Forward: register a forward hook on every module that tests `torch.isfinite(output).all()`, and take the first name that fails.
+   - Forward: register a forward hook on every module that tests `torch.isfinite(t).all()` for each tensor `t` in the output, and take the first name that fails. Hugging Face modules often return a tuple or a `ModelOutput`, on which `torch.isfinite(output)` raises a `TypeError`.
    - Backward: wrap the step in `torch.autograd.set_detect_anomaly(True)`. It names the operation (`Function 'SqrtBackward0' returned nan values`) and prints the forward line that created it. It is slow, so use it for the replay only.
 3. **Check the batch.** A batch whose labels are all -100 makes `F.cross_entropy` return NaN, because it divides by zero tokens. Look for empty documents and fully masked rows.
 4. **Check the usual code causes.**

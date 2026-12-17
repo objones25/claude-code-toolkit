@@ -214,7 +214,8 @@
       "expectations": [
         "Says epsilon 0.2 is far too large for a sequence-level ratio, so clipping would never engage",
         "Gives the paper's range, 3e-4 down and 4e-4 up, as epsilon and epsilon_high",
-        "Says the ratio matters only when a batch is trained on more than once"
+        "Adds loss_type=\"grpo\", because the default \"dapo\" loss weights each response by its length with a sequence-level ratio",
+        "Says the ratio does something only if the policy has been updated since the batch was sampled, so with one update per batch there is nothing to clip"
       ],
       "files": []
     },

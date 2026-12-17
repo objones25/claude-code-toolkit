@@ -1,8 +1,8 @@
 # Changelog
 
-## 1.3.0, 2026-12-16: calling TRL, and fixes from a partial audit
+## 1.3.0, 2026-12-17: calling TRL, and fixes from a partial audit
 
-Four reviewers each audited one area (TRL, post-training claims, architecture scripts, stability). Their serious findings were rechecked before anything changed. It was a partial audit: the DeepSeek-V2, V3 and MoE digests were not rechecked, nothing ran on a GPU, and the new evals have not been run against a model.
+Four reviewers each audited one area (TRL, post-training claims, architecture scripts, stability). Their serious findings were rechecked before anything changed. It was a partial audit: the DeepSeek-V2, V3 and MoE digests were not rechecked, nothing ran on a GPU, and the new evals have not been run against a model. One known gap: `--from-hf-config` can be off by about 0.1% for a config with `attention_bias` or `mlp_bias` set: it counts an MLP bias that Gemma 2 ignores, and misses some attention biases in DeepSeek-V2 and V3 (measured on small configs).
 
 ### Added
 
@@ -17,6 +17,8 @@ Four reviewers each audited one area (TRL, post-training claims, architecture sc
 | `spike_monitor.py` reported no problems after a NaN, gave wrong step numbers when cells were blank, and crashed on empty logs | non-finite values are reported first, rows keep their step, unreadable logs exit 2 |
 | It missed loss that rose and stayed up, and misread resumed runs | loss-level check; a step going backwards is reported as a resume |
 | It warned about attention logits only past 1e4, where published runs had already diverged | warns at 1,000 (`--logit-limit`) |
+| It dropped loss rows that had no step and reported no problems; `global_step` and a spreadsheet's byte order mark hid the steps | a partly numbered log exits 2, trainers' step names are read, and a log with no steps says row numbers are used |
+| `config_budget.py --preset llama3-8b --n-layers 4` ignored the flag and printed the full model | shape flags next to `--preset` or `--from-hf-config` exit 2 |
 | `config_budget.py --from-hf-config` gave wrong totals for architectures it doesn't model (ERNIE 4.5 came out 85% low) | refuses any `model_type` it was not checked on |
 | Activation memory was about 2.5 times too low, and logits were not counted | recounted, with a separate row for logits and loss |
 | `reference_block.py --verify --impl` passed a RoPE with the wrong layout or direction, and an RMSNorm that squares in bf16 | two new checks |

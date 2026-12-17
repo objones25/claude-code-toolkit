@@ -182,7 +182,7 @@ at 5e-7 to 1e-6 and sweep.
 
 Same-model comparisons, SFT to DPO: OLMo 2 13B 5e-6 to 8e-7 (6x), OLMo 2 7B 1e-5 or
 2e-5 to 1e-6 (10x or 20x), Tulu 3 8B and 70B 10x, Zephyr 2e-5 to 5e-7 (40x), Tulu 2
-40x. TRL's defaults are 20x apart.
+40x (20x at 70B, whose SFT rate was 1e-5). TRL's defaults are 20x apart.
 
 `beta = 0.1` is the usual starting point for standard DPO, which sums log-probs over
 the response. It does not carry over to length-normalized objectives, where the
@@ -324,10 +324,11 @@ The reference model, when you don't pass `ref_model`:
 | Setup | Reference |
 |---|---|
 | full fine-tuning | a second copy, loaded from the model's own path |
-| `peft_config=` | none in memory; the adapter is switched off to get reference log-probs |
+| `peft_config=` (TRL adds a new adapter) | none in memory; the adapter is switched off to get reference log-probs, so the reference is the model you passed |
+| `model` is already a `PeftModel` | a frozen copy of its adapter, named `"ref"`, so the reference is the model as you passed it, SFT adapter included (peft 0.20 or later) |
 | `precompute_ref_log_probs=True` | none in memory during training; log-probs are computed once before it |
 
-With PEFT the reference is the model without the adapter. If SFT produced an adapter, merge it into the base first, or the reference will be the base model [inference].
+After SFT with LoRA, either load the result as a `PeftModel` and pass it without `peft_config`, or merge the adapter and pass `peft_config` for a new one. Passing the bare base model with a `peft_config` makes the untrained base the reference.
 
 `loss_type` is a list, combined by `loss_weights`: `["sigmoid"]` is DPO, `["ipo"]` is IPO, and `loss_type=["sigmoid", "sft"], loss_weights=[1.0, 0.2]` adds the NLL term that `rpo_alpha` used to set. TRL's IPO divides by completion length, unlike the plain form in the table above.
 
@@ -389,7 +390,9 @@ The loss weight each token got for two wrong answers of 2 and 8 tokens, with `ma
 |---|---|
 | Dr. GRPO | `loss_type="dr_grpo", scale_rewards="none"`. Both: the loss type alone keeps the std division |
 | DAPO | `epsilon_high=0.28, mask_truncated_completions=True`, plus `trl.rewards.get_soft_overlong_punishment(max_completion_len, soft_punish_cache)` in `reward_funcs`. Dynamic sampling is not implemented |
-| GSPO | `importance_sampling_level="sequence", epsilon=3e-4, epsilon_high=4e-4` (the paper's range, not TRL's default). It matters only when a batch is trained on more than once |
+| GSPO | `loss_type="grpo", importance_sampling_level="sequence", epsilon=3e-4, epsilon_high=4e-4` (the paper's range, not TRL's default). With the default `"dapo"` TRL warns, because summing over tokens weights each response by its length |
+
+GSPO's ratio and clip do something only when the policy has changed since the responses were sampled. That happens when `gradient_accumulation_steps` is not a multiple of `steps_per_generation * num_iterations`; otherwise TRL uses the current log-probs as the old ones and every ratio is 1. With the defaults (all 1) there is nothing to clip.
 
 **Batch size.** `num_generations` must be at least 2 and must divide the generation batch, which is `per_device_train_batch_size` times the number of processes times `steps_per_generation` (1 by default) unless you set `generation_batch_size`; otherwise the constructor raises.
 

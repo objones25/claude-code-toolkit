@@ -27,7 +27,7 @@ Spike score follows OLMo 2: the share of values at least 7 standard deviations f
 
 - **The default missed a spike.** A second loss spike at step 2100 is in the log, but early in training the 1,000-step window still contains the loss decay, which inflates the std. `--window 200` finds both (`[2100, 4300]`). Use a short window early, or detrend.
 - **Spikes vs slow growth are different problems.** The four grad-norm spikes at 3500-3503 are a batch-times-state event; OLMo 2 traced many such spikes to long repeated n-grams and removed them by filtering. The 1.6x-per-10k-steps growth is not fixed by data filtering (OLMo 2 says so explicitly); it points at init and norm placement.
-- **Attention logits gave the earliest warning.** They crossed the 1,000 limit (`--logit-limit`) about 2,200 steps before the spike at 4300. Loss and grad norm are late signals. `references/stability.md` has the fixes in order of cost: QK-norm, logit softcapping, QK-clip for Muon.
+- **Attention logits gave the earliest warning in this report.** They crossed the 1,000 limit (`--logit-limit`) about 2,200 steps before the spike at 4300, the first loss spike the default window finds. Loss and grad norm are late signals. `references/stability.md` has the fixes in order of cost: QK-norm, logit softcapping, QK-clip for Muon.
 
 ## If you do restart
 
