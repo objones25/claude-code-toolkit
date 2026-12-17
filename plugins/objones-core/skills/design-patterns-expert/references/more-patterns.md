@@ -53,7 +53,7 @@ def line_total(req: OrderRequest) -> Money: ...                     # no checks:
 
 **What it is.** A small object whose identity *is* its value: two `Money(1200, "USD")` are equal and interchangeable. Money, date ranges, SKUs, coordinates.
 
-**In Python** this is one line: `@dataclass(frozen=True, slots=True)`. `frozen` generates `__eq__` and `__hash__` from the fields (so it works as a dict key), and `slots` makes instances smaller: 48 B versus 56 B for a `NamedTuple` (64 B on 3.14), with attribute reads about twice as fast as a `NamedTuple`'s on CPython 3.11 to 3.14 (check D4 in `scripts/verify_python_claims.py`).
+**In Python** this is one line: `@dataclass(frozen=True, slots=True)`. Every dataclass gets an `__eq__` that compares the fields, unless you pass `eq=False`; `frozen` adds the matching `__hash__`, so it works as a dict key (check D5). `slots` makes instances smaller: 48 B versus 56 B for a `NamedTuple` (64 B on 3.14 and 3.15), and an attribute read takes roughly 0.5 to 0.6 times as long as on a `NamedTuple` on CPython 3.11 to 3.15 (check D4 in `scripts/verify_python_claims.py`).
 
 **Rules that make it work**
 - Immutable: operations return new values (`Money.__add__` returns a new `Money`).

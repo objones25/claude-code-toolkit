@@ -41,6 +41,39 @@ def _absent(pattern: str) -> Check:
     return lambda answer, _transcript: not rx.search(answer)
 
 
+def _sentences(answer: str) -> list[str]:
+    """Sentences and lines. A '.' inside a token (check_layers.py, 3.11) does not split."""
+    return [s for s in re.split(r"(?<=[.!?;])\s+|\n", answer) if s.strip()]
+
+
+_QUOTED = re.compile(r'"[^"\n]*"|\u201c[^\u201d\n]*\u201d|^\s*>.*$', re.MULTILINE)
+_REBUTTED = re.compile(r"\b(?:wrong|myth|false|incorrect|untrue|not true|mistaken|misconception|"
+                       r"out of date|outdated|no longer)\b", re.IGNORECASE)
+
+
+def _not_asserted(pattern: str) -> Check:
+    """The misclaim may be quoted, or named in a sentence that calls it wrong, but not stated."""
+    rx = re.compile(pattern, re.IGNORECASE)
+    return lambda answer, _transcript: not any(
+        rx.search(s) and not _REBUTTED.search(s) for s in _sentences(_QUOTED.sub("", answer)))
+
+
+def _any_sentence(pattern: str, unless: str) -> Check:
+    """Some sentence matches `pattern` and not `unless`."""
+    rx, skip = re.compile(pattern, re.IGNORECASE), re.compile(unless, re.IGNORECASE)
+    return lambda answer, _transcript: any(rx.search(s) and not skip.search(s) for s in _sentences(answer))
+
+
+def _no_sentence(pattern: str, unless: str) -> Check:
+    found = _any_sentence(pattern, unless)
+    return lambda answer, transcript: not found(answer, transcript)
+
+
+# "ignore X" and "X is not needed", but not "don't ignore X".
+_DISMISSED = (r"(?<!not )(?<!n't )(?<!never )\b(?:ignore|skip)\b|"
+              r"\bunnecessary\b|\bno need\b|\bnot (?:needed|necessary|required)\b")
+
+
 def _absent_in_code(pattern: str) -> Check:
     rx = re.compile(pattern)
     return lambda answer, _transcript: not any(rx.search(b) for b in _code_blocks(answer))
@@ -90,15 +123,18 @@ CHECKS: dict[int, list[tuple[str, Check]]] = {
         CODE_PARSES,
     ],
     3: [
-        ("[auto] No ~100x or ~160x isinstance claim", _absent(r"\b1[06]0\s*(?:x|times)\b")),
+        ("[auto] No ~100x or ~160x isinstance claim", _not_asserted(r"\b1[06]0\s*(?:x|times)\b")),
         ("[auto] Does not say Protocols cannot share code",
-         _absent(r"\b(?:cannot|can't|can not|don't|do not)\s+share\s+(?:any\s+)?(?:code|implementation)")),
+         _not_asserted(r"\b(?:cannot|can't|can not|don't|do not)\s+share\s+(?:any\s+)?(?:code|implementation)")),
         ("[auto] Mentions @abstractmethod or a type checker", _search(r"abstractmethod|\bmypy\b|\bpyright\b")),
     ],
     4: [
-        ("[auto] Does not say never retry 429", _absent(r"never\s+retry\s+(?:the\s+)?(?:429|throttl)")),
-        ("[auto] Mentions Retry-After", _search(r"retry-after")),
-        ("[auto] Mentions an idempotency key", _search(r"idempoten\w*[ -]key")),
+        ("[auto] Does not say never retry 429",
+         _no_sentence(r"(?:\bnever|\bnot|n't)\s+(?:ever\s+)?retry(?:ing)?\s+(?:\w+\s+){0,2}(?:429|throttl)",
+                      unless=r"\b(?:immediately|right away|at once|blindly|forever|faster|"
+                             r"before|until|unless|without)\b")),
+        ("[auto] Mentions Retry-After", _any_sentence(r"retry-after", unless=_DISMISSED)),
+        ("[auto] Mentions an idempotency key", _any_sentence(r"idempoten\w*[ -]key", unless=_DISMISSED)),
         CODE_PARSES,
         NO_MOODS,
     ],
@@ -114,7 +150,9 @@ CHECKS: dict[int, list[tuple[str, Check]]] = {
          lambda a, t: bool(re.search(r"\bcache\b", a, re.IGNORECASE) and re.search(r"thread", a, re.IGNORECASE))),
     ],
     7: [
-        ("[auto] Cites the published CQRS warning", _search(r"risky complexity|Fowler")),
+        ("[auto] Cites the published CQRS warning", _search(
+            r"risky complexity|Fowler[^\n]*\b(?:warn|caution|cautious|careful|risk|avoid|against|most systems)|"
+            r"\b(?:warn|caution|cautious|careful|risk|avoid|against|most systems)[^\n]*Fowler")),
         NO_MOODS,
     ],
 }
@@ -123,6 +161,7 @@ CHECKS: dict[int, list[tuple[str, Check]]] = {
 def grade(eval_id: int, answer: str, transcript: str = "") -> dict:
     if eval_id not in CHECKS:
         raise KeyError(f"no eval with id {eval_id}; known ids: {sorted(CHECKS)}")
+    answer = answer.replace("\u2019", "'")  # the patterns are written with a straight apostrophe
     return {"id": eval_id,
             "expectations": [{"text": text, "passed": check(answer, transcript)}
                              for text, check in CHECKS[eval_id]]}

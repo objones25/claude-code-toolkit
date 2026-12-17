@@ -2,7 +2,7 @@
 
 Every URL the skill cites, grouped by kind, with the files that cite it. "Checked 2026-11-16" means the 2026-11-16 audit fetched the page and machine-matched at least one passage the skill relies on against it (not necessarily every quote from that page) (report: `audits/design-patterns-expert/2026-11-16.md` in the claude-code-toolkit repo, local only). "Not checked" means no one has re-read that page against the skill's wording since it was written; treat its quotes as unverified.
 
-Python behaviour claims are checked by execution, not by these pages: `scripts/verify_python_claims.py` runs 20 of them on the current interpreter.
+Python behaviour claims are checked by execution, not by these pages: `scripts/verify_python_claims.py` runs 22 of them on the current interpreter.
 
 ## Python docs and specs (tier 1 for Python behaviour)
 
@@ -67,6 +67,7 @@ Python behaviour claims are checked by execution, not by these pages: `scripts/v
 | https://martinfowler.com/bliki/ValueObject.html | more-patterns.md | not checked |
 | https://martinfowler.com/bliki/Yagni.html | SKILL.md | checked 2026-11-16 |
 | https://martinfowler.com/eaaDev/EventSourcing.html | architectural.md | checked 2026-11-16 |
+| https://media.pragprog.com/titles/mnee/mnee-patterns.pdf | resilience.md | checked 2026-12-17 |
 | https://python-patterns.guide/gang-of-four/abstract-factory/ | creational.md | not checked |
 | https://python-patterns.guide/gang-of-four/builder/ | creational.md, python-idioms.md | not checked |
 | https://python-patterns.guide/gang-of-four/composition-over-inheritance/ | SKILL.md | checked 2026-11-16 |

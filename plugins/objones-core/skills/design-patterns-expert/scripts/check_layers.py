@@ -12,7 +12,7 @@ Usage:
 Checks DIRECT imports anywhere in the inner modules, including imports inside functions
 and under `if TYPE_CHECKING:` (reported, marked). Transitive chains (domain -> utils ->
 sqlalchemy) need import-linter's `forbidden` contract; see references/structural.md.
-Exit 0 clean, 1 violations, 2 bad arguments.
+Exit 0 clean, 1 violations, 2 bad arguments or an inner module that cannot be parsed.
 """
 from __future__ import annotations
 
@@ -23,7 +23,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from design_smells import INFRA_MODULES
+from design_smells import INFRA_MODULES, read_python
+
+
+class CannotParse(Exception):
+    """An inner module could not be read as Python, so the layer was not checked."""
 
 
 @dataclass(frozen=True)
@@ -44,18 +48,20 @@ def module_name(path: Path, root: Path) -> str:
 
 
 def _type_checking_lines(tree: ast.Module) -> set[int]:
+    """Lines in the body of `if TYPE_CHECKING:`. Its else branch runs, so it does not count."""
     lines: set[int] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.If) and ast.unparse(node.test) in ("TYPE_CHECKING", "typing.TYPE_CHECKING"):
-            for inner in ast.walk(node):
-                line = getattr(inner, "lineno", None)
-                if line is not None:
-                    lines.add(line)
+            for stmt in node.body:
+                lines.update(range(stmt.lineno, (stmt.end_lineno or stmt.lineno) + 1))
     return lines
 
 
 def imports_of(path: Path, mod: str) -> list[tuple[int, str, bool]]:
-    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    try:
+        tree = ast.parse(read_python(path), filename=str(path))
+    except (SyntaxError, ValueError) as exc:  # ValueError: bad encoding, or null bytes on 3.11
+        raise CannotParse(f"cannot parse {path}: {exc}") from exc
     guarded = _type_checking_lines(tree)
     package = mod if path.name == "__init__.py" else mod.rpartition(".")[0]
     out: list[tuple[int, str, bool]] = []
@@ -107,7 +113,11 @@ def main(argv: list[str] | None = None) -> int:
     if not root.is_dir() or not forbidden:
         print("error: root must be a directory and at least one forbidden module is required", file=sys.stderr)
         return 2
-    violations, scanned = check(root, args.inner, forbidden)
+    try:
+        violations, scanned = check(root, args.inner, forbidden)
+    except CannotParse as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     if scanned == 0:
         print(f"error: no modules named {args.inner!r} under {root}", file=sys.stderr)
         return 2

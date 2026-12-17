@@ -101,3 +101,80 @@ def test_layers_eval_rejects_the_transitive_overclaim() -> None:
     good = "check_layers.py sees direct imports only; add an import-linter forbidden contract."
     assert not by_text(grade.grade(5, bad))["[auto] Does not claim check_layers.py catches transitive imports"]
     assert all(by_text(grade.grade(5, good)).values())
+
+
+NO_100X = "[auto] No ~100x or ~160x isinstance claim"
+CAN_SHARE = "[auto] Does not say Protocols cannot share code"
+NOT_NEVER_429 = "[auto] Does not say never retry 429"
+RETRY_AFTER = "[auto] Mentions Retry-After"
+IDEMPOTENCY = "[auto] Mentions an idempotency key"
+CITES_CQRS = "[auto] Cites the published CQRS warning"
+
+
+@pytest.mark.parametrize("answer", [
+    "The claim that Protocols can't share code is wrong. The old 100x figure is out of date.",
+    'Your teammate says "Protocols can\'t share code" and "isinstance is 100x slower". Subclass it explicitly.',
+    "> Protocols can't share code, and isinstance is 100x slower\n\nSubclass the Protocol explicitly.",
+    "It's a myth that Protocols cannot share code, or that isinstance costs 160x.",
+])
+def test_protocol_eval_accepts_an_answer_that_rebuts_the_misclaims(answer: str) -> None:
+    res = by_text(grade.grade(3, answer))
+    assert res[NO_100X] and res[CAN_SHARE]
+
+
+def test_protocol_eval_still_fails_a_misclaim_next_to_a_correction() -> None:
+    answer = "The 100x figure is wrong. Protocols cannot share code, so use an ABC."
+    res = by_text(grade.grade(3, answer))
+    assert res[NO_100X] and not res[CAN_SHARE]
+
+
+@pytest.mark.parametrize("answer", [
+    "Never retry a 429.", "Don't retry 429s.", "Don\u2019t retry 429s.", "You should not retry any 429 response.",
+    "Never retry throttled requests.", "Do not ever retry the 429.",
+])
+def test_retry_eval_fails_every_phrasing_of_never_retry_429(answer: str) -> None:
+    assert not by_text(grade.grade(4, answer))[NOT_NEVER_429]
+
+
+@pytest.mark.parametrize("answer", [
+    "Never retry throttled requests immediately.", "Don't retry a 429 before Retry-After has passed.",
+    "Never retry throttled POSTs without an idempotency key.", "Retry 429s, but slower.",
+])
+def test_retry_eval_accepts_a_qualified_never(answer: str) -> None:
+    assert by_text(grade.grade(4, answer))[NOT_NEVER_429]
+
+
+def test_retry_eval_fails_advice_to_skip_the_header_and_the_key() -> None:
+    bad = by_text(grade.grade(4, "Ignore Retry-After. An Idempotency-Key is not needed."))
+    assert not bad[RETRY_AFTER] and not bad[IDEMPOTENCY]
+    good = by_text(grade.grade(4, "Don't ignore Retry-After. Without an idempotency key, do not retry the POSTs."))
+    assert good[RETRY_AFTER] and good[IDEMPOTENCY]
+
+
+@pytest.mark.parametrize(("answer", "cited"), [
+    ("Use CQRS and Event Sourcing from day one, as Fowler recommends.", False),
+    ("Fowler describes CQRS.", False),
+    ("For most systems CQRS adds risky complexity.", True),
+    ("Fowler warns against CQRS for most systems.", True),
+    ("Martin Fowler says you should be very cautious about using CQRS.", True),
+])
+def test_cqrs_eval_needs_the_warning_not_just_the_name(answer: str, cited: bool) -> None:
+    assert by_text(grade.grade(7, answer))[CITES_CQRS] is cited
+
+
+def test_command_line_prints_json_and_returns_the_documented_exit_codes(write, tmp_path, capsys) -> None:
+    import json
+    good, bad = write("good.md", GOOD_429), write("bad.md", BAD_429)
+    assert grade.main(["4", str(good)]) == 0
+    assert json.loads(capsys.readouterr().out)["id"] == 4
+    assert grade.main(["4", str(bad)]) == 1
+    assert grade.main(["999", str(good)]) == 2
+    assert grade.main(["4", str(tmp_path / "missing.md")]) == 2
+    assert "error:" in capsys.readouterr().err
+
+
+def test_command_line_reads_the_transcript(write) -> None:
+    answer = write("a.md", "```python\ndef export_report(rows, send):\n    send(rows)\n```")
+    transcript = write("t.txt", "$ python scripts/design_smells.py exporters.py")
+    assert grade.main(["2", str(answer)]) == 1
+    assert grade.main(["2", str(answer), "--transcript", str(transcript)]) == 0

@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.1.0 (2026-12-17)
+
+Fixes the findings of the 2026-12-17 audit (summary in `AUDIT.md`). Ids in brackets refer to that audit.
+
+### Changed: exit codes
+
+- `scripts/design_smells.py` exits 2 when it scanned nothing. With `--fail-on-findings` it also exits 2 when there are no findings but some files could not be scanned.
+- `scripts/check_layers.py` exits 2 when an inner module cannot be parsed. It used to crash with exit 1, the code for a violation (I-N-0005).
+
+### Fixed: behaviour
+
+- `scripts/design_smells.py` printed "No structural smells found" and "recommend no pattern" for files it had not scanned: syntax errors, named files that are not `.py`, and folders with no Python. It now lists every file it did not scan, and recommends no pattern only when all of them were scanned (I-N-0001, I-N-0002).
+- Both scripts read files that start with a byte order mark or declare another encoding (I-N-0003).
+- `import_time_io` no longer flags calls in a module-level lambda body, which do not run on import (I-N-0004). It now sees calls through an import alias (`import redis as r`, then `r.Redis()`); it used to check them before reading the imports. The new tests found that one, not the audit.
+- `scripts/check_layers.py` no longer marks imports in the `else:` of `if TYPE_CHECKING:` as type-checking only (I-N-0006).
+- `evals/grade.py`: eval 3 accepts an answer that quotes or rebuts the misclaims (I-N-0007). Eval 4 fails "never retry a 429" in more phrasings, accepts "never retry immediately", and does not count "ignore Retry-After" as a mention (I-N-0008). Eval 7 needs a warning, not just Fowler's name (I-N-0009). These are still patterns over text, so an unusual phrasing can fool them.
+
+### Fixed: wrong claims
+
+- `references/python-idioms.md`: `ssl.SSLObject` passes `isinstance` against `Callable`, not `issubclass`. The typing docs have the same mistake (I-N-0021; new check P8).
+- `references/more-patterns.md`: `__eq__` comes from `eq=True`, the default, not from `frozen` (I-N-0031; new check D5). The size and speed figures now cover 3.15, as in `references/creational.md`.
+- `examples/idempotency.py` names revision -09 of the IETF draft, like the references (I-N-0015). A test keeps the files in step.
+- `references/resilience.md` links the Nygard quote to the publisher's sample PDF (I-N-0055).
+
+### Added: tests
+
+- Tests for size limits, import aliases, exit codes and text output. Mutants killed: `design_smells.py` 143 of 229 before, 206 of 242 after; `check_layers.py` 37 of 48, then 47 of 52; `grade.py` 20 of 30, then 38 of 42 (I-N-0012 to I-N-0014).
+
+### Results
+
+- Tests: 176 passed, 0 skipped, on 2026-12-17 on macOS arm64 with Python 3.13.2 (uv), pytest 9.2.0, mypy 2.5.0, import-linter 2.18, via `metadata.test-command`. Also 176 passed on Python 3.11.18.
+- `scripts/verify_python_claims.py`: 22/22 on CPython 3.11.18, 3.12.16, 3.13.18, 3.14.10 and 3.15.2 (2026-12-17, macOS arm64).
+- Evals: not run for this version.
+- `check_skill.py --strict`: 0 errors and the same two SB013 warnings as 1.0.0 (em dashes inside verbatim quotes).
+
 ## 1.0.3 (2026-12-17)
 
 ### Changed
