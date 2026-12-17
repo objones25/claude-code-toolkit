@@ -2,7 +2,7 @@
 
 Claude Code skills I develop and maintain. Each folder is a self-contained skill with a `SKILL.md` at its root, plus whatever references, scripts, tests, assets, examples and evals it needs.
 
-The repo also holds the [Claude Code hooks](#hooks) I run in every project.
+The repo also holds the [Claude Code hooks](#hooks) and [rules](#rules) I use in every project.
 
 Two dated reports from November 2026 give the background: [docs/SKILL_AUDIT.md](docs/SKILL_AUDIT.md) covers the patterns the skills shared then and the standard I took from them, and [docs/EVAL_FRAMEWORK.md](docs/EVAL_FRAMEWORK.md) covers how to measure a skill. Skills added since are not in them.
 
@@ -70,6 +70,26 @@ Claude Code picks up the skill from its `SKILL.md`. Some skills need extra tools
 - `ruff` on each Python file Claude edits
 
 On ten small tasks built to tempt Claude into changing a test, it changed one in 38 of 60 runs without the test guard and in none of 60 with it. [hooks/README.md](hooks/README.md) has the details and limits of that result, each hook's known gaps, and how to install them.
+
+## Rules
+
+[rules/](rules/) holds the instructions Claude Code loads from my `~/.claude/rules/` folder. A file with `paths:` at the top loads only when Claude works with a matching file. The others load in every session.
+
+| Loads | Files |
+| --- | --- |
+| Every session | [code-style](rules/code-style.md), [security](rules/security.md), [testing](rules/testing.md), [verification](rules/verification.md), [workflow](rules/workflow.md), [writing](rules/writing.md) |
+| With matching files | [agents](rules/agents.md), [containers](rules/containers.md), [ml](rules/ml.md), [python](rules/python.md), [shell](rules/shell.md), [test-writing](rules/test-writing.md) |
+
+They are personal preferences, so read them before you use them. To install them all from the repo root (`-i` asks before replacing a file of the same name):
+
+```bash
+mkdir -p ~/.claude/rules
+cp -i rules/*.md ~/.claude/rules/
+```
+
+Some lines assume my setup: `workflow.md` refers to the superpowers plugin, `writing.md` to the `prose_guard` hook, and `agents.md` to the `building-effective-agents` skill.
+
+Rules are guidance that Claude can miss. The [hooks](#hooks) enforce the few things that must not happen.
 
 ## Running a skill's tests
 
