@@ -8,8 +8,13 @@ Not verified:
 
 - The 1223 items this audit did not check. It did not carry over the verdicts of the 2026-11-16 audit below.
 - Python 3.14.11 and 3.15.3, which came out after the versions tested.
-- The changed `[auto]` checks against real replies: evals were not run for 1.1.0.
+- Triggering, and how much the eval results vary: the evals ran once per case and version, with the skill handed to the agent (results in `CHANGELOG.md`).
 - No independent review of the 1.1.0 changes themselves.
+
+Found by the evals on 2026-12-17 and fixed in 1.1.1:
+
+- `references/python-idioms.md` and `references/structural.md` said a Protocol cannot share fields. Explicit subclasses do inherit attribute defaults and a hand-written `__init__` (check P9).
+- Eval 3 gave an `isinstance` ratio without naming its baseline. Evals 2 and 5 each had an expectation that only a run with the skill could meet.
 
 45 mutants still survive across the three scripts. They were not sorted one by one. Behaviour seen to be untested: nesting depth inside `else` blocks, and keyword-only flags recognised by a default value alone.
 

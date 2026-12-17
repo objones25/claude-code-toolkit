@@ -67,7 +67,7 @@ def main():
     assert all(by_text(grade.grade(2, good, transcript="$ python scripts/design_smells.py exporters.py")).values())
     res = by_text(grade.grade(2, bad, transcript=""))
     assert not res["[auto] export_report no longer constructs SMTP"]
-    assert not res["[auto] Scanner was run"]
+    assert not res["[auto] Scanner was run (count only for runs with the skill)"]
 
 
 def test_every_eval_has_auto_checks_and_matches_evals_json() -> None:

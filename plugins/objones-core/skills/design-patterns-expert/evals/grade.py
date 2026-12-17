@@ -119,7 +119,7 @@ CHECKS: dict[int, list[tuple[str, Check]]] = {
     2: [
         ("[auto] Keeps the name export_report", _search(r"def export_report\s*\(")),
         ("[auto] export_report no longer constructs SMTP", _export_report_has_no_smtp),
-        ("[auto] Scanner was run", _scanner_run),
+        ("[auto] Scanner was run (count only for runs with the skill)", _scanner_run),
         CODE_PARSES,
     ],
     3: [
