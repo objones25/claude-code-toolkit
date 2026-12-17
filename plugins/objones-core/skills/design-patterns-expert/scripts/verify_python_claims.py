@@ -21,13 +21,14 @@ import abc
 import dataclasses
 import functools
 import json
+import ssl
 import sys
 import threading
 import time
 import timeit
 import types
 import weakref
-from collections.abc import Container, Sized
+from collections.abc import Callable, Container, Sized
 from typing import NamedTuple, Protocol, runtime_checkable
 
 RESULTS: list[dict[str, object]] = []
@@ -148,6 +149,19 @@ def _():
     ratio = t_pro / t_cls
     ok = ratio > 20 if sys.version_info < (3, 12) else ratio < 25
     return ok, f"ratio {ratio:.1f}x ({t_pro / n * 1e9:.0f} ns vs {t_cls / n * 1e9:.0f} ns per call)"
+
+
+@check("P8", "python-idioms.md#protocol-vs-abc",
+       "ssl.SSLObject passes isinstance against Callable although calling it raises TypeError; "
+       "issubclass against Callable is False, despite the typing docs")
+def _():
+    inst, sub = isinstance(ssl.SSLObject, Callable), issubclass(ssl.SSLObject, Callable)
+    try:
+        ssl.SSLObject()
+        called = "no error"
+    except TypeError:
+        called = "TypeError"
+    return inst and not sub and called == "TypeError", f"isinstance {inst}, issubclass {sub}, call: {called}"
 
 
 @check("A1", "python-idioms.md#when-abc-is-the-right-call",
@@ -337,6 +351,16 @@ def _():
     except TypeError as exc:
         return broken_expected, f"TypeError: {exc}"
     return not broken_expected, f"worked: {out!r}"
+
+
+@check("D5", "more-patterns.md#value-object",
+       "eq=True (the default) generates __eq__; adding frozen=True generates __hash__")
+def _():
+    def generated(**options: bool) -> tuple[bool, bool]:
+        cls = dataclasses.make_dataclass("C", ["x"], **options)
+        return "__eq__" in vars(cls), vars(cls).get("__hash__") is not None
+    seen = (generated(), generated(frozen=True), generated(frozen=True, eq=False))
+    return seen == ((True, False), (True, True), (False, False)), f"(eq, hash) default, frozen, frozen eq=False: {seen}"
 
 
 @check("D4", "creational.md#factory + more-patterns.md#value-object",

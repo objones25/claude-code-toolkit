@@ -1,6 +1,6 @@
 # Python mechanics for pattern implementation
 
-The language features patterns are built from, and the documented behavior that contradicts common folklore. Most claims cite the official docs or a primary source; the timings are this skill's own measurements and say so. A check id such as P7 marks a claim that `scripts/verify_python_claims.py` executes; the script also runs checks the text does not name, so run it to see all 20.
+The language features patterns are built from, and the documented behavior that contradicts common folklore. Most claims cite the official docs or a primary source; the timings are this skill's own measurements and say so. A check id such as P7 marks a claim that `scripts/verify_python_claims.py` executes; the script also runs checks the text does not name, so run it to see all 22.
 
 Contents: [Protocol vs ABC](#protocol-vs-abc) · [singledispatch](#functoolssingledispatch-the-pythonic-dispatch-by-type) · [cache traps](#functoolscache-and-cached_property-traps) · [dataclasses](#dataclass-gotchas) · [closures & partial](#closures-and-partial) · [module-level state](#module-level-state-and-lazy-attributes) · [context managers](#context-managers) · [the folklore table](#folklore-vs-the-docs)
 
@@ -31,7 +31,7 @@ Impl().m()    # returns None at runtime; mypy and pyright reject Impl() itself
 
 That is only the runtime half. Two things close the gap without leaving Protocol. First, mypy and pyright both reject `Impl()` with `Cannot instantiate abstract class "Impl"`. Second, marking `m` with `@abstractmethod` makes `Impl()` raise `TypeError` at runtime, exactly like an ABC (`scripts/verify_python_claims.py`, check P2); the typing spec's own example does this. Use an ABC instead only when you also want nominal typing (Protocol classes have `register()` too).
 
-**`@runtime_checkable` checks much less than it appears to.** The docs: it *"will check only the presence of the required methods or attributes, not their type signatures or types."* A method taking four extra required parameters still passes `isinstance`. The docs' own example: `ssl.SSLObject` passes an `issubclass` check against `Callable` despite an `__init__` that does nothing but raise `TypeError`.
+**`@runtime_checkable` checks much less than it appears to.** The docs: it *"will check only the presence of the required methods or attributes, not their type signatures or types."* A method taking four extra required parameters still passes `isinstance`. For example, `isinstance(ssl.SSLObject, Callable)` is True, although calling `ssl.SSLObject()` only raises `TypeError` (check P8). The typing docs use the same class but say it passes `issubclass`; that returns False on 3.11 to 3.15.
 
 It also sees whatever the object happens to have *at that instant*: an attribute assigned after construction makes an unrelated object pass a data-protocol `isinstance` check.
 

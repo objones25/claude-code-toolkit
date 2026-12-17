@@ -61,6 +61,16 @@ def test_claim_check_counts_match_verify_python_claims() -> None:
     idioms = (ROOT / "references" / "python-idioms.md").read_text()
     assert re.search(rf"\({n_checks} checks\)", SKILL)
     assert re.search(rf"run it to see all {n_checks}\b", idioms)
+    assert re.search(rf"runs {n_checks} of them", (ROOT / "references" / "sources.md").read_text())
+
+
+def test_every_mention_of_the_idempotency_draft_names_the_same_revision() -> None:
+    files = [ROOT / "SKILL.md", *(ROOT / "references").glob("*.md"), *(ROOT / "examples").glob("*.py")]
+    pattern = re.compile(r"draft\b[^\n]{0,60}?(?:(?<!\d)-|version )(\d\d)\b(?!-)", re.IGNORECASE)
+    revisions = {str(p.relative_to(ROOT)): set(pattern.findall(p.read_text())) for p in files}
+    found = {name: revs for name, revs in revisions.items() if revs}
+    assert len(found) >= 3, found
+    assert len(set().union(*found.values())) == 1, found
 
 
 def test_every_script_is_exercised_by_a_test() -> None:

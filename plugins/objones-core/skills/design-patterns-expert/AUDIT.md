@@ -1,3 +1,18 @@
+# Audit, 2026-12-17 (version 1.0.3)
+
+audit-skill run of 2026-12-17, risk scope. Report: `audits/design-patterns-expert/2026-12-17.md` in the claude-code-toolkit repo (gitignored, local only). Coverage line, verbatim: "Checked 62 of 1285 items (5%): 47 confirmed, 14 wrong, 1 stale. Independent review: clean after 2 rounds."
+
+All 15 wrong and stale items were fixed in 1.1.0 (`CHANGELOG.md`, by item id).
+
+Not verified:
+
+- The 1223 items this audit did not check. It did not carry over the verdicts of the 2026-11-16 audit below.
+- Python 3.14.11 and 3.15.3, which came out after the versions tested.
+- The changed `[auto]` checks against real replies: evals were not run for 1.1.0.
+- No independent review of the 1.1.0 changes themselves.
+
+45 mutants still survive across the three scripts. They were not sorted one by one. Behaviour seen to be untested: nesting depth inside `else` blocks, and keyword-only flags recognised by a default value alone.
+
 # Audit, 2026-11-16 (version 1.0.0)
 
 ## Fact-check

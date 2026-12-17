@@ -2,7 +2,7 @@
 name: "design-patterns-expert"
 description: "Decide how to structure Python code. Use when choosing a pattern (strategy, registry, singleton, state machine, CQRS, event sourcing), Protocol vs ABC, refactoring a growing if/elif, making a provider swappable, untangling coupling, wiring dependencies, retry, circuit breakers or idempotency, designing an HTTP API, or \"what pattern should I use\", \"this class does too much\". Not for edits with no structural decision, async mechanics (async-expert) or runtime checks (negative-space-programming)."
 metadata:
-  version: 1.0.3
+  version: 1.1.0
   test-command: "uv run --no-project --with pytest --with mypy --with import-linter python -m pytest tests"
 ---
 
@@ -125,7 +125,7 @@ Combining data with behavior is a legitimate reason to reach for a class, not a 
 
 The folklore here is wrong in specific ways, so read `references/python-idioms.md` before making a claim about it. The short version: use a Protocol as the interface, and an ABC for shared fields or when structural implementations should be refused. At runtime a Protocol enforces nothing unless its members are `@abstractmethod`, and an `isinstance` pass on a `@runtime_checkable` one proves only that the names exist.
 
-These facts depend on the Python version. `python scripts/verify_python_claims.py` runs them and the other version-dependent claims in the references (20 checks) on the current interpreter; run it before asserting one to a user on a different Python.
+These facts depend on the Python version. `python scripts/verify_python_claims.py` runs them and the other version-dependent claims in the references (22 checks) on the current interpreter; run it before asserting one to a user on a different Python.
 
 ### The composition root
 

@@ -33,7 +33,7 @@ That last rule is the one to state whenever you add retry logic to a system that
 
 **Always the first thing you add.** Without it, everything else is decoration.
 
-Nygard (*Release It!*, "Fail Fast"): *"If slow responses are worse than no response, the worst must surely be a slow failure response."* A slow dependency ties up caller threads and connections until the pool is exhausted, at which point *unrelated* requests start failing. That is how one degraded dependency becomes a total outage.
+Nygard ([*Release It!*, section 5.5, "Fail Fast"](https://media.pragprog.com/titles/mnee/mnee-patterns.pdf)): *"If slow responses are worse than no response, the worst must surely be a slow failure response."* A slow dependency ties up caller threads and connections until the pool is exhausted, at which point *unrelated* requests start failing. That is how one degraded dependency becomes a total outage.
 
 **Choosing the value**: [Netflix's Hystrix docs](https://github.com/Netflix/Hystrix/wiki/Operations) give the simple rule: set the timeout *"close to the 99.5th percentile of a normal healthy system"*. AWS gives a more careful one: pick an acceptable rate of false timeouts (say 0.1%), then use the corresponding latency percentile of the downstream service (p99.9). For clients calling over the internet, factor in worst-case network latency, and add padding when the dependency's p99.9 is close to its p50.
 

@@ -1,4 +1,4 @@
-"""Server-side idempotency keys, following the IETF draft (-07, expired) and Stripe's docs.
+"""Server-side idempotency keys, following the IETF draft (-09, 2026-11-21) and Stripe's docs.
 
 Cache key is (tenant, client key), never the client key alone. A fingerprint of the
 body detects key reuse with a different payload (422). A retry while the first call is
