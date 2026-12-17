@@ -982,21 +982,6 @@ def test_a_long_failure_does_not_push_the_other_problems_out_of_the_reason(proje
     assert len(out["reason"]) <= load_common().MAX_CHARS
 
 
-@pytest.mark.parametrize(
-    ("event", "expected"),
-    [("Stop", "block"), ("SubagentStop", "block"), ("PostToolUse", None), ("SessionStart", None)],
-)
-def test_settings_block_the_stop_when_the_gate_itself_cannot_run(event, expected):
-    """A gate whose script is missing or cannot start must not let the stop through.
-
-    Claude Code carries out the action when a hook fails unless the hook sets onFailure to
-    "block"; only the two gate events need that, the advisory hooks must not block on failure.
-    """
-    settings = json.loads((SKILL_ROOT / "assets" / "claude" / "settings.json").read_text())
-    hooks = [hook for group in settings["hooks"][event] for hook in group["hooks"]]
-    assert [hook.get("onFailure") for hook in hooks] == [expected]
-
-
 # Follow-up to the sequential mutation run of 2026-11-21.
 
 @pytest.mark.parametrize("file_path", [5, ["tests/test_x.py"], ""])

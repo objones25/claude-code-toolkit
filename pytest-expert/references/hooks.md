@@ -257,10 +257,9 @@ recommends over mixing exit codes and output.
 
 That covers a hook that runs. A hook that cannot start (a wrong path after a partial copy,
 no `python3` on the PATH) or that times out is a hook failure, and then Claude Code lets
-Claude stop: the gate is off. `"onFailure": "block"` does not change that. The hooks reference
-("Block the action when a hook fails", read 2026-12-16) says the field "has no effect" on
-`Stop` and `SubagentStop` hooks, so its presence in `assets/claude/settings.json` protects
-nothing.
+Claude stop: the gate is off. No setting changes that: the hooks reference ("Block the action
+when a hook fails", read 2026-12-16) says `onFailure` "has no effect" on `Stop` and
+`SubagentStop` hooks.
 
 Two things reduce the risk. The session-start hook shows a message when
 `pytest_expert_stop_gate.py` is missing; it cannot help when `python3` itself is missing,

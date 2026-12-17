@@ -9,11 +9,11 @@ New in `references/property-fuzz-symbolic.md`: "Does this property prove anythin
 Checks that passed without checking anything:
 
 - `nightly.yml` counted only mutants marked `survived`. It now counts every mutant that was not detected, and `MUTATION_MAX_SURVIVORS` is renamed `MUTATION_MAX_UNDETECTED`. mutmut is pinned to 3.8.1 because 3.10.0 left 65 of the example's 196 mutants unjudged.
-- `security.yml` ran the gitleaks hook that reads staged changes, and nothing is staged in CI. A second hook, `gitleaks-history`, reads every commit.
+- `security.yml` ran the gitleaks hook that reads staged changes, and nothing is staged in CI. A second hook, `gitleaks-history`, reads every commit. Tried with gitleaks 8.30.1 on a repository where a made-up token was committed and then removed: the first hook passed after scanning 0 commits, the second failed and named the rule without printing the token.
 - The Stop gate's own limits added up to more than the 600 s after which Claude Code lets the stop through. They now fit inside it. The post-edit hook had the same fault.
 - The security lint passed when there was no `src/`, because ruff only warns. It now fails and says what to change. The integration, symbolic and contract steps passed silently when every test skipped or no contract existed. They now warn.
 - When several checks failed and one was long, the Stop gate cut off the others, including a check that could not run.
-- `hooks.md` said `onFailure: "block"` makes a gate that cannot start block the stop. Claude Code documents that the field has no effect on `Stop` and `SubagentStop`. The session-start hook now warns when the gate's script is missing.
+- `hooks.md` said `onFailure: "block"` makes a gate that cannot start block the stop. Claude Code documents that the field has no effect on `Stop` and `SubagentStop`, so it is gone from `settings.json`, with the test that required it. The session-start hook now warns when the gate's script is missing.
 
 Faster: `diff_guard.py` reads the base commit through one git process and parses each distinct file once. It also skips test files identical to the base, except below a changed `conftest.py`. On this repository it went from 4.6 s to 0.9 s, and on pandas (1,144 files in its test tree) from 26 s to 5 s. Findings were the same as before the skip in 23 comparisons: ten older commits, three unpacked releases (pandas, scipy, sympy) and ten rounds of random edits to scipy's tests.
 
@@ -26,7 +26,7 @@ Fixed:
 - Partial test runs in the docs use `--no-cov`, since the coverage floor fails them otherwise.
 - Corrected claims in `rules.md`, `fixtures.md`, `ml-testing.md`, `llm-written-tests.md`, `flaky-tests.md`, `sources.md` and nine paper digests.
 
-Not checked: gitleaks was not run, the workflows were not run on GitHub, Atheris was not rerun, GPU behavior was not tested, and the evals were not run against a model. The settings file still sets `onFailure`, which does nothing there.
+Not checked: the workflows were not run on GitHub, Atheris was not rerun, GPU behavior was not tested, and the evals were not run against a model.
 
 ## 2026-12-15: diff guard catches a dropped `raises` and an added `or`
 
