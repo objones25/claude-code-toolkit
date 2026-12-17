@@ -116,7 +116,7 @@ to reset) is the canonical example: the logging was internal, the log was not th
 attacker's target, and the exposure was real anyway.
 
 `assets/obslog/redact.py` replaces the value of secret-looking *fields* as a safety net, at
-any depth, and `start_run` does the same for the run config (with a warning that names the
+any depth of mappings, sequences, dataclasses and `argparse.Namespace`, and `start_run` does the same for the run config (with a warning that names the
 keys). Both, and the audit, match names word by word (`hf_token`, `apiKey`, `db_password`,
 `openai_key`), so ML names that merely look similar (`max_tokens`, `tokenizer`,
 `next_token`, `author`, `pass_rate`) are left alone.

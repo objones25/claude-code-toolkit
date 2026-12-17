@@ -5,7 +5,7 @@ that should wake somebody. For one request's story, use logs (`services.md`). Fo
 training run's curves, use W&B (`wandb.md`).
 
 The Python was run in December 2026 on Python 3.13 with prometheus_client 0.27.0, FastAPI
-0.168.1 and opentelemetry-sdk 1.46.1. The PromQL was **not** run: no Prometheus server was
+0.168.1 (the middleware on 0.168.2) and opentelemetry-sdk 1.46.1. The PromQL was **not** run: no Prometheus server was
 available, so it follows the Prometheus docs only.
 
 Contents: [What to measure](#what-to-measure) · [Labels](#labels) ·
@@ -53,13 +53,20 @@ Keep labels bounded:
 - The **route template** (`/items/{item_id}`), never the path (`/items/17`).
 - One fixed value, such as `unmatched`, for requests that match no route. Otherwise a
   scanner creates a series for every URL it tries.
-- The status class (`5xx`) or the status code, and the method.
+- The status class (`5xx`) or the status code.
+- The method, with one value such as `_OTHER` for any you do not list: a caller can send
+  `ZZZZ1` as a method, and uvicorn with h11 passes it on.
 - An enum you control for a reason code.
 
 The Prometheus docs suggest staying below 10 combinations for most metrics, and looking for
 another solution above 100 [3]. OpenTelemetry SDKs should cap a metric at 2000 attribute
 sets by default and put the rest in one series marked `otel.metric.overflow` [4]. If that
 series appears, a label is unbounded.
+
+**Create the series you know will exist.** A counter with labels has no series until its
+first `inc()`, so an error rate is missing where you expect 0. Prometheus advises to "export
+a default value such as `0`" for those [3]. Calling `REQUESTS.labels("GET", "/items", "5xx")`
+at startup is enough.
 
 ## Log, metric or trace
 
@@ -95,19 +102,19 @@ dropped without an error.
 exact if 0.3 is a boundary, and an estimate otherwise. prometheus_client's defaults jump
 from 0.25 to 0.5.
 
-**You cannot average percentiles.** Two replicas, one with 9000 fast requests and one with
-1000 slow ones:
+**You cannot average percentiles.** Two replicas, one with 9500 fast requests and one with
+500 slow ones:
 
 ```
-p99 replica A 0.060s, replica B 0.438s
-mean of the two p99s  : 0.249s
-true p99 of all 10000 : 0.324s
-p99 from merged buckets: 0.426s
+p99 replica A 0.059s, replica B 2.371s
+mean of the two p99s   : 1.215s
+true p99 of all 10000  : 2.064s
+p99 from merged buckets: 2.132s
 ```
 
 The mean of the two describes no request. Add the buckets and then take the quantile, as
-below. The result is still an estimate, off here because the bucket from 0.25 to 0.5 is
-wide, so more boundaries near the numbers you care about help.
+below. The result is still an estimate, as good as the bucket it falls in is narrow (here 1
+to 2.5), so put more boundaries near the numbers you care about.
 
 ```promql
 histogram_quantile(0.99, sum by (le) (rate(http_server_request_duration_seconds_bucket[5m])))
@@ -171,22 +178,47 @@ DURATION = Histogram("http_server_request_duration_seconds", "Request duration."
 IN_FLIGHT = Gauge("http_server_requests_in_flight", "Requests in progress.",
                   multiprocess_mode="livesum")
 
-@app.middleware("http")
-async def red_metrics(request, call_next):
-    started = time.perf_counter()
-    status = 500                      # an exception that escapes the handler
-    IN_FLIGHT.inc()
-    try:
-        response = await call_next(request)
-        status = response.status_code
-        return response
-    finally:
-        IN_FLIGHT.dec()
-        matched = request.scope.get("route")
-        route = matched.path if matched is not None else "unmatched"
-        REQUESTS.labels(request.method, route, f"{status // 100}xx").inc()
-        DURATION.labels(request.method, route).observe(time.perf_counter() - started)
+METHODS = {"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}
+
+class RedMetrics:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        started = time.perf_counter()
+        root = scope.get("root_path", "")
+        status = 500                  # an exception that escapes the handler
+
+        async def send_and_note(message):
+            nonlocal status
+            if message["type"] == "http.response.start":
+                status = message["status"]
+            await send(message)
+
+        IN_FLIGHT.inc()
+        try:
+            await self.app(scope, receive, send_and_note)
+        except Exception:
+            status = 500              # also when a stream breaks after a 200
+            raise
+        finally:
+            IN_FLIGHT.dec()
+            method = scope["method"] if scope["method"] in METHODS else "_OTHER"
+            matched = scope.get("route")
+            mount = scope.get("root_path", "").removeprefix(root)
+            route = mount + matched.path if matched is not None else "unmatched"
+            REQUESTS.labels(method, route, f"{status // 100}xx").inc()
+            DURATION.labels(method, route).observe(time.perf_counter() - started)
+
+app.add_middleware(RedMetrics)
 ```
+
+The duration runs until the last byte is sent. `@app.middleware("http")` gets control back
+when the response *starts*: for a stream that took 0.45 s it recorded 0.00 s, and it counts a
+stream that breaks halfway as a success. It also sees `/users/{u}` for a route in a mounted
+app, without the mount's prefix.
 
 **Several worker processes need multiprocess mode.** Each worker has its own counters, and a
 scrape reaches one worker at random. With three gunicorn workers and 30 requests, six

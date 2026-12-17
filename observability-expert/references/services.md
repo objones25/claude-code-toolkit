@@ -89,6 +89,10 @@ The `except` and `finally` matter. Without them a handler that raises leaves no 
 record, and its only traceback comes from the server, after the block has ended, without a
 request id. With them the server still logs its own copy of the traceback.
 
+For a streamed response this logs when the stream *starts*, so the duration is too short and
+a stream that breaks halfway is logged as a success. If you stream, write the middleware as a
+plain ASGI class, as in `service-metrics.md`.
+
 ContextVars work here because each request runs in its own asyncio task; a value set in
 the middleware is visible in the handler and invisible to concurrent requests. A sync
 (`def`) endpoint runs in Starlette's threadpool via `anyio.to_thread.run_sync`, which

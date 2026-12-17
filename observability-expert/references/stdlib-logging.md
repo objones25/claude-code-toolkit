@@ -258,6 +258,10 @@ thread does *not* survive the fork, so with a plain `QueueHandler` its records v
 `obslog` gives the child a new queue and listener. File handlers shared across processes
 interleave.
 
+`with Pool(...) as pool:` ends by calling `terminate()`, which kills the workers with records
+still in their queues: 3999 of 6000 arrived in one run. Call `pool.close()` and `pool.join()`
+before the block ends, or set `LOG_QUEUE=0` in the workers. Both delivered all 6000.
+
 The cookbook pattern: each worker gets a `QueueHandler`-only configuration pointing at a
 `multiprocessing.Queue`; one listener process owns the real handlers. Here the *stock*
 `QueueHandler.prepare()` behavior is correct (the record must be picklable to cross the

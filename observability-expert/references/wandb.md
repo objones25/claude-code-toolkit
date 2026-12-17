@@ -148,7 +148,8 @@ schedule) belong in `run.log`, not config.
 
 Secrets must not go in (rule LOG008): a run config is readable by everyone with project
 access and is returned by the public API. `start_run` replaces the value of secret-looking
-keys at any depth and logs a warning that names them. Before a direct `wandb.init` or a
+keys at any depth, including inside dataclasses, `argparse.Namespace` and OmegaConf
+containers, and logs a warning that names them. Before a direct `wandb.init` or a
 `run.config.update(...)`, call `obslog.wandb_run.redact_config` yourself.
 
 ## Logging metrics
@@ -316,7 +317,7 @@ Three shapes:
    It needs a server, SDK 0.19.9 or newer, and W&B Server 0.68 or newer if you host it
    yourself. The settings with `x_` are a public preview. This snippet follows the W&B docs
    and was **not run**; the setting names exist in 0.31.3. `start_run(settings=...)` passes
-   them through.
+   them through, and uses the mode set there.
 
 Keep each run object in the process that created it. Passing `step=` from several
 processes is where the SDK itself warns about data loss ("setting step in
