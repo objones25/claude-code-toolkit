@@ -175,6 +175,7 @@ error; name the exception with `{@link RangeError}` on the `@throws` line.
  *
  * @param image - Source image. Not modified.
  * @param width - Bounding box width in pixels. Must be positive.
+ * @param height - Bounding box height in pixels. Must be positive.
  * @param keepAspect - Preserve the aspect ratio. Defaults to true.
  * @returns A new image. The source is left untouched.
  * @throws {@link RangeError}
@@ -216,9 +217,12 @@ reference examples go stale less often than everyone else's.
 ```
 
 Lines starting with `# ` compile but are hidden from the rendered page. A
-doctest is compiled as an external crate with its own `main`, so it needs the
-`use` line, its inputs, and a `main` returning `Result` before `?` works;
-without them `cargo test --doc` fails with "cannot find function `resize`".
+doctest is compiled as an external crate, so it needs the `use` line and its
+inputs; without the `use` line `cargo test --doc` fails with "cannot find
+function `resize`". rustdoc wraps an example that has no `main` in one that
+returns `()`, where `?` does not compile. Either write a `main` that returns
+`Result`, as here, or end the example with a hidden `# Ok::<(), ResizeError>(())`
+line, which makes rustdoc generate a `Result`-returning wrapper.
 
 ### Go
 

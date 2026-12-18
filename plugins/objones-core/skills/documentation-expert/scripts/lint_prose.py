@@ -20,7 +20,7 @@ Usage:
 Exit codes:
     0  nothing at or above --fail-on (and always for --list-rules)
     1  at least one finding at or above --fail-on (default: error)
-    2  bad invocation, or only non-Markdown files given
+    2  bad invocation, an unreadable file, or only non-Markdown files given
 
 Markdown only: .rst, .adoc, .org, and .txt files are skipped with a note on
 stderr, because their heading and code syntax differs from Markdown's.
@@ -63,7 +63,7 @@ RULES = {
                 "Google style: link text"),
     "LINK003": ("warn", "Link text {text!r} points at two different targets",
                 "Google style: link text"),
-    "A11Y001": ("error", "Image has no alt text", "Google style: accessibility"),
+    "A11Y001": ("warn", "Image has empty alt text; right for a decorative image, otherwise describe it", "Google style: accessibility"),
     "A11Y002": ("warn", "Directional reference {word!r}; use 'preceding' or 'following'",
                 "Google style: accessibility"),
     "A11Y003": ("info", "Sentence is {n} words; keep sentences under 26",
@@ -175,7 +175,29 @@ DIRECTIONAL_RE = re.compile(
 # and these scripts promise to write nothing to disk.
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from verify_claims import blank_frontmatter, normalize_setext  # noqa: E402
+from verify_claims import (  # noqa: E402
+    blank_frontmatter,
+    closes_fence,
+    frontmatter_end,
+    normalize_setext,
+)
+
+# An ellipsis standing in for code: `foo(...)`, `[1, 2, ...]`, `{a: 1, ...}`.
+# A subscript such as `tuple[int, ...]` or `a[0, ...]` is real Python.
+ELISION_RE = re.compile(
+    r"\((?:[^()]*,)?\s*(?:\.{3}|\u2026)\s*\)"
+    r"|(?<![\w\])])\[[^\[\]]*,\s*(?:\.{3}|\u2026)\s*\]"
+    r"|\{[^{}]*,\s*(?:\.{3}|\u2026)\s*\}"
+)
+# `f(...)` is syntax here: C and C++ varargs, PHP first-class callables.
+ELLIPSIS_CALL_LANGS = {"c", "h", "cpp", "c++", "cc", "cxx", "hpp", "objc", "php"}
+# String literals are text, so `"f(...)"` inside one is not elided code.
+STRING_RE = re.compile(r'"(?:[^"\\\n]|\\.)*"' + r"|'(?:[^'\\\n]|\\.)*'")
+# Output and plain-text blocks quote what a program printed, which may contain `(...)`.
+NOT_CODE_LANGS = {"", "text", "txt", "plaintext", "console", "output", "log", "terminal",
+                  "shell-session", "pycon", "math", "markdown", "md"}
+# pydantic and FastAPI spell "required" as `Field(...)`.
+REQUIRED_MARKER_RE = re.compile(r"\b(?:Field|Query|Path|Body|Header|Cookie|Form|File)\(\s*\.{3}")
 
 
 @dataclass
@@ -206,17 +228,22 @@ def parse(text: str):
     for i, line in enumerate(text.splitlines(), 1):
         fm = FENCE_RE.match(line)
         if fm and not in_fence:
-            in_fence, marker, lang = True, fm.group(2)[0] * 3, fm.group(3).lower()
+            in_fence, marker, lang = True, fm.group(2), fm.group(3).lower()
             yield i, line, False, lang
             continue
-        if in_fence and line.strip().startswith(marker) and set(line.strip()) <= set(marker):
+        if in_fence and closes_fence(line, marker):
             in_fence = False
             yield i, line, False, ""
             continue
         yield i, line, in_fence, lang if in_fence else ""
 
 
-def check_structure(text: str, out: list[Finding]) -> None:
+def has_frontmatter_title(text: str) -> bool:
+    frontmatter = text.splitlines()[:frontmatter_end(text)]
+    return any(re.match(r"title\s*:\s*\S", ln) for ln in frontmatter)
+
+
+def check_structure(text: str, out: list[Finding], *, titled: bool) -> None:
     headings: list[tuple[int, int, str]] = []
     content_after: dict[int, bool] = {}
     last_heading_line = None
@@ -239,7 +266,8 @@ def check_structure(text: str, out: list[Finding]) -> None:
     prose = "\n".join(strip_code(ln) for _, ln, in_fence, _ in parse(text) if not in_fence)
     html_h1 = len(re.findall(r"<h1[\s>]", prose, re.I))
     total_h1 = len(h1s) + html_h1
-    if total_h1 != 1:
+    # Docs sites render the frontmatter title as the page's h1.
+    if total_h1 != 1 and not (titled and total_h1 == 0):
         emit(out, "DOC001", h1s[1][0] if len(h1s) > 1 else 1, n=total_h1)
 
     prev_level = None
@@ -274,17 +302,19 @@ def check_code(text: str, out: list[Finding]) -> None:
     for i, line in enumerate(text.splitlines(), 1):
         fm = FENCE_RE.match(line)
         if fm and not in_fence:
-            in_fence, marker = True, fm.group(2)[0] * 3
+            in_fence, marker = True, fm.group(2)
             lang, fence_line = fm.group(3).lower(), i
             if not lang:
                 emit(out, "CODE001", i, line.strip())
             continue
         if in_fence:
-            if line.strip().startswith(marker) and set(line.strip()) <= set(marker):
+            if closes_fence(line, marker):
                 in_fence = False
                 continue
             stripped = line.strip()
-            if stripped in {"...", "…"} or stripped.endswith(("  ...", " …")):
+            elided = (lang not in ELLIPSIS_CALL_LANGS | NOT_CODE_LANGS and ELISION_RE.search(STRING_RE.sub('""', stripped))
+                      and not REQUIRED_MARKER_RE.search(stripped))
+            if elided or stripped in {"...", "…"} or stripped.endswith(("  ...", " …")):
                 emit(out, "CODE002", i, stripped)
             if len(line.rstrip()) > 80:
                 emit(out, "CODE003", i, stripped[:60], n=len(line.rstrip()))
@@ -292,6 +322,7 @@ def check_code(text: str, out: list[Finding]) -> None:
 
 def check_links(text: str, out: list[Finding]) -> None:
     text_to_targets: dict[str, set[str]] = {}
+    clash_line: dict[str, int] = {}
     for lineno, line, in_fence, _ in parse(text):
         if in_fence:
             continue
@@ -307,10 +338,12 @@ def check_links(text: str, out: list[Finding]) -> None:
             elif plain.startswith(("http://", "https://", "www.")):
                 emit(out, "LINK002", lineno, m.group(0))
             if plain and plain not in VAGUE_LINK_TEXT:
-                text_to_targets.setdefault(plain, set()).add(target)
-    for label, targets in text_to_targets.items():
-        if len(targets) > 1:
-            emit(out, "LINK003", 1, ", ".join(sorted(targets))[:100], text=label)
+                targets = text_to_targets.setdefault(plain, set())
+                targets.add(target)
+                if len(targets) == 2:
+                    clash_line.setdefault(plain, lineno)
+    for label, lineno in clash_line.items():
+        emit(out, "LINK003", lineno, ", ".join(sorted(text_to_targets[label]))[:100], text=label)
 
 
 def check_prose(text: str, out: list[Finding]) -> None:
@@ -435,10 +468,10 @@ def check_readme(text: str, out: list[Finding]) -> None:
 def lint(path: Path, readme_checks: bool | None = None) -> list[Finding]:
     # Setext headings become ATX first so line numbers stay stable (the rewrite
     # replaces the title line and drops the underline, keeping earlier lines put).
-    text = normalize_setext(blank_frontmatter(
-        path.read_text(encoding="utf-8", errors="replace")))
+    raw = path.read_text(encoding="utf-8", errors="replace")
+    text = normalize_setext(blank_frontmatter(raw))
     out: list[Finding] = []
-    check_structure(text, out)
+    check_structure(text, out, titled=has_frontmatter_title(raw))
     check_code(text, out)
     check_links(text, out)
     check_prose(text, out)
@@ -508,7 +541,12 @@ def main(argv: list[str] | None = None) -> int:
             print(f"note: skipped {path}: lint_prose.py reads Markdown only", file=sys.stderr)
             continue
         checked += 1
-        findings = [f for f in lint(path, True if args.readme else None) if f.rule not in disabled]
+        try:
+            found = lint(path, True if args.readme else None)
+        except OSError as exc:
+            print(f"error: cannot read {path}: {exc.strerror}", file=sys.stderr)
+            return 2
+        findings = [f for f in found if f.rule not in disabled]
         if any(SEVERITIES.index(f.severity) >= fail_floor for f in findings):
             failed = True
         if args.json:

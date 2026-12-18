@@ -280,9 +280,12 @@ def scan(root: Path) -> dict:
     surface = python_surface(repo) or js_surface(repo)
     envs = source_env_vars(repo)
 
+    # `widgetkit.build_widget` and `widgetkit.core.build_widget` document the
+    # name; `photo.build_widget` is some other object's attribute.
     undocumented_names = [
         s for s in surface
-        if not re.search(rf"(?<![\w.]){re.escape(s['name'])}(?![\w])", corpus)
+        if not re.search(rf"(?:(?<![\w.])|\b{re.escape(s['module'])}\.(?:\w+\.)*)"
+                         rf"{re.escape(s['name'])}(?!\w)", corpus)
     ]
     undocumented_envs = {k: v for k, v in envs.items()
                          if not re.search(rf"\b{re.escape(k)}\b", corpus)}
@@ -374,6 +377,10 @@ def render(data: dict) -> str:
     out.append(f"## Gaps  (public surface: {data['public_surface_count']} names)")
     gaps = data["gaps"]
     any_gap = False
+    if not data["public_surface_count"]:
+        out.append("- public names: none found, so this scan cannot say which are undocumented. It reads "
+                   "a Python package under the root, src/ or lib/, or the built entry file in package.json; "
+                   "for anything else, read the entry file by hand.")
     for label, key in [
         ("Public names no document mentions", "undocumented_public_names"),
         ("Environment variables the source reads but no document explains", "undocumented_env_vars"),
@@ -390,7 +397,8 @@ def render(data: dict) -> str:
         if len(items) > 30:
             out.append(f"    ... and {len(items) - 30} more")
     if not any_gap:
-        out.append("- none: every public name, env var, and entrypoint appears in some document")
+        checked = "public name, env var" if data["public_surface_count"] else "env var"
+        out.append(f"- none: every {checked}, entrypoint and npm script found appears in some document")
     out.append("")
     out.append("A gap is a candidate, not an obligation. Some names are public by "
                "accident and some scripts are internal. Decide, then say why in the plan.")

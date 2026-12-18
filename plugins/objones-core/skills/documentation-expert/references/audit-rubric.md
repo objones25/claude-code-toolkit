@@ -170,12 +170,11 @@ WARN  L21   TONE001  'simple' judges the reader's experience; state the step cou
 WARN  L38   CODE001  Fenced code block has no language tag
 ```
 
-The first two are where judgement starts rather than ends: click's README
-has no install or license section, so a maintainer may reasonably decline
-them.
-
-Each of those is a specific edit rather than a judgement, which is the point:
-the maintainer can act on all four without agreeing with your taste.
+Each finding names a rule, a line and an edit, so the maintainer can act on
+it without agreeing with your taste. Whether to act is still a judgement for
+the first two: click's README has no install or license section, so a
+maintainer may reasonably decline them. The last two are edits nobody needs to
+debate.
 
 ## Sources
 

@@ -150,9 +150,56 @@ FOREIGN_TOOLS = {
     "jupyter", "ipython",
 }
 
+def _words(text: str) -> set[str]:
+    return set(text.split())
+
+
+# Subcommands each package manager provides itself, so `npm audit` is not a claim
+# about package.json. Read on 2026-12-17 from npm 11.10.1 (lib/utils/cmd-list.js),
+# the Yarn Classic command index plus the Yarn 4 CLI reference, and pnpm.io's CLI
+# pages. `test`, `start`, `stop` and `restart` are left out: they run scripts.
+PACKAGE_MANAGER_BUILTINS = {
+    "npm": _words("""
+        access add add-user adduser audit author bugs c cache ci cit clean-install
+        clean-install-test completion config create ddp dedupe deprecate diff dist-tag
+        dist-tags docs doctor edit exec explain explore find find-dupes fund get help
+        help-search home i ic in info init ins install install-ci-test install-clean
+        install-test issues it la link list ll ln login logout ls org outdated owner
+        pack ping pkg prefix profile prune publish query r rb rebuild remove repo rm
+        root run run-script s sbom se search set show shrinkwrap star stars team token
+        trust un undeprecate uninstall unlink unpublish unstar up update upgrade v
+        version view whoami why x
+    """),
+    "yarn": _words("""
+        access add audit autoclean bin cache check config constraints create dedupe dlx
+        exec explain generate-lock-entry global help import info init install licenses
+        link list lockfile login logout node npm outdated owner pack patch patch-commit
+        plugin policies prune publish rebuild remove run search set stage tag team
+        unlink unplug up upgrade upgrade-interactive version versions why workspace
+        workspaces
+    """),
+    "pnpm": _words("""
+        access add approve-builds audit bin bugs cache cat-file cat-index change ci
+        clean config create dedupe deploy deprecate dist-tag dlx docs doctor edit env
+        exec fetch find-hash fund help i ignored-builds import init install install-test
+        it lane licenses link list ln login logout ls outdated owner pack pack-app patch
+        patch-commit patch-remove peers ping pkg pm prefix profile prune publish purge
+        rb rebuild recursive remove repo rm root run runtime sbom search self-update
+        set-script setup stage star store tasks team token un uninstall unlink unpublish
+        up update upgrade version view whoami why with
+    """),
+}
+# pnpm runs a script with one of these names in preference to its own command.
+PNPM_SCRIPT_FIRST = {"clean", "purge", "setup", "deploy", "rebuild", "rb", "tasks"}
+
 FENCE_RE = re.compile(r"^(\s*)(`{3,}|~{3,})\s*([^\s`]*)")
 LINK_RE = re.compile(r"(!?)\[([^\]\n]*)\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
-REFDEF_RE = re.compile(r"^\s{0,3}\[([^\]]+)\]:\s*<?(\S+)>?")
+# `[^1]: text` is a GitHub footnote, not a link definition.
+REFDEF_RE = re.compile(r"^\s{0,3}\[(?!\^)([^\]]+)\]:\s*<?(\S+)>?")
+HTML_LINK_RE = re.compile(r"""<(?:a|img)\s(?:[^>]*?\s)?(?:href|src)\s*=\s*["']([^"'\n]+)["']""", re.IGNORECASE)
+HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
+# `DEBUG=1 NAME='a b' ` in front of a command.
+ENV_PREFIX_RE = re.compile(r"""^(?:[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|[^\s"'])*\s+)+""")
 CODESPAN_RE = re.compile(r"`([^`\n]+)`")
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 ENVVAR_RE = re.compile(r"\b([A-Z][A-Z0-9_]{2,})\b")
@@ -427,6 +474,16 @@ def blank_frontmatter(text: str) -> str:
     return "\n".join([""] * end + lines[end:])
 
 
+def closes_fence(line: str, opener: str) -> bool:
+    """Whether `line` ends the fence that `opener` started.
+
+    CommonMark: the same character, at least as many of them, and nothing else.
+    A shorter fence inside a longer one is content.
+    """
+    run = line.strip()
+    return len(run) >= len(opener) and set(run) == {opener[0]}
+
+
 def normalize_setext(text: str) -> str:
     """Rewrite setext headings as ATX so one heading regex handles both.
 
@@ -444,8 +501,8 @@ def normalize_setext(text: str) -> str:
     for i, line in enumerate(lines[start:], start):
         fm = FENCE_RE.match(line)
         if fm and not in_fence:
-            in_fence, marker = True, fm.group(2)[0] * 3
-        elif in_fence and line.strip().startswith(marker):
+            in_fence, marker = True, fm.group(2)
+        elif in_fence and closes_fence(line, marker):
             in_fence = False
         if (not in_fence and out and re.fullmatch(r"\s*(=+|-+)\s*", line)
                 and out[-1].strip()
@@ -461,12 +518,22 @@ def normalize_setext(text: str) -> str:
     return "\n".join(out)
 
 
+def _slug_keeps(ch: str) -> bool:
+    category = unicodedata.category(ch)
+    if ch in "- " or category[0] in "LM" or category in {"Nd", "Nl", "Pc"}:
+        return True
+    # Circled, squared and similar Latin letters are symbols that count as alphabetic.
+    cp = ord(ch)
+    return (0x24B6 <= cp <= 0x24E9 or 0x1F130 <= cp <= 0x1F149
+            or 0x1F150 <= cp <= 0x1F169 or 0x1F170 <= cp <= 0x1F189)
+
+
 def slugify(heading: str) -> str:
-    """GitHub's heading-anchor algorithm (github-slugger 2.x).
+    """GitHub's heading-anchor algorithm (github-slugger 2.0.0).
 
     GitHub lowercases the rendered heading text, deletes every character that
-    is not a letter, mark, number, connector punctuation (`_`), hyphen, or
-    space, then turns each space into a hyphen. It does not collapse runs:
+    is not a letter, mark, decimal or letter number, connector punctuation
+    (`_`), hyphen, or space, then turns each space into a hyphen. It does not collapse runs:
     "Install & configure" is `install--configure`, and "my_var option" keeps
     its underscore as `my_var-option`.
     """
@@ -476,11 +543,7 @@ def slugify(heading: str) -> str:
     # (`_private` stays `_private`), so only strip `*` and `~` markers here.
     text = re.sub(r"[*~]+", "", text)
     text = text.strip().lower()
-    kept = "".join(
-        ch for ch in text
-        if ch in "- " or unicodedata.category(ch)[0] in "LMN" or unicodedata.category(ch) == "Pc"
-    )
-    return kept.replace(" ", "-")
+    return "".join(ch for ch in text if _slug_keeps(ch)).replace(" ", "-")
 
 
 def heading_slugs(markdown: str) -> set[str]:
@@ -497,20 +560,23 @@ def heading_slugs(markdown: str) -> set[str]:
     for line in markdown.splitlines():
         fm = FENCE_RE.match(line)
         if fm:
-            marker = fm.group(2)
             if not in_fence:
-                in_fence, fence_marker = True, marker[0] * 3
-            elif line.strip().startswith(fence_marker):
+                in_fence, fence_marker = True, fm.group(2)
+            elif closes_fence(line, fence_marker):
                 in_fence = False
             continue
         if in_fence:
             continue
         hm = HEADING_RE.match(line)
         if hm:
-            base = slugify(hm.group(2))
-            n = seen.get(base, 0)
-            seen[base] = n + 1
-            slugs.add(base if n == 0 else f"{base}-{n}")
+            base = slug = slugify(hm.group(2))
+            # Count up until the slug is free: a literal "Setup 1" heading can
+            # already hold the slug the second "Setup" would get.
+            while slug in seen:
+                seen[base] += 1
+                slug = f"{base}-{seen[base]}"
+            seen[slug] = 0
+            slugs.add(slug)
     return slugs
 
 
@@ -534,13 +600,13 @@ def split_doc(text: str) -> tuple[list[tuple[int, str]], list[Block]]:
         fm = FENCE_RE.match(line)
         if fm and not in_fence:
             in_fence = True
-            marker = fm.group(2)[0] * len(fm.group(2))
+            marker = fm.group(2)
             lang = fm.group(3).lower().split(",")[0].strip()
             start = i
             buf = []
             continue
         if in_fence:
-            if line.strip().startswith(marker[0] * 3) and set(line.strip()) <= {marker[0]}:
+            if closes_fence(line, marker):
                 blocks.append(Block(lang=lang, line=start, body="\n".join(buf)))
                 in_fence = False
                 continue
@@ -554,7 +620,7 @@ def split_doc(text: str) -> tuple[list[tuple[int, str]], list[Block]]:
 
 def resolve_path(repo: Repo, doc_dir: Path, target: str) -> tuple[str, str]:
     """Return (verdict, evidence) for a filesystem path claim."""
-    cleaned = target.split("#", 1)[0].split("?", 1)[0].strip()
+    cleaned = unquote(target.split("#", 1)[0].split("?", 1)[0].strip())
     if not cleaned:
         return "skipped", "fragment only"
     candidates = []
@@ -580,6 +646,15 @@ def resolve_path(repo: Repo, doc_dir: Path, target: str) -> tuple[str, str]:
     return "missing", f"no such path under {repo.root.name}/"
 
 
+def html_targets(prose: list[tuple[int, str]]) -> list[tuple[int, str]]:
+    """(line, target) of each <a href> and <img src> outside code and comments."""
+    by_line = dict(prose)
+    # Fenced lines are blanked, not dropped, so an offset still gives the line.
+    text = "\n".join(CODESPAN_RE.sub("", by_line.get(i, "")) for i in range(1, max(by_line, default=0) + 1))
+    text = HTML_COMMENT_RE.sub(lambda m: "\n" * m.group(0).count("\n"), text)
+    return [(text.count("\n", 0, m.start(1)) + 1, m.group(1).strip()) for m in HTML_LINK_RE.finditer(text)]
+
+
 def check_links(repo: Repo, doc: Path, text: str, prose: list[tuple[int, str]]) -> list[Claim]:
     claims: list[Claim] = []
     own_slugs = heading_slugs(text)
@@ -594,6 +669,7 @@ def check_links(repo: Repo, doc: Path, text: str, prose: list[tuple[int, str]]) 
             targets.append((lineno, m.group(3), m.group(2)))
     for lineno, (_, url) in ((v[0], (k, v[1])) for k, v in refdefs.items()):
         targets.append((lineno, url, ""))
+    targets += [(lineno, url, "") for lineno, url in html_targets(prose)]
 
     for lineno, target, label in targets:
         # URI schemes are case-insensitive (RFC 3986 section 3.1).
@@ -611,6 +687,10 @@ def check_links(repo: Repo, doc: Path, text: str, prose: list[tuple[int, str]]) 
                 claims.append(Claim("anchor", target, lineno, "missing", "no heading with that slug in this doc"))
             continue
         verdict, evidence = resolve_path(repo, doc.parent, target)
+        if verdict == "moved":
+            # The link 404s wherever the file went, so it fails; the evidence
+            # names the candidate.
+            verdict = "missing"
         claims.append(Claim("link", target, lineno, verdict, evidence))
         if verdict == "verified" and "#" in target:
             frag = unquote(target.split("#", 1)[1]).lower()
@@ -704,9 +784,28 @@ def make_target(args: list[str]) -> str:
     return ""
 
 
+def join_continuations(lines: list[str], prompted: bool) -> list[tuple[int, str]]:
+    """(offset of the first line, command) with backslash-continued lines joined."""
+    joined: list[tuple[int, str]] = []
+    continuing = False
+    for offset, raw in enumerate(lines, 1):
+        line = raw.strip()
+        if continuing:
+            if prompted:
+                line = re.sub(r"^>\s+", "", line)
+            first, head = joined[-1]
+            joined[-1] = (first, f"{head[:-1].rstrip()} {line}")
+        else:
+            joined.append((offset, line))
+        # A comment does not continue, whatever it ends with.
+        continuing = line.endswith("\\") and not joined[-1][1].startswith("#")
+    return joined
+
+
 def check_commands(repo: Repo, blocks: list[Block]) -> list[Claim]:
     claims: list[Claim] = []
     seen: set[str] = set()
+    seen_lines: set[str] = set()
     for b in blocks:
         if b.lang not in SHELL_LANGS:
             continue
@@ -715,8 +814,7 @@ def check_commands(repo: Repo, blocks: list[Block]) -> list[Claim]:
         # program output, not commands. Checking them produces pure noise.
         # A leading `#` is a comment in an unprompted block, not a root prompt.
         prompted = any(re.match(r"^\s*[$>]\s+\S", ln) for ln in raw_lines)
-        for offset, raw in enumerate(raw_lines, 1):
-            line = raw.strip()
+        for offset, line in join_continuations(raw_lines, prompted):
             lineno = b.line + offset
             if not line:
                 continue
@@ -728,7 +826,18 @@ def check_commands(repo: Repo, blocks: list[Block]) -> list[Claim]:
                 continue
             # A command starts with a bare program name. Anything else in a
             # fence -- "Your name: Click", "3 passed in 0.2s" -- is output.
-            if not re.match(r"^[a-zA-Z_][\w./-]*(\s|$)", line):
+            # `DEBUG=1 widgetkit ...` runs widgetkit. Strip the assignments only
+            # when a known program follows: output such as `h=1e-08  step 2.7`
+            # also starts with one.
+            unprefixed = ENV_PREFIX_RE.sub("", line)
+            if unprefixed != line:
+                head = unprefixed.split()[0] if unprefixed.split() else ""
+                known = (head in repo.entrypoints or head == repo.package_name
+                         or head in FOREIGN_TOOLS or head.startswith(("./", "../")))
+                if not known:
+                    continue
+                line = unprefixed
+            if not re.match(r"^(?:\.{1,2}/)*[a-zA-Z_][\w./-]*(\s|$)", line):
                 continue
             tokens = line.split()
             if not tokens:
@@ -751,19 +860,41 @@ def check_commands(repo: Repo, blocks: list[Block]) -> list[Claim]:
                 continue
             if prog in SHELL_BUILTINS:
                 continue
+            if prog.startswith(("./", "../")):
+                if line in seen_lines:
+                    continue
+                seen_lines.add(line)
+                verdict, evidence = resolve_path(repo, repo.root, prog)
+                if verdict == "missing":
+                    # It may be a build product, such as `./widgetkit` after `go build`.
+                    verdict = "unresolved"
+                    evidence = "not in the repo; if a build step creates it, the doc must say so first"
+                claims.append(Claim("command", prog, lineno, verdict, evidence))
+                continue
             # Commands are lowercase by convention, and a colon in the first
             # two tokens means the line is labelled output ("Your name: Click").
             if prog != prog.lower() or any(t.endswith(":") for t in tokens[:2]):
                 continue
-            key = " ".join(tokens[:3])
-            if key in seen:
+            if line in seen_lines:
                 continue
+            seen_lines.add(line)
+            key = " ".join(tokens[:3])
+            # One claim per command, judged on its first three words. A project
+            # command that repeats them still has its flags checked.
+            repeat = key in seen
             seen.add(key)
+            own_command = prog in repo.entrypoints or prog == repo.package_name
+            if repeat and not own_command:
+                continue
 
-            if prog in {"npm", "pnpm", "yarn"} and len(tokens) >= 2:
-                sub = tokens[2] if (tokens[1] == "run" and len(tokens) > 2) else tokens[1]
-                if tokens[1] in {"install", "i", "add", "ci", "publish", "init", "exec", "create"}:
-                    claims.append(Claim("command", key, lineno, "skipped", "package registry operation"))
+            if prog in PACKAGE_MANAGER_BUILTINS and len(tokens) >= 2:
+                runs_script = tokens[1] == "run" and len(tokens) > 2
+                sub = tokens[2] if runs_script else tokens[1]
+                script_wins = prog == "pnpm" and sub in PNPM_SCRIPT_FIRST and sub in repo.npm_scripts
+                if not runs_script and sub.startswith("-"):
+                    claims.append(Claim("command", key, lineno, "skipped", f"{prog} option; not resolved"))
+                elif not runs_script and sub in PACKAGE_MANAGER_BUILTINS[prog] and not script_wins:
+                    claims.append(Claim("command", key, lineno, "skipped", f"built-in {prog} command"))
                 elif sub in repo.npm_scripts:
                     claims.append(Claim("command", key, lineno, "verified", f"package.json scripts.{sub}"))
                 else:
@@ -807,8 +938,9 @@ def check_commands(repo: Repo, blocks: list[Block]) -> list[Claim]:
                                         f"module {mod} is not in this repo; confirm it is a tool the reader installs"))
                 continue
 
-            if prog in repo.entrypoints or prog == repo.package_name:
-                claims.append(Claim("command", key, lineno, "verified", "declared entrypoint"))
+            if own_command:
+                if not repeat:
+                    claims.append(Claim("command", key, lineno, "verified", "declared entrypoint"))
                 for flag in dict.fromkeys(FLAG_RE.findall(line)):
                     # Whole-token match: `--dry` must not verify against `--dry-run`.
                     hits = repo.grep_re(rf"(?<![\w-]){re.escape(flag)}(?![\w-])")
@@ -961,12 +1093,17 @@ def check_js_blocks(repo: Repo, blocks: list[Block]) -> list[Claim]:
                     # export function|const|let|class|type|interface|enum NAME
                     repo.grep_re(rf"\bexport\s+(?:default\s+)?(?:async\s+)?"
                                  rf"(?:function\*?|const|let|var|class|type|interface|enum)\s+{esc}\b")
-                    # export {NAME}, export {x, NAME as y} -- these blocks wrap
-                    # across lines in real source, so match on file text.
-                    or repo.grep_multiline(rf"\bexport\s*\{{[^}}]*\b{esc}\b[^}}]*\}}")
+                    # export {NAME}, export {x as NAME}, but not {NAME as x},
+                    # which exports x. These blocks wrap across lines in real
+                    # source, so match on file text.
+                    or repo.grep_multiline(
+                        rf"\bexport\s*(?:type\s*)?\{{(?:[^}}]*(?:[,\n]|\*/))?\s*(?:type\s+)?"
+                        rf"(?:[\w$]+\s+as\s+)?{esc}\s*(?=[,}}]|//|/\*)")
                     # CommonJS
                     or repo.grep_re(rf"\bexports\.{esc}\s*=")
-                    or repo.grep_re(rf"\bmodule\.exports\s*=\s*\{{[^}}]*\b{esc}\b")
+                    # The key is the public name: {NAME}, {NAME: x}, {NAME() {}}.
+                    or repo.grep_re(rf"\bmodule\.exports\s*=\s*\{{(?:[^}}]*,)?\s*(?:(?:get|async)\s+)?"
+                                    rf"[\"']?{esc}[\"']?\s*(?:[,:(}}]|$)")
                 )
                 if hits:
                     claims.append(Claim("symbol", f"{mod}:{name}", lineno, "verified", hits[0]))
@@ -1058,15 +1195,19 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     root = Path(args.repo).resolve() if args.repo else find_repo_root(doc_paths[0].resolve())
-    if not root.is_dir():
-        print(f"error: repo root {root} is not a directory", file=sys.stderr)
+    if not root.is_dir() or not os.access(root, os.R_OK | os.X_OK):
+        print(f"error: repo root {root} is not a readable directory", file=sys.stderr)
         return 2
 
     repo = Repo.build(root)
     payload = []
     worst = False
     for d in doc_paths:
-        claims = verify(d, repo)
+        try:
+            claims = verify(d, repo)
+        except OSError as exc:
+            print(f"error: cannot read {exc.filename or d}: {exc.strerror}", file=sys.stderr)
+            return 2
         if any(c.severity in fail_on for c in claims):
             worst = True
         if args.json:

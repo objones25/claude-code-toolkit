@@ -3,7 +3,7 @@ name: documentation-expert
 description: "Write, audit and fix codebase documentation grounded in the source: READMEs, CONTRIBUTING guides, API reference, docstrings, docs sites. Use when the user asks to write, improve, review or fix any of these, mentions stale docs, doc drift, undocumented functions or onboarding that fails, and before writing any docs for a codebase, however small. Not for changelogs, ADRs, RFCs, runbooks, marketing copy or prose unrelated to a codebase."
 license: Apache-2.0
 metadata:
-  version: "1.1.3"
+  version: "1.2.0"
   test-command: "python3 scripts/test_scripts.py"
 ---
 
@@ -57,7 +57,7 @@ variables, entrypoints, and scripts that no document mentions.
 Then read:
 
 - The manifest, in full. It is the source of truth for the package name, the
-  any entrypoints it declares, the supported runtime versions, and the dependencies.
+  entrypoints it declares, the supported runtime versions, and the dependencies.
 - The package's public entry file (`__init__.py`, `index.ts`, `lib.rs`).
 - The integration and end-to-end tests, plus anything in `examples/`. These are
   the best available record of what users actually do with the project, and
@@ -219,7 +219,7 @@ quoting it anywhere.
 ## Script reference
 
 All three are stdlib-only, make no network calls, and write nothing to disk.
-`scripts/test_scripts.py`: 40 passed on each of Python 3.10, 3.11, 3.12, 3.13, 3.14 and 3.15 (2026-11-15, macOS arm64, Apple Silicon); results by date are in `CHANGELOG.md`. Run them with
+`scripts/test_scripts.py`: 71 passed on each of Python 3.10, 3.11, 3.12, 3.13, 3.14 and 3.15 (2026-12-17, macOS arm64, Apple Silicon); results by date are in `CHANGELOG.md`. Run them with
 `python3 -I` when the repository is untrusted.
 
 | Script | Arguments | Exit codes |
@@ -233,13 +233,15 @@ All three are stdlib-only, make no network calls, and write nothing to disk.
 `lint_prose.py` only hides findings in text output; it does not change the exit
 code.
 
-Three things the verifier cannot know. A path mentioned only as an illustration
+Four things the verifier cannot know. A path mentioned only as an illustration
 (`__init__.py` in a sentence about entry files) is reported as missing, because
 from the tool's side it is indistinguishable from a broken reference. A file the
 reader is told to create in a tutorial is reported as `unresolved` rather than
 missing, which is a prompt to check that the document actually told them to
 create it. And a flag or variable that resolves is only known to appear in the
-source as a whole token, not to be parsed by the program. Read the ledger and
+source as a whole token, not to be parsed by the program. A JavaScript import
+is verified when any file in the repository exports that name, not only the
+module it names. Read the ledger and
 filter it before quoting it in a report.
 
 ## Sources
