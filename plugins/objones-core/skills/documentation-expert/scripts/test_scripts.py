@@ -354,6 +354,189 @@ class VerifyClaims(unittest.TestCase):
         self.assertIn("pytest --size 2", cmds)
         self.assertNotEqual(cmds["pytest --size 2"], "verified", cmds)
 
+    def commands(self, body: str) -> dict[str, str]:
+        doc = write(self.root, "README.md", "# W\n\n```bash\n" + body + "```\n")
+        return {c["value"]: c["verdict"] for c in ledger(self.root, doc)
+                if c["kind"] in ("command", "flag", "path")}
+
+    def links(self, text: str) -> dict[str, str]:
+        doc = write(self.root, "README.md", text)
+        return {c["value"]: c["verdict"] for c in ledger(self.root, doc) if c["kind"] in ("link", "anchor")}
+
+    def test_footnote_definition_is_not_a_link(self):
+        claims = self.links("# W\n\nFast.[^1] See [g].\n\n[^1]: Measured on a laptop.\n[g]: docs/gone.md\n")
+        self.assertEqual(claims, {"docs/gone.md": "missing"})
+
+    def test_percent_encoded_link_resolves(self):
+        write(self.root, "docs/my file.md", "# F\n\n## Part\n\nText.\n")
+        claims = self.links("# W\n\n[a](docs/my%20file.md#part) [b](docs/no%20file.md)\n")
+        self.assertEqual(claims.get("docs/my%20file.md#part"), "verified", claims)
+        self.assertEqual(claims.get("docs/no%20file.md"), "missing", claims)
+
+    def test_link_to_wrong_directory_fails_and_names_the_other_file(self):
+        doc = write(self.root, "README.md", "# W\n\nSee [guide](manual/guide.md).\n")
+        res = run(VERIFY, str(doc), "--repo", str(self.root))
+        self.assertEqual(res.returncode, 1, res.stdout)
+        self.assertIn("found docs/guide.md", res.stdout)
+
+    def test_moved_path_in_a_code_span_is_still_only_a_warning(self):
+        doc = write(self.root, "README.md", "# W\n\nEdit `cli.py`.\n")
+        res = run(VERIFY, str(doc), "--repo", str(self.root))
+        self.assertEqual(res.returncode, 0, res.stdout)
+        self.assertIn("WARN", res.stdout)
+
+    def test_html_links_and_images_are_checked(self):
+        doc = write(self.root, "README.md", """
+            # W
+
+            <img alt="logo"
+                 src="docs/gone.png">
+            <a href='docs/guide.md#nope'>guide</a> <a href="https://example.com">site</a>
+
+            <!-- <img src="docs/commented.png"> -->
+            Write `<img src="docs/sample.png">` for images.
+
+            ```html
+            <img src="docs/fenced.png">
+            ```
+            <img src="docs/last.png">
+        """)
+        claims = {(c["kind"], c["value"], c["line"]): c["verdict"] for c in ledger(self.root, doc)}
+        self.assertEqual(claims, {
+            ("link", "docs/gone.png", 4): "missing",
+            ("link", "docs/guide.md#nope", 5): "verified",
+            ("anchor", "docs/guide.md#nope", 5): "missing",
+            ("link", "https://example.com", 5): "external",
+            ("link", "docs/last.png", 13): "missing",
+        })
+
+    def test_dot_slash_commands_are_checked(self):
+        write(self.root, "scripts/setup.sh", "echo hi\n")
+        cmds = self.commands("./scripts/setup.sh --all\n./scripts/nope.sh\n")
+        self.assertEqual(cmds, {"./scripts/setup.sh": "verified", "./scripts/nope.sh": "unresolved"})
+
+    def test_flags_are_checked_when_commands_share_their_first_words(self):
+        cmds = self.commands("widgetkit build x --size 1\nwidgetkit build x --bogus\n")
+        self.assertEqual(cmds.get("--size"), "verified", cmds)
+        self.assertEqual(cmds.get("--bogus"), "missing", cmds)
+
+    def test_environment_prefix_does_not_hide_flags(self):
+        cmds = self.commands("DEBUG=1 NAME='a b' widgetkit --bogus\n")
+        self.assertEqual(cmds.get("--bogus"), "missing", cmds)
+
+    def test_assignment_in_program_output_does_not_make_a_command(self):
+        cmds = self.commands("h=1e-08  complex step 2.7e+00\nresult=None created at x.py:1> took 0.4 s\n")
+        self.assertEqual(cmds, {})
+
+    def test_continued_lines_are_one_command(self):
+        cmds = self.commands("widgetkit \\\n  --size 2\\\n  --bogus 3\n")
+        self.assertEqual(cmds.get("--size"), "verified", cmds)
+        self.assertEqual(cmds.get("--bogus"), "missing", cmds)
+
+    def test_command_claims_carry_the_line_the_command_starts_on(self):
+        doc = write(self.root, "README.md", "# W\n\n```bash\nls\nwidgetkit \\\n  --bogus\n```\n")
+        lines = {c["value"]: c["line"] for c in ledger(self.root, doc)}
+        self.assertEqual((lines.get("ls"), lines.get("--bogus")), (4, 5), lines)
+
+    def test_continued_lines_in_a_transcript_are_one_command(self):
+        cmds = self.commands("$ widgetkit \\\n> --bogus 3\nsome output --fake\n")
+        self.assertEqual(cmds.get("--bogus"), "missing", cmds)
+        self.assertNotIn("--fake", cmds)
+
+    def test_package_manager_builtins_are_not_missing_scripts(self):
+        write(self.root, "package.json", json.dumps({"name": "w", "scripts": {"lint": "x", "deploy": "y"}}))
+        builtins = ["npm audit", "npm run", "npm uninstall left-pad", "yarn upgrade", "yarn dlx", "pnpm outdated",
+                    "pnpm -r", "yarn --frozen-lockfile"]
+        cmds = self.commands("\n".join(builtins) + "\n")
+        self.assertEqual(cmds, dict.fromkeys(builtins, "skipped"))
+
+    def test_package_scripts_are_still_checked(self):
+        write(self.root, "package.json", json.dumps({"name": "w", "scripts": {"lint": "x", "deploy": "y"}}))
+        cmds = self.commands("yarn lint\npnpm deploy\nnpm run audit\nnpm test\nyarn gone\n")
+        self.assertEqual(cmds, {"yarn lint": "verified", "pnpm deploy": "verified", "npm run audit": "missing",
+                                "npm test": "missing", "yarn gone": "missing"})
+
+    def test_renamed_javascript_export_is_known_by_its_public_name(self):
+        write(self.root, "package.json", json.dumps({"name": "jskit"}))
+        write(self.root, "index.js", """
+            export {
+              alpha, // first
+              delta as renamed,
+              omega
+            };
+            module.exports = { shown: hidden, plain };
+        """)
+        doc = write(self.root, "README.md", "# W\n\n```js\nimport { alpha, delta, renamed, omega, "
+                    "shown, hidden, plain } from 'jskit';\n```\n")
+        claims = {c["value"].split(":")[1]: c["verdict"] for c in ledger(self.root, doc)}
+        self.assertEqual(claims, {"alpha": "verified", "delta": "missing", "renamed": "verified",
+                                  "omega": "verified", "shown": "verified", "hidden": "missing",
+                                  "plain": "verified"})
+
+    def test_longer_fence_hides_the_fences_nested_in_it(self):
+        claims = self.links("""
+            # W
+
+            ````markdown
+            ```bash
+            widgetkit --size 1
+            ```
+
+            ## Sample
+
+            See [x](nope/gone.md).
+            ````
+
+            See [sample](#sample).
+        """)
+        self.assertEqual(claims, {"#sample": "missing"})
+
+    def test_unreadable_document_or_repository_exits_2(self):
+        if os.geteuid() == 0:
+            self.skipTest("root can read any file")
+        doc = write(self.root, "README.md", "# W\n\nText.\n")
+        locked = self.root / "locked"
+        locked.mkdir()
+        for target, args in ((doc, (str(doc), "--repo", str(self.root))),
+                             (locked, (str(doc), "--repo", str(locked)))):
+            mode = target.stat().st_mode
+            target.chmod(0o000)
+            try:
+                res = run(VERIFY, *args)
+            finally:
+                target.chmod(mode)
+            self.assertEqual(res.returncode, 2, res.stderr)
+            self.assertNotIn("Traceback", res.stderr)
+
+    def test_slugs_match_github_slugger(self):
+        # Expected values were produced by github-slugger 2.0.0.
+        claims = self.links("""
+            # W
+
+            ## Caf\u00e9 \u2461 x
+
+            ## Plan \u24b6
+
+            ## Setup
+
+            ## Setup
+
+            ## Setup 1
+
+            [a](#caf\u00e9--x) [b](#plan-\u24d0) [c](#setup-1) [d](#setup-1-1) [e](#setup-2)
+        """)
+        self.assertEqual(claims, {"#caf\u00e9--x": "verified", "#plan-\u24d0": "verified", "#setup-1": "verified",
+                                  "#setup-1-1": "verified", "#setup-2": "missing"})
+
+    def test_slugs_keep_enclosed_letters_to_the_end_of_each_range(self):
+        # Expected values were produced by github-slugger 2.0.0. Each heading
+        # holds the first and last letter of a range and the symbol after it.
+        headings = ["a \u24e9 \u24ea", "b \U0001F130\U0001F149\U0001F14A", "c \U0001F150\U0001F169\U0001F16A",
+                    "d \U0001F170\U0001F189\U0001F18A", "e \U0001F12F"]
+        slugs = ["a-\u24e9-", "b-\U0001F130\U0001F149", "c-\U0001F150\U0001F169", "d-\U0001F170\U0001F189", "e-"]
+        text = "# W\n\n" + "".join(f"## {h}\n\n" for h in headings) + " ".join(f"[x](#{s})" for s in slugs) + "\n"
+        self.assertEqual(self.links(text), dict.fromkeys([f"#{s}" for s in slugs], "verified"))
+
 
 class LintProse(unittest.TestCase):
     def setUp(self) -> None:
@@ -479,6 +662,67 @@ class LintProse(unittest.TestCase):
         missing = [w for w in words if not any(f"This is {w} here." == e for e in flagged)]
         self.assertEqual(missing, [])
 
+    def findings(self, text: str) -> list[tuple[str, int]]:
+        doc = write(self.root, "page.md", text)
+        res = run(LINT, str(doc), "--json")
+        return [(f["rule"], f["line"]) for f in json.loads(res.stdout)[0]["findings"]]
+
+    def test_vague_and_bare_url_link_text(self):
+        found = self.findings("# T\n\nRead [here](a.md).\n\nRead [the guide](b.md).\n\n"
+                              "Read [https://x.example](https://x.example).\n")
+        self.assertEqual(found, [("LINK001", 3), ("LINK002", 7)])
+
+    def test_same_link_text_with_two_targets_is_reported_where_they_clash(self):
+        found = self.findings("# T\n\n[guide](a.md)\n\n[guide](a.md)\n\n[guide](b.md)\n")
+        self.assertEqual(found, [("LINK003", 7)])
+
+    def test_empty_alt_text_is_a_warning_not_an_error(self):
+        doc = write(self.root, "page.md", "# T\n\n![](decor.png)\n\n![Chart](chart.png)\n")
+        res = run(LINT, str(doc))
+        self.assertEqual(res.returncode, 0, res.stdout)
+        self.assertEqual(re.findall(r"(\w+) +L(\d+) +A11Y001", res.stdout), [("WARN", "3")])
+
+    def test_code_fence_without_language_and_long_line(self):
+        found = self.findings("# T\n\n```\nx\n```\n\n```text\n" + "a" * 80 + "\n" + "a" * 81 + "\n```\n")
+        self.assertEqual(found, [("CODE001", 3), ("CODE003", 9)])
+
+    def test_elided_code_is_flagged(self):
+        for code in ("...", "x = 1  ...", "foo(...)", "foo(a, ...)", "[1, 2, ...]", "{a: 1, ...}", "foo(\u2026)"):
+            with self.subTest(code=code):
+                self.assertEqual(self.findings(f"# T\n\n```python\n{code}\n```\n"), [("CODE002", 4)])
+
+    def test_three_dots_that_are_syntax_are_not_elision(self):
+        for lang, code in (("python", "x: tuple[int, ...] = ()"), ("python", "y = a[0, ...]"),
+                           ("python", "def f(): ..."), ("python", "name: str = Field(...)"),
+                           ("js", "f(...args); const b = [...a, 1];"), ("js", "const c = { ...a };"),
+                           ("bash", "go vet ./..."), ("c", "int printf(const char *fmt, ...);"),
+                           ("php", "$f = strlen(...);"), ("text", "model(...) runs after eval()"),
+                           ("json", '{"out": "f(..., scope=1, ...)", "q": [1, 2]}'),
+                           ("python", "print('see f(...)')")):
+            with self.subTest(code=code):
+                self.assertEqual(self.findings(f"# T\n\n```{lang}\n{code}\n```\n"), [])
+
+    def test_frontmatter_title_counts_as_the_title(self):
+        self.assertEqual(self.findings("---\ntitle: Setup\n---\n\nText.\n"), [])
+        self.assertEqual(self.findings("---\ntitle: Setup\n---\n\n# Setup\n\nText.\n"), [])
+        self.assertIn("DOC001", [r for r, _ in self.findings("---\nslug: x\n---\n\nText.\n")])
+        self.assertIn("DOC001", [r for r, _ in self.findings("---\ntitle: S\n---\n\n# A\n\nT.\n\n# B\n\nT.\n")])
+
+    def test_nested_fence_content_is_not_linted_as_prose(self):
+        self.assertEqual(self.findings("# T\n\n````markdown\n```bash\nls\n```\n\n[here](a.md)\n````\n"), [])
+
+    def test_unreadable_document_exits_2(self):
+        if os.geteuid() == 0:
+            self.skipTest("root can read any file")
+        doc = write(self.root, "page.md", "# T\n\nText.\n")
+        doc.chmod(0o000)
+        try:
+            res = run(LINT, str(doc))
+        finally:
+            doc.chmod(0o644)
+        self.assertEqual(res.returncode, 2, res.stderr)
+        self.assertNotIn("Traceback", res.stderr)
+
 
 class NoWrites(unittest.TestCase):
     def test_scripts_leave_no_bytecode_cache(self):
@@ -561,6 +805,29 @@ class ScanRepo(unittest.TestCase):
         doc = " ".join(SCAN.read_text(encoding="utf-8").split('"""', 2)[1].split())
         self.assertNotIn("commands that no longer exist", doc)
         self.assertNotIn("config key", doc)
+
+    def test_no_public_names_found_is_not_reported_as_no_gap(self):
+        write(self.root, "Cargo.toml", '[package]\nname = "crate"\n')
+        write(self.root, "src/lib.rs", "pub fn alpha() {}\n")
+        write(self.root, "README.md", "# crate\n\nText.\n")
+        res = run(SCAN, str(self.root))
+        self.assertNotIn("every public name", res.stdout)
+        self.assertIn("public names: none found", res.stdout)
+
+    def test_qualified_name_counts_as_documented(self):
+        write(self.root, "pyproject.toml", '[project]\nname = "widgetkit"\n')
+        write(self.root, "src/widgetkit/__init__.py", "def build_widget(): pass\ndef resize(): pass\n"
+              "def size(): pass\n")
+        write(self.root, "README.md", "# W\n\nCall `widgetkit.build_widget()`, `widgetkit.core.resize()` "
+              "and read `photo.size`.\n")
+        gaps = json.loads(run(SCAN, str(self.root), "--json").stdout)["gaps"]
+        self.assertEqual(gaps["undocumented_public_names"], ["size (src/widgetkit/__init__.py)"])
+
+    def test_no_gap_message_when_every_found_name_is_documented(self):
+        write(self.root, "pkg/__init__.py", "def alpha(): pass\n")
+        write(self.root, "README.md", "# W\n\nCall `alpha()`.\n")
+        res = run(SCAN, str(self.root))
+        self.assertIn("none: every public name, env var", res.stdout)
 
 
 class Meta(unittest.TestCase):
