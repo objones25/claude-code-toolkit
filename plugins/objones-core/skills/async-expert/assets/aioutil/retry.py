@@ -48,9 +48,12 @@ state) even though they are not safe. POST and PATCH are neither."""
 RETRYABLE_STATUS = frozenset({408, 425, 429, 500, 502, 503, 504})
 
 ALWAYS_RETRYABLE_STATUS = frozenset({408, 425, 429})
-"""Statuses where the server says it did not act on the request: 408 (it never
-received the whole request, RFC 9110 15.5.9), 425 (it refused to risk a replay,
-RFC 8470), 429 (rate limited, RFC 6585). Safe to resend for any method. A 500,
+"""Statuses retried for any method. 408 means the server never received the whole
+request (RFC 9110 15.5.9) and 425 that it refused to risk a replay (RFC 8470).
+429 means rate limited (RFC 6585); the RFC does not say the request was not
+processed, so resending a 429'd POST is this module's judgment that rate limiters
+reject before the handler runs. Narrow it if your server can apply a request and
+still answer 429. A 500,
 502, 503 or 504 after a POST gives no such guarantee: the handler or upstream
 may already have applied it, so those are retried for idempotent methods only."""
 

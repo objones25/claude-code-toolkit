@@ -13,7 +13,9 @@ remote host were down. None of these raise. This skill exists to make them loud.
 
 Verified against **Python 3.14** (asyncio claims also run on 3.11 to 3.13), **httpx 0.28.1**,
 **httpx2 2.16.0**, **anyio 4.15.1**, **FastAPI 0.160.0 / Starlette 1.9.0**, **ruff 0.17.1**
-(October 2026). Version matters: `asyncio.get_event_loop()` raises `RuntimeError` on 3.14 instead
+(October 2026). An audit on 2026-12-17 reran the highest-risk claims on Python 3.15.2, httpx
+0.29.0, httpx2 2.18.1, anyio 4.16.0, Starlette 1.10.0 and ruff 0.17.8; they still held, apart from
+the corrections dated in `CHANGELOG.md`. Version matters: `asyncio.get_event_loop()` raises `RuntimeError` on 3.14 instead
 of creating a loop, `TaskGroup` and `asyncio.timeout` (3.11) changed what correct code looks like,
 and the HTTP client to reach for changed name (rules 21 to 28).
 
@@ -166,10 +168,13 @@ parentheses are what the audit prints.
 
 **HTTP**
 
-Rules 21 to 28 apply identically to `httpx` 0.28.1 and the Pydantic-maintained `httpx2` fork: the
-`AsyncClient` signature and every default are identical between them (verified by diff). For a new
-project install `httpx2`: `httpx` has had no stable release since December 2024, Starlette's
-`TestClient` warns on plain httpx, and FastAPI's `standard` extra pulls in httpx2 since 0.143.4.
+Rules 21 to 28 apply identically to `httpx` and the Pydantic-maintained `httpx2` fork: the
+`AsyncClient` signature and every default are identical between them (verified by diff of httpx
+0.28.1 and httpx2 2.16.0, and of httpx 0.29.0 and httpx2 2.18.1). One difference: since 2.18.0,
+httpx2's `aiter_lines()` raises `DecodingError` on a line over 1,048,576 characters, which httpx
+0.29.0 does not. For a new project install `httpx2`: httpx's only stable release in almost two years
+is 0.29.0 (2026-11-26) and PyPI still marks it Beta, Starlette's `TestClient` warns on plain httpx,
+and FastAPI's `standard` extra pulls in httpx2 since 0.143.4.
 Read the first section of `references/httpx.md` before adding either as a dependency.
 
 21. One client for the process, not one per request (`CLIENT_IN_LOOP`). A new client is a new
@@ -200,7 +205,7 @@ Read the first section of `references/httpx.md` before adding either as a depend
     `def` handler, sync dependency, and `anyio.to_thread.run_sync` call; raise it with
     `anyio.to_thread.current_default_thread_limiter().total_tokens = N`. `asyncio.to_thread` does
     not use it: it runs on the loop's default executor, `min(32, cpu_count + 4)` threads (6 on a
-    2-vCPU box); raise that with `loop.set_default_executor(ThreadPoolExecutor(N))`.
+    2-vCPU box; the count is `os.process_cpu_count()` from 3.13, `os.cpu_count()` before); raise that with `loop.set_default_executor(ThreadPoolExecutor(N))`.
 
 **Entry point**
 
@@ -245,7 +250,7 @@ Read as needed rather than all at once.
 |---|---|
 | `assets/aioutil/client.py` | `build_client()`: an `AsyncClient` with every setting that matters stated explicitly, plus two named timeout profiles. |
 | `assets/aioutil/bounded.py` | `bounded_map` (all-or-nothing), `bounded_map_settled` (per-item verdicts), `cpu_map` (process pool). The concurrency limit is a required part of the API. |
-| `assets/aioutil/retry.py` | `request_with_retry` / `with_retry`: full-jitter backoff, `Retry-After` (capped at `max_delay`), and retryable sets that narrow by HTTP method for both exceptions and 5xx statuses. |
+| `assets/aioutil/retry.py` | `request_with_retry` / `with_retry`: full-jitter backoff, `Retry-After` (a value over `max_delay` ends the retries with `RetriesExhausted`), and retryable sets that narrow by HTTP method for both exceptions and 5xx statuses. |
 | `assets/examples/good_pipeline.py` | Bounded concurrent download → parallel CPU stage. The reference shape for a data pipeline. |
 | `assets/examples/fastapi_service.py` | Lifespan-shared client, bounded fan-out handler, and the three ways to handle blocking work in a handler. |
 | `assets/examples/bad_example.py` | Every mistake the audit catches, one per numbered comment. The audit's fixture. |

@@ -5,8 +5,9 @@
 - Python **3.11+** (`asyncio.TaskGroup`, `asyncio.timeout`, `ExceptionGroup`). 3.14 recommended:
   several rules exist because 3.14 changed the defaults.
 - An HTTP client for the `aioutil` assets. **New projects: `httpx2`**, the Pydantic-maintained
-  fork of httpx 0.28.1, identical API, actively released, and what Starlette's `TestClient` now
-  expects. Existing httpx codebases work as-is; see `references/httpx.md`.
+  fork of httpx 0.28.1, actively released, and what Starlette's `TestClient` now expects. The
+  `AsyncClient` constructor and its defaults are identical to httpx's; httpx2 adds SSE, WebSockets,
+  `query`, `Origin` and `alias_httpx()`, and drops the `main` CLI entry. Existing httpx codebases work as-is; see `references/httpx.md`.
 - `ruff` for the lint gate. `scripts/audit_async.py` needs nothing beyond the standard library.
 
 New projects:

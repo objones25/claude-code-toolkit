@@ -113,8 +113,9 @@ Source: https://docs.python.org/3/library/asyncio-task.html#asyncio.create_task
 (`RuntimeWarning: coroutine 'fetch' was never awaited`), which is far from the mistake.
 
 Promoting that warning to an error does not stop the program. The warning is raised inside the
-coroutine's finalizer, so `python -W error::RuntimeWarning app.py` prints "Exception ignored while
-finalizing coroutine" and still exits 0 (measured on 3.11 to 3.15). What does catch it:
+coroutine's finalizer, so `python -W error::RuntimeWarning app.py` prints "Exception ignored in:
+<coroutine object ...>" (3.11 to 3.13) or "Exception ignored while finalizing coroutine" (3.14
+and later) and still exits 0 (measured on 3.11 to 3.15). What does catch it:
 
 - mypy's `unused-coroutine` error code, at type-check time.
 - pytest with `-W error::RuntimeWarning -W error::pytest.PytestUnraisableExceptionWarning`: the
@@ -286,8 +287,10 @@ Source: https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter
 
 This applies to status codes as much as to exceptions. A 502 or 503 after a POST does not mean the
 handler did nothing (a gateway can time out after the upstream committed), so 500/502/503/504 are
-retried for idempotent methods only. 408, 425 and 429 are the statuses where the server says it
-did not act (RFC 9110 15.5.9, RFC 8470, RFC 6585), so they are safe to resend for any method.
+retried for idempotent methods only. 408 and 425 are statuses where the server says it did not act
+(RFC 9110 15.5.9, RFC 8470), so they are safe to resend for any method. 429 is resent for any
+method too, but that is judgment: RFC 6585 defines it as rate limiting and does not say the request
+was not processed.
 urllib3's `Retry` makes the same call: its default `allowed_methods` excludes POST and PATCH.
 
 Three tiers, and conflating them is how a retry policy double-charges a card:
@@ -367,7 +370,7 @@ example in `lifespan`; outside one it raises `NoEventLoopError`).
 
 `asyncio.to_thread` is not part of that pool. It is `loop.run_in_executor(None, ...)`, which uses
 the event loop's default `ThreadPoolExecutor`: `min(32, (os.process_cpu_count() or 1) + 4)`
-workers. Measured with Starlette 1.9.0: 60 blocked `asyncio.to_thread` calls left
+workers on 3.13 and later (`os.cpu_count()` on 3.11 and 3.12, which have no `process_cpu_count`). Measured with Starlette 1.9.0: 60 blocked `asyncio.to_thread` calls left
 `borrowed_tokens == 0` on the anyio limiter, ran on threads named `asyncio_N`, and only 6 ran at
 once on a 2-vCPU machine. Raising the anyio limiter does nothing for them; raise this pool with
 `loop.set_default_executor(ThreadPoolExecutor(max_workers=N))`.

@@ -245,8 +245,9 @@ Two constraints the docs call out, both of which bite in practice:
   they re-run your top-level code. On 3.14 Linux (default start method now `forkserver`) and on
   macOS/Windows (`spawn`) that fails with `RuntimeError: An attempt has been made to start a new
   process before the current process has finished its bootstrapping phase`; run from stdin it is
-  `FileNotFoundError: ... '<stdin>'`. Either way the parent then sees `BrokenProcessPool` or a
-  `ConnectionResetError`. On 3.13 and earlier Linux (`fork`) the unguarded script happens to work.
+  `FileNotFoundError: ... '<stdin>'`. The parent then fails too: with `spawn` it raises `BrokenProcessPool`;
+  with `forkserver` (rechecked on macOS with the method forced, 3.14.10 and 3.15.2) it raised
+  `EOFError`. On 3.13 and earlier Linux (`fork`) the unguarded script happens to work.
 
 Note `asyncio.get_running_loop()`, not `get_event_loop()`. The former is correct inside a
 coroutine; the latter raises `RuntimeError` on 3.14 when no loop is running.
