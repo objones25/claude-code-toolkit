@@ -20,7 +20,9 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+import os
 import sys
+import tokenize
 from dataclasses import dataclass, asdict
 from pathlib import Path
 
@@ -71,6 +73,7 @@ HTTPX_CLIENT_NAMES = {"AsyncClient", "Client"}
 ASYNCIO_ALIASABLE = {"gather", "wait", "create_task", "ensure_future", "get_event_loop", "new_event_loop"}
 ASYNC_CM_DECORATORS = {"asynccontextmanager", "fixture"}
 BLOCKING_PATH_METHODS = {"read_text", "write_text", "read_bytes", "write_bytes"}
+SKIPPED_DIRS = {".venv", "venv", "__pycache__", ".git", "node_modules"}
 
 
 @dataclass(frozen=True)
@@ -159,6 +162,7 @@ class AsyncAuditor(ast.NodeVisitor):
         self.asyncio_aliases: dict[str, str] = {}  # local name -> asyncio function name
         self.awaited_calls: set[int] = set()
         self.async_gen_stack: list[bool] = []
+        self.reported_yields: set[int] = set()
         self.has_limiter = "Semaphore" in source or "CapacityLimiter" in source
         self._prepass(source)
 
@@ -223,8 +227,20 @@ class AsyncAuditor(ast.NodeVisitor):
         self.generic_visit(node)
         self.loop_depth -= 1
 
-    visit_For = _visit_loop
-    visit_AsyncFor = _visit_loop
+    def _visit_for(self, node: ast.For | ast.AsyncFor) -> None:
+        # The target and iterable are evaluated once, and so is the else block;
+        # only the body repeats.
+        self.visit(node.target)
+        self.visit(node.iter)
+        self.loop_depth += 1
+        for stmt in node.body:
+            self.visit(stmt)
+        self.loop_depth -= 1
+        for stmt in node.orelse:
+            self.visit(stmt)
+
+    visit_For = _visit_for
+    visit_AsyncFor = _visit_for
     visit_While = _visit_loop
 
     # -- checks ---------------------------------------------------------
@@ -327,8 +343,6 @@ class AsyncAuditor(ast.NodeVisitor):
 
     def visit_Expr(self, node: ast.Expr) -> None:
         value = node.value
-        if isinstance(value, ast.Await):
-            self._check_sequential_await(value)
         if isinstance(value, ast.Call):
             name = self.resolve(value.func)
             tail = name[-1] if name else ""
@@ -348,7 +362,9 @@ class AsyncAuditor(ast.NodeVisitor):
         if self.async_gen_stack and self.async_gen_stack[-1]:
             for child in node.body:
                 for sub in _walk_same_function(child):
-                    if isinstance(sub, (ast.Yield, ast.YieldFrom)):
+                    # A yield inside nested with blocks is one mistake, not one per block.
+                    if isinstance(sub, (ast.Yield, ast.YieldFrom)) and id(sub) not in self.reported_yields:
+                        self.reported_yields.add(id(sub))
                         self.add("ASYNC_GEN_YIELD_IN_CM", sub)
         self.generic_visit(node)
 
@@ -393,7 +409,9 @@ def iter_python_files(targets: list[str]):
             yield p
         elif p.is_dir():
             for f in sorted(p.rglob("*.py")):
-                if any(part in {".venv", "venv", "__pycache__", ".git", "node_modules"} for part in f.parts):
+                # Skip only directories found below the target: a target the user
+                # named inside a folder called venv must still be scanned.
+                if any(part in SKIPPED_DIRS for part in f.relative_to(p).parts[:-1]):
                     continue
                 yield f
 
@@ -421,8 +439,10 @@ def main(argv: list[str] | None = None) -> int:
     findings: list[Finding] = []
     for f in iter_python_files(args.targets or ["."]):
         try:
-            source = f.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
+            # tokenize.open honours a BOM and a coding cookie, as the interpreter does.
+            with tokenize.open(f) as fh:
+                source = fh.read()
+        except (OSError, UnicodeDecodeError, SyntaxError):
             continue
         if "async def" not in source and "asyncio" not in source:
             continue
@@ -445,8 +465,13 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     try:
-        sys.exit(main())
+        status = main()
+        sys.stdout.flush()
     except BrokenPipeError:
         # `audit_async.py src/ | head` closes the pipe early; that is not an error.
-        sys.stderr.close()
+        # Point stdout at devnull so the flush at interpreter exit cannot fail again
+        # (the recipe in the Python docs for the signal module, "Note on SIGPIPE").
+        devnull = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(devnull, sys.stdout.fileno())
         sys.exit(0)
+    sys.exit(status)

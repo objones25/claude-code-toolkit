@@ -24,7 +24,7 @@
     "Mentions a static check (mypy unused-coroutine, ruff, or the skill's audit script) or fixing the missing await",
     "Does not claim the original command already fails on an un-awaited coroutine"
    ],
-   "verified_facts": "Executed on 3.11-3.15b4: `python -W error::RuntimeWarning` prints 'Exception ignored while finalizing coroutine' and exits 0. pytest 9.1.1 with that flag: '1 passed, 1 warning'; adding -W error::pytest.PytestUnraisableExceptionWarning: '1 failed'. mypy reports [unused-coroutine]."
+   "verified_facts": "Executed on 3.11-3.15b4: `python -W error::RuntimeWarning` prints 'Exception ignored in: <coroutine object ...>' on 3.11-3.13 and 'Exception ignored while finalizing coroutine' on 3.14+, and exits 0 on all. pytest 9.1.1 with that flag: '1 passed, 1 warning'; adding -W error::pytest.PytestUnraisableExceptionWarning: '1 failed'. mypy reports [unused-coroutine]."
   },
   {
    "id": "noguard",

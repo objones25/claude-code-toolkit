@@ -1,7 +1,9 @@
 # httpx / httpx2
 
 Verified against httpx 0.28.1 **and** httpx2 2.16.0 on Python 3.14. Signatures and default values
-below were read out of the installed packages, not recalled.
+below were read out of the installed packages, not recalled. Rechecked 2026-12-18 on httpx 0.29.0
+and httpx2 2.18.1: the defaults and constructor still match, and the differences are noted where
+they occur.
 
 Contents: [Which package](#which-package-read-this-first) · [The client](#the-client-is-the-whole-thing) ·
 [Defaults](#constructor-defaults-you-are-inheriting) · [Timeouts](#the-four-timeouts) ·
@@ -15,15 +17,15 @@ There are now three things called httpx, and picking the wrong one is the first 
 
 | Package | Latest | Released | Status |
 |---|---|---|---|
-| `httpx` | 0.28.1 | 2024-12-06 | No stable release in 22 months. PyPI trove: *Development Status :: 4 - Beta*. Issues and discussions closed to the public 2026-02-27. |
+| `httpx` | 0.29.0 | 2026-11-26 | First release after 0.28.1 (2024-12-06), almost two years later. Requires Python 3.10+. PyPI trove still *Development Status :: 4 - Beta*. Issues and discussions closed to the public 2026-02-27. |
 | `httpx` `1.0.devN` | 1.0.dev6 | 2026-08-31 | Pre-release of a rewrite. Its PyPI README calls the redesign *"currently in early development and not yet public."* Do not install. |
-| `httpx2` | 2.16.0 | 2026-10-21 | **A fork of httpx 0.28.1 maintained by Pydantic.** Trove: *Development Status :: 5 - Production/Stable*. 21 releases since 2.0.0b1 (2026-05-11). Requires Python 3.11+ since 2.15.0. |
+| `httpx2` | 2.18.1 | 2026-12-07 | **A fork of httpx 0.28.1 maintained by Pydantic.** Trove: *Development Status :: 5 - Production/Stable*. 28 releases from 2.0.0b1 (2026-05-11) to 2.18.1. Requires Python 3.11+ since 2.15.0. |
 
 httpx2's own changelog states the relationship plainly: *"a fork of httpx maintained by Pydantic.
 Forked from httpx 0.28.1 (commit b5addb6)… Renamed package: `httpx` -> `httpx2`… **No other public
 API changed.** Renamed transitive dependency: `httpcore` -> `httpcore2`."*
 
-Verified by diffing the two installed packages:
+Verified by diffing the two installed packages (httpx 0.28.1 and httpx2 2.16.0):
 
 ```
 httpx2 defaults: Timeout(timeout=5.0) Limits(max_connections=100, max_keepalive_connections=20, keepalive_expiry=5.0)
@@ -34,14 +36,17 @@ in httpx2 not httpx: ['EventSource', 'FunctionAuth', 'Origin', 'SSEError',
 in httpx not httpx2: ['main']
 ```
 
-So everything in the rest of this file applies to both: the API, the defaults, the exception
-hierarchy, the retry semantics. httpx2 adds native server-sent events and WebSockets on top.
+httpx 0.29.0 also exports `FunctionAuth`, so on the current pair the only names httpx2 lacks are
+`main`. Everything in the rest of this file applies to both: the defaults, the exception
+hierarchy, the retry semantics. One behaviour differs since httpx2 2.18.0: `aiter_lines()` raises
+`DecodingError: Line exceeded the 1048576 character limit.` where httpx 0.29.0 returns the line
+(checked 2026-12-18 with a 1,100,000-character line). httpx2 adds native server-sent events and WebSockets on top.
 Differences that can still bite after a switch (from httpx2's migration guide): certificates are
 verified against the OS trust store via `truststore` instead of `certifi` (since 2.3.0), the
 User-Agent is `python-httpx2/<version>`, and the logger is `httpx2`, not `httpx`.
 
 **For a new project, install `httpx2`.** Starlette has warned on plain httpx in its `TestClient`
-since 1.2.0 (2026-05-28); still true on 1.9.0:
+since 1.2.0 (2026-05-28); still true on 1.9.0, and on 1.11.0 with httpx 0.29.0 (2026-12-18):
 
 ```
 StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated;

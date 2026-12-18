@@ -198,7 +198,8 @@ Best used as an autouse fixture in the test suite rather than in production.
 `RuntimeWarning: coroutine 'fetch' was never awaited` fires at garbage-collection time, far from
 the call site and easy to lose in a log. Making it an error with `python -W error::RuntimeWarning
 app.py` does not help: the warning is raised inside the coroutine's finalizer, so CPython prints
-"Exception ignored while finalizing coroutine" and the program continues and exits 0 (measured on
+"Exception ignored in: <coroutine object ...>" (3.11 to 3.13) or "Exception ignored while
+finalizing coroutine" (3.14 and later) and the program continues and exits 0 (measured on
 3.11 through 3.15). Use one of these instead:
 
 ```bash

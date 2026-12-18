@@ -73,7 +73,96 @@ class FalseNegatives(unittest.TestCase):
         self.assertEqual(codes(src), ["ASYNC_GEN_YIELD_IN_CM"])
 
 
+    def test_bare_except_swallows_cancel(self):
+        src = """
+            import asyncio
+            async def main():
+                try:
+                    await asyncio.sleep(1)
+                except:
+                    pass
+        """
+        self.assertEqual(codes(src), ["SWALLOWED_CANCEL"])
+
+    def test_self_and_cls_calls_unawaited(self):
+        src = """
+            class C:
+                async def fetch(self): ...
+                async def run(self):
+                    self.fetch()
+                @classmethod
+                async def run2(cls):
+                    cls.fetch()
+        """
+        self.assertEqual(codes(src), ["UNAWAITED_COROUTINE", "UNAWAITED_COROUTINE"])
+
+    def test_requests_call_blocks(self):
+        src = """
+            import requests
+            async def main():
+                requests.get("http://x")
+        """
+        self.assertEqual(codes(src), ["BLOCKING_HTTP"])
+
+    def test_syntax_error_is_a_finding(self):
+        self.assertEqual(codes("async def f(:\n    pass\n"), ["SYNTAX"])
+
+
+class NoDuplicates(unittest.TestCase):
+    def test_await_statement_in_loop_reported_once(self):
+        src = """
+            async def fetch(u): ...
+            async def main(urls):
+                for u in urls:
+                    await fetch(u)
+        """
+        self.assertEqual(codes(src), ["SEQUENTIAL_AWAIT"])
+
+    def test_yield_in_nested_with_reported_once(self):
+        src = """
+            import asyncio
+            async def rows(lock):
+                async with asyncio.timeout(1):
+                    async with lock:
+                        yield 1
+        """
+        self.assertEqual(codes(src), ["ASYNC_GEN_YIELD_IN_CM"])
+
+    def test_await_in_loop_header_runs_once(self):
+        src = """
+            async def fetch(): ...
+            async def main():
+                for x in await fetch():
+                    print(x)
+        """
+        self.assertEqual(codes(src), [])
+
+
 class FalsePositives(unittest.TestCase):
+    def test_reraised_cancel_is_fine(self):
+        src = """
+            import asyncio
+            async def main():
+                try:
+                    await asyncio.sleep(1)
+                except asyncio.CancelledError:
+                    print("cleanup")
+                    raise
+        """
+        self.assertEqual(codes(src), [])
+
+    def test_semaphore_or_capacity_limiter_bounds_fanout(self):
+        for limiter in ("asyncio.Semaphore(10)", "anyio.CapacityLimiter(10)"):
+            src = f"""
+                import asyncio, anyio
+                lim = {limiter}
+                async def fetch(u): ...
+                async def main(urls):
+                    await asyncio.gather(*[fetch(u) for u in urls], return_exceptions=True)
+            """
+            with self.subTest(limiter=limiter):
+                self.assertEqual(codes(src), [])
+
     def test_method_with_same_name_as_coroutine(self):
         src = """
             async def update(x):
@@ -143,6 +232,45 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("19 finding(s)", result.stdout)
         self.assertIn("ASYNC_GEN_YIELD_IN_CM=1", result.stdout)
+
+    def test_list_codes(self):
+        result = self.run_cli("--list-codes")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(len(result.stdout.splitlines()), len(audit.CODES))
+
+    def test_target_inside_a_skipped_dir_name_is_scanned(self):
+        # Only directories found below the target are skipped, not the target's own path.
+        with tempfile.TemporaryDirectory() as tmp:
+            pkg = Path(tmp) / "venv" / "src"
+            pkg.mkdir(parents=True)
+            (pkg / "a.py").write_text("import time\nasync def f():\n    time.sleep(1)\n")
+            (pkg / ".venv").mkdir()
+            (pkg / ".venv" / "b.py").write_text("import time\nasync def g():\n    time.sleep(1)\n")
+            result = self.run_cli(str(pkg))
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("1 finding(s): BLOCKING_SLEEP=1", result.stdout)
+
+    def test_bom_and_encoding_cookie_files_are_read(self):
+        body = "import time\nasync def f():\n    time.sleep(1)  # caf\u00e9\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "bom.py").write_bytes(b"\xef\xbb\xbf" + body.encode("utf-8"))
+            (Path(tmp) / "latin.py").write_bytes(("# -*- coding: latin-1 -*-\n" + body).encode("latin-1"))
+            result = self.run_cli(tmp)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("2 finding(s): BLOCKING_SLEEP=2", result.stdout)
+
+    def test_closed_pipe_exits_zero(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            big = Path(tmp) / "big.py"
+            big.write_text("import time\nasync def f():\n" + "    time.sleep(1)\n" * 5000)
+            proc = subprocess.Popen([sys.executable, "-I", str(SCRIPT), str(big)],
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            assert proc.stdout is not None and proc.stderr is not None
+            proc.stdout.readline()
+            proc.stdout.close()
+            stderr = proc.stderr.read()
+            returncode = proc.wait(timeout=30)
+        self.assertEqual(returncode, 0, stderr)
 
     def test_clean_assets_pass(self):
         assets = HERE.parent / "assets"

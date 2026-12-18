@@ -6,8 +6,8 @@ a read timeout in the minutes, a health check needs one in the hundreds of
 milliseconds, and a connect timeout of 5s means a dead host stalls your fan-out
 for 5 seconds per attempt.
 
-Verified against httpx 0.28.1 and httpx2 2.16.0: the AsyncClient signature and every default are
-identical between them. To run this module on httpx2 without editing the imports:
+Verified against httpx 0.28.1 and httpx2 2.16.0, and rechecked on httpx 0.29.0 and httpx2 2.18.1
+(2026-12): the AsyncClient signature and every default are identical between them. To run this module on httpx2 without editing the imports:
 
     import httpx2; httpx2.alias_httpx()   # before importing aioutil
 
