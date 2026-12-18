@@ -1,6 +1,6 @@
 # Claude Code toolkit
 
-Four Claude Code plugins made of skills, hooks and rules. README.md covers what is here, installing and the dev setup.
+Five Claude Code plugins made of skills, hooks and rules. README.md covers what is here, installing and the dev setup.
 
 Whatever merges to `main` ships: plugins have no `version` on purpose, so each commit is an update for people who installed them. There is no CI, so run the checks below yourself.
 
@@ -11,6 +11,7 @@ Whatever merges to `main` ships: plugins have no `version` on purpose, so each c
 | Anything | `uv run --no-project --with pytest python -m pytest tests` |
 | A manifest or `hooks.json` | `claude plugin validate plugins/<plugin>` (the missing-version warning is expected) |
 | A hook, or pytest-expert's `diff_guard.py` | `uv run --no-project --with pytest python -m pytest plugins/objones-core/hooks/tests` |
+| objones-research's hook, or paper-writing's `paper_lint.py` | `uv run --no-project --with pytest python -m pytest plugins/objones-research/hooks/tests` |
 | A skill | its own tests (below), then `uv run --no-project --with pyyaml python plugins/objones-tooling/skills/skill-builder/scripts/check_skill.py <skill folder> --strict` |
 
 `--strict` exits 1 on warnings, and many skills already have some. Compare with the result before your change.
@@ -32,7 +33,8 @@ pytorch's torch version is pinned because its tests check the references against
 ## What changes together
 
 - Skill added, renamed or moved: `EXPECTED` in `tests/test_packaging.py`, its README row, and both lists in `pyrightconfig.json` (no test checks that file).
-- Hook: the script, `hooks/hooks.json`, `HOOKS` in `tests/test_packaging.py`, its README row, and `hooks/README.md` (its table and the by-hand settings). A new hook script or shared module also goes in the two `for f in` lists there, which no test checks.
+- Hook: the script, `hooks/hooks.json`, `HOOKS` in `tests/test_packaging.py`, its README row, and `hooks/README.md` (its table and the by-hand settings). A new hook script or shared module also goes in the two `for f in` lists there, which no test checks. objones-research's hook is listed in `RESEARCH_HOOKS` instead and documented in its own `hooks/README.md`.
+- paper-writing's linter rules: a rule ID added or removed changes the count in its `SKILL.md` and in README's paper-writing row. Tests compare both with the linter.
 - Rule: its README row.
 - Agent: the `agents` list in `plugin.json` and `test_agent_paths_in_manifests_exist`.
 - Plugin description: the same text is in `plugin.json` and `marketplace.json`. No test compares them.

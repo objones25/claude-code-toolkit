@@ -1,0 +1,9 @@
+claude-code-toolkit
+Copyright 2026 objones25
+
+Licensed under the Apache License, Version 2.0. See LICENSE.
+
+skills/paper-writing restates, in its own words, the rules of the Zhuang Liu lab
+writing guide (https://github.com/zlab-princeton-internal/writing-guide), by
+Zhuang Liu, Princeton University. That guide has no license, so none of its text
+is copied here; the rule IDs follow it so that readers can find the original.

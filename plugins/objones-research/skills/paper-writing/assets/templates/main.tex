@@ -1,0 +1,99 @@
+\documentclass[10pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[numbers=false]{natbib}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{url}
+\def\UrlBreaks{\do\/\do-}
+\definecolor{citecolor}{HTML}{0071BC}
+\definecolor{linkcolor}{HTML}{ED1C24}
+\usepackage[pagebackref=false, breaklinks=true, colorlinks, citecolor=citecolor, linkcolor=linkcolor, bookmarks=false]{hyperref}
+
+\newcommand{\method}{MethodName}
+\newcommand{\methodshort}{MN}
+\newcommand{\ab}[1]{{\color{orange}[AB: #1]}}
+
+\title{Method Name: A Short Title}
+\author{First Author \and Second Author}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+State the problem in one sentence, and say why it matters to the reader. Then name the gap that earlier work leaves open, in plain words and without new terms. Next, say what this paper does: one sentence for the idea behind \method{}, and one sentence for how it works at a high level. Report the main result with a number and the setting it holds in, and stop there. Keep the abstract to about ten to fifteen lines in single-column format. Do not cite papers here, and do not use the macros of the method name in the copy you paste into the submission site.
+\end{abstract}
+
+\section{Introduction}
+
+Open with the problem and the reason a reader should care about it. Write for a reader who has not seen this project, so each sentence should follow from the one before it. Keep method details out of this section: data versions, tools and hyperparameters belong in the method section. If a phrase only makes sense after the method has been explained, move it later. A paragraph like this one runs five to eight lines and makes one point.
+
+The second paragraph names what earlier work does and what it leaves open. Cite the papers that are most relevant to each claim, such as the residual networks of \citet{he2016deep} or the attention models of \citet{vaswani2017attention}, and list several citations in time order~\citep{he2016deep,vaswani2017attention,dosovitskiy2021image}. A claim about what the field believes needs a citation of its own, or it should be rephrased as a claim the paper can support.
+
+The third paragraph states the contribution in two or three sentences. This paper introduces \method{}, which does one thing differently from prior work. On the main benchmark it improves accuracy from 80.1 to 82.3 points, and the gain holds across three model sizes. Say the contribution again, in other words, in the method section and in the conclusion, so that a reader who skims still finds it. A list of contributions is optional.
+
+\section{Method}
+
+Begin the section with the idea in one sentence, then give the details. This section carries the main contribution, so it should be long enough that a reader could rebuild the method from it. Use the same name for each part of the method in every section, and define each abbreviation, such as \methodshort{}, the first time it appears in the text.
+
+\subsection{Setup}
+
+Describe the inputs, the outputs and the notation here. Introduce a new term only when no existing one fits, since each new term is something the reader has to decode. Most strong papers introduce one new name at most. Keep the tense in this section in the simple present, and write out every contraction in full.
+
+\subsection{Training}
+
+Describe how the model is trained, with the settings a reader needs to reproduce the result. Report numbers at the precision the result supports, such as 81.2 rather than 81.23, and write every number in the paper the same way. Put long tables of settings in the appendix and point to them from here, so that this section stays readable.
+
+\section{Experiments}
+
+Most experiments should support the main claim directly. Run them on several datasets and settings, and compare against every baseline a reviewer would expect to see. Interesting side analyses can go in the appendix when they do not support the main claim. Place each table close to the text that describes its setting, as with Table~\ref{tab:main} below.
+
+\subsection{Main results}
+
+Table~\ref{tab:main} compares \method{} with two baselines on the same data and training budget. Each row uses the same number of training steps, and the numbers are the mean over three runs. State the conditions under which the gain holds, and do not claim more than the table shows. If the gain is small, say so and explain why it still matters.
+
+\begin{table}[t]
+\centering
+\begin{tabular}{lcc}
+\toprule
+Model & Parameters & Accuracy \\
+\midrule
+Baseline A & 25M & 80.1 \\
+Baseline B & 28M & 81.0 \\
+\method{} & 25M & 82.3 \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Main results.} Accuracy of each model on the main benchmark, with the same training budget for every row. Captions are read first, so check them for typos after every edit.}
+\label{tab:main}
+\end{table}
+
+\subsection{Failure cases}
+
+Show examples where \method{} fails, in the appendix if space is short. Failure cases tell readers what is happening inside the model, and a paper that shows only successes is harder to trust. Describe what the failures have in common, and say whether a change to the method or to the data might fix them.
+
+\section{Related Work}
+
+\paragraph{Convolutional networks.} Give each topic a short run-in title like this one, and keep the whole section to two to four paragraphs. Cite the papers that are closest to this work, from early models~\citep{he2016deep} to recent ones~\citep{liu2022convnet,zhu2025transformers}, and say in one sentence how this work differs from them.
+
+\paragraph{Vision transformers.} The second paragraph covers a second line of work, such as transformers for images~\citep{dosovitskiy2021image} and the masked pre-training that followed~\citep{he2022masked}. End the paragraph with the difference between that line of work and this paper, so that the reader knows why both are cited.
+
+\section{Conclusion and Discussion}
+
+Do not repeat the abstract. Restate the main result briefly, then say what it implies, where it may not hold, and what should be tested next. A conclusion that adds interpretation and open questions gives the reader something the abstract does not. Name the limits of the study plainly, such as the datasets that were not tested.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\appendix
+\section*{\Large Appendix}
+
+\section{Training Details}
+
+Give the full training settings here. The appendix follows the same rules as the main text: paragraphs of real length, a sentence of text with every figure and table, and no page that holds a single small figure. If the appendix runs past five pages, add a table of contents at its start with links to each section.
+
+\section{Dataset Bias}
+
+A second appendix section can hold an analysis that supports the main claim but would break the flow of the main text, as in the study of dataset bias by \citet{liu2025decade}. Introduce the analysis in a sentence or two before any table, and tell the reader which claim in the main text it supports.
+
+\end{document}

@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from test_packaging import EXPECTED, HOOKS, PLUGINS, REPO
+from test_packaging import EXPECTED, HOOKS, PLUGINS, REPO, RESEARCH_HOOKS
 
 README = REPO / "README.md"
 HOOKS_GUIDE = PLUGINS / "objones-core/hooks/README.md"
@@ -44,6 +44,7 @@ def test_readme_has_an_install_command_for_every_plugin(plugin):
 def test_readme_links_every_skill_hook_and_rule():
     expected = {f"plugins/{plugin}/skills/{skill}/" for plugin, skills in EXPECTED.items() for skill in skills}
     expected |= {f"plugins/objones-core/{script}" for _, _, script in HOOKS if script.startswith("hooks/")}
+    expected |= {f"plugins/objones-research/{script}" for _, _, script in RESEARCH_HOOKS}
     expected |= {f"plugins/objones-core/rules/{path.name}" for path in (PLUGINS / "objones-core/rules").glob("*.md")}
     links = set(re.findall(r"\]\(([^)\s]+)\)", read(README)))
     assert not expected - links
@@ -66,3 +67,10 @@ def test_current_docs_use_the_new_repo_name():
 def test_the_licence_ships_with_the_repo_and_every_plugin(folder):
     text = read(REPO / folder / "LICENSE")
     assert "Apache License" in text and "Version 2.0, January 2004" in text
+
+
+def test_readme_rule_count_for_paper_writing_matches_its_skill():
+    skill = read(PLUGINS / "objones-research/skills/paper-writing/SKILL.md")
+    [in_skill] = re.findall(r"checks for (\d+) rule IDs", skill)
+    [in_readme] = re.findall(r"a linter for (\d+) rule IDs", read(README))
+    assert in_readme == in_skill
