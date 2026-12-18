@@ -2,8 +2,9 @@
 
 What an ndarray physically is, when an operation returns a view onto the same bytes instead of a copy, how dtypes
 promote under NumPy 2's NEP 50 rules, and how to create, reshape, and persist arrays. Open this for aliasing
-bugs, dtype surprises, integer overflow, or layout questions. Ground truth: numpy 2.4.4. Throughout, `# ->` shows
-what `print()` of that expression displayed when the line was run.
+bugs, dtype surprises, integer overflow, or layout questions. Written on numpy 2.4.4; checked again on numpy 2.5.5 on
+2026-12-18, where every `# ->` value printed the same. Throughout, `# ->` shows what `print()` of that expression
+displayed when the line was run.
 
 > Timings and speed ratios in this file: date and machine not recorded. They vary by machine.
 

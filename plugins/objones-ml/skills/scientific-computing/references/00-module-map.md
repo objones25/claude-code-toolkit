@@ -1,11 +1,15 @@
 # Module map and modern API
 
-Routing file: which submodule owns a problem, which reference file covers it, and the numpy 2.x / scipy 1.17 API
+Routing file: which submodule owns a problem, which reference file covers it, and the numpy 2.x / scipy 1.18 API
 facts that make older code silently wrong. Read this before writing numpy or scipy code, then jump to the sibling
-file. Ground truth throughout: numpy 2.4.4, scipy 1.17.1, OpenBLAS 0.3.31, 2 cores.
+file. Target: numpy 2.5.5 / scipy 1.18.1. Outputs were first produced on numpy 2.4.4 / scipy 1.17.1 (Linux
+x86-64, 2 cores, OpenBLAS 0.3.31 in numpy's wheel and 0.3.30 in scipy's). On 2026-12-18 every block was run on
+numpy 2.4.4 / scipy 1.17.1 and on numpy 2.5.5 / scipy 1.18.1 on one machine (macOS arm64); outputs that differed
+between the two versions were updated to 2.5.5 / 1.18.1, and the rest are left as first printed. Timings and the
+last digits of round-off vary by machine.
 
 Contents: Where things live; numpy vs scipy for the same job; NumPy 2.x migration; SciPy modern API;
-Known drift on numpy 2.5 / scipy 1.18; Array API and alternative backends; Gotchas; Quick reference.
+Changes since numpy 2.4 / scipy 1.17; Array API and alternative backends; Gotchas; Quick reference.
 
 ## Where things live
 
@@ -64,7 +68,8 @@ and chooses. Structure-only solvers with no numpy counterpart: `solve_banded`, `
 `eigh_tridiagonal`, `eig_banded`, `cholesky_banded`, `matmul_toeplitz`.
 
 **The batching claim, checked.** The common belief is that only `np.linalg` handles stacked `(k, n, n)` input.
-That is false from scipy 1.16 on (1.15 raises `ValueError: expected matrix`). What actually differs is how `solve` reads a 2-D right-hand side.
+That is false from scipy 1.16 on. On 1.15 `svd` raises `ValueError: expected matrix` and `inv`, `solve`, `qr` and
+`eigh` also reject stacks, but `det` and `lu` already accepted them. What actually differs is how `solve` reads a 2-D right-hand side.
 
 ```python
 import numpy as np, scipy.linalg as sla
@@ -75,7 +80,7 @@ for lib, f in [("np   ", np.linalg.solve), ("scipy", sla.solve)]:
     try: f(A, bk)
     except ValueError as e: print(lib, "solve(A, b(3,4)) -> ValueError:", str(e).split(',')[0])
 print("np    solve(A, bk[...,None])[...,0] ->", np.linalg.solve(A, bk[..., None])[..., 0].shape)
-U, s, Vh = sla.svd(A)                       # scipy batches this on 1.17.1
+U, s, Vh = sla.svd(A)                       # scipy batches this from 1.16
 print("scipy.linalg.svd(A)    ->", U.shape, s.shape, Vh.shape,
       "| reconstruct err", float(np.abs(U @ (s[..., None] * Vh) - A).max()))
 print("return type 2-D vs 3-D ->", type(sla.svd(A[0])).__name__, type(sla.svd(A)).__name__)
@@ -89,7 +94,7 @@ scipy solve(A, b(4))   -> (3, 4)
 scipy solve(A, b(3,4)) -> ValueError: incompatible shapes: a1.shape=(3
 np    solve(A, bk[...,None])[...,0] -> (3, 4)
 scipy.linalg.svd(A)    -> (3, 4, 4) (3, 4) (3, 4, 4) | reconstruct err 1.099120794378905e-14
-return type 2-D vs 3-D -> tuple list
+return type 2-D vs 3-D -> tuple tuple
 norm: scipy ()  np.linalg.matrix_norm (3,)
 ```
 
@@ -97,9 +102,10 @@ Three findings. Both libraries broadcast a 1-D `b` across the stack, and neither
 matrix: `b` is a stack whose core shape is `(n, nrhs)`, so write `b[..., None]` and strip the trailing axis.
 `scipy.linalg` batched everything tested, verified against per-slice results: `solve`, `inv`, `det`, `cholesky`,
 `lu`, `qr`, `rq`, `svd`, `eig`, `eigh`, `cho_factor`, `schur`, `polar`, `pinv`, `null_space`, `expm`, `logm`,
-`sqrtm`, `funm`. But on 1.16 and 1.17 a batched factorization returns a **list** where the 2-D call returns a
-**tuple** (1.18 returns a tuple from batched `svd` and `qr`, still a list from `eigh` and `lu_factor`), and
-`scipy.linalg.norm` on a stack collapses to a scalar `()` instead of `(3,)`.
+`sqrtm`, `funm`. The container a batched factorization returns is not always the 2-D one: on 1.18.1 batched `svd`,
+`qr`, `eig`, `lu` and `cho_factor` return a **tuple** like the 2-D call, but `eigh`, `lu_factor`, `rq`, `schur` and
+`polar` return a **list** (on 1.16 and 1.17 everything but `lu` returned a list). `scipy.linalg.norm` on a stack
+collapses to a scalar `()` instead of `(3,)`.
 
 Timings here, 600x600 solve and a `(128, 8192)` FFT:
 
@@ -112,7 +118,7 @@ Two cores, so `workers=-1` buys about 1.6x. scipy beating `np.fft` by ~1.8x sing
 
 ## NumPy 2.x migration
 
-Every name below is absent on numpy 2.4.4 (`hasattr` is `False` for all fifteen). An `AttributeError` naming one
+Every name below is absent on numpy 2.5.5 (`hasattr` is `False` for all fifteen). An `AttributeError` naming one
 of these means the code predates numpy 2.0. Two exceptions to "removed in 2.0": `np.in1d` and `np.trapz` were only
 deprecated in 2.0 (they still run, with a `DeprecationWarning`, on 2.0 through 2.3) and were removed in 2.4.
 `np.row_stack` (use `np.vstack`) followed the same path and was removed in 2.5.
@@ -193,7 +199,7 @@ scipy.sparse.linalg.eigsh             (A, k=6, M=None, sigma=None, which='LM', v
                                        tol=0, return_eigenvectors=True, Minv=None, OPinv=None, mode='normal', rng=None)
 ```
 
-Observed on 1.17.1: `bootstrap` and `permutation_test` carry both `rng` and `random_state`;
+Observed on 1.17.1 and 1.18.1: `bootstrap` and `permutation_test` carry both `rng` and `random_state`;
 `differential_evolution`, `dual_annealing`, `basinhopping` carry `rng` in the old `seed` slot plus a keyword-only
 `seed`; `eigsh` carries **only** `rng`, no alias. Passing `random_state=` to `bootstrap` still works and emits no
 warning, so old code fails late rather than loudly. Pass `rng=np.random.default_rng(seed)` everywhere it is
@@ -243,26 +249,27 @@ eye_array csr_array | eye dia_matrix | isinstance sparray True/False
 
 `csr_array` also supports 1-D (`sp.coo_array(np.array([0.,1.,2.])).ndim` is `1`) and drops `getnnz`/`getH` in
 favor of `.nnz` / `.conj().T`. Use `sp.sparray` for isinstance against the modern class, `sp.issparse` for either.
-`.A` is gone from **both** classes on 1.17.1, use `.toarray()`. Modern constructors: `eye_array`, `diags_array`,
+`.A` is gone from **both** classes on 1.17.1 and 1.18.1, use `.toarray()`. Modern constructors: `eye_array`, `diags_array`,
 `random_array`, `block_array`.
 
-**New modules and functions**, signatures from `inspect.signature` on 1.17.1.
+**New modules and functions**, signatures from `inspect.signature` on 1.18.1. Every one that takes `args=` gained
+a `kwargs=None` parameter after it in 1.18.
 
 | Call | Solves |
 |---|---|
-| `differentiate.derivative(f, x, *, args=(), tolerances=None, maxiter=10, order=8, initial_step=0.5, step_factor=2.0, step_direction=0, preserve_shape=False, callback=None)` | Elementwise numerical derivative with error estimate and step refinement, vectorized over `x` |
+| `differentiate.derivative(f, x, *, args=(), kwargs=None, tolerances=None, maxiter=10, order=8, initial_step=0.5, step_factor=2.0, step_direction=0, preserve_shape=False, callback=None)` | Elementwise numerical derivative with error estimate and step refinement, vectorized over `x` |
 | `differentiate.jacobian(f, x, *, tolerances=None, maxiter=10, order=8, initial_step=0.5, step_factor=2.0, step_direction=0)` | Jacobian of a vector-valued `f` without hand-coded differences |
 | `differentiate.hessian(f, x, *, tolerances=None, maxiter=10, order=8, initial_step=0.5, step_factor=2.0)` | Hessian, same machinery |
-| `optimize.elementwise.find_root(f, init, /, *, args=(), tolerances=None, maxiter=None, callback=None)` | An independent scalar root per array element in one vectorized call, replacing a loop over `brentq` |
-| `optimize.elementwise.find_minimum(f, init, /, *, args=(), tolerances=None, maxiter=100, callback=None)` | Same, for scalar minimization |
-| `optimize.elementwise.bracket_root(f, xl0, xr0=None, *, xmin=None, xmax=None, factor=None, args=(), maxiter=1000)` | Finds a sign-change bracket automatically before rooting |
+| `optimize.elementwise.find_root(f, init, /, *, args=(), kwargs=None, tolerances=None, maxiter=None, callback=None)` | An independent scalar root per array element in one vectorized call, replacing a loop over `brentq` |
+| `optimize.elementwise.find_minimum(f, init, /, *, args=(), kwargs=None, tolerances=None, maxiter=100, callback=None)` | Same, for scalar minimization |
+| `optimize.elementwise.bracket_root(f, xl0, xr0=None, *, xmin=None, xmax=None, factor=None, args=(), kwargs=None, maxiter=1000)` | Finds a sign-change bracket automatically before rooting |
 | `integrate.cubature(f, a, b, *, rule='gk21', rtol=1e-08, atol=0, max_subdivisions=10000, args=(), workers=1, points=None)` | Adaptive multi-dimensional quadrature over a box, the real N-D `quad` |
-| `integrate.tanhsinh(f, a, b, *, args=(), log=False, maxlevel=None, minlevel=2, atol=None, rtol=None, preserve_shape=False, callback=None)` | Double-exponential quadrature: endpoint singularities and infinite intervals, vectorized over limits |
-| `integrate.nsum(f, a, b, *, step=1, args=(), log=False, maxterms=1048576, tolerances=None)` | Sums a convergent series, including to infinity |
+| `integrate.tanhsinh(f, a, b, *, args=(), kwargs=None, log=False, maxlevel=None, minlevel=2, atol=None, rtol=None, preserve_shape=False, callback=None)` | Double-exponential quadrature: endpoint singularities and infinite intervals, vectorized over limits |
+| `integrate.nsum(f, a, b, *, step=1, args=(), kwargs=None, log=False, maxterms=1048576, tolerances=None)` | Sums a convergent series, including to infinity |
 | `interpolate.AAA(x, y, *, rtol=None, max_terms=100, clean_up=True, clean_up_tol=1e-13)` | Adaptive Antoulas-Anderson rational approximation, for poles and near-singular data where polynomials fail |
 | `interpolate.make_splrep(x, y, *, w=None, xb=None, xe=None, k=3, s=0, t=None, nest=None, bc_type=None)` | FITPACK smoothing spline returning a `BSpline`, replacing the tuple-returning `splrep` |
 | `stats.make_distribution(dist)` | Wraps a legacy `rv_continuous` into the new distribution infrastructure |
-| `stats.Normal(mu=None, sigma=None, **kwargs)` | New-infrastructure distribution object: arithmetic on distributions, better tail accuracy |
+| `stats.Normal(mu=None, sigma=None, **kwargs)` | New-infrastructure distribution object: arithmetic on distributions, and a two-argument `cdf(x, y)` that avoids the cancellation in `cdf(y) - cdf(x)` (`Normal().cdf(10., 10.5)` is `7.58e-24`; `norm.cdf(10.5) - norm.cdf(10.)` is `0.0`) |
 
 One thread through four of them, `f(x) = x**2 - 2`, whose root is `sqrt(2)`:
 
@@ -301,15 +308,15 @@ point of both. Each returns a result *object* carrying a status field, not a bar
 | `optimize.fmin*` wrappers | `optimize.minimize(..., method=...)` | `fmin`/Nelder-Mead, `fmin_bfgs`/BFGS, `fmin_cg`/CG, `fmin_ncg`/Newton-CG, `fmin_powell`/Powell, `fmin_l_bfgs_b`/L-BFGS-B, `fmin_tnc`/TNC, `fmin_slsqp`/SLSQP, `fmin_cobyla`/COBYLA. All nine still exist |
 | `np.random.RandomState`, `np.random.seed` | `np.random.default_rng(seed)` | `RandomState` is frozen for stream compatibility, gets no new distributions or speedups. Both still exist |
 
-## Known drift on numpy 2.5 / scipy 1.18
+## Changes since numpy 2.4 / scipy 1.17
 
-The outputs in these references were produced on numpy 2.4.4 / scipy 1.17.1. Running every code block again on
-numpy 2.5.4 / scipy 1.18.1 (the current releases on 2026-10-22) changed these results; everything else printed the
-same, apart from timings and `inspect.signature` reprs.
+These references target numpy 2.5.5 / scipy 1.18.1. On numpy 2.4.4 / scipy 1.17.1 these results differ; check
+this table first when the installed versions are older. Measured on 2026-10-22 (2.5.4 / 1.18.1) and again on
+2026-12-18 (2.5.5 / 1.18.1).
 
-| Area | 2.4.4 / 1.17.1 | 2.5.4 / 1.18.1 |
+| Area | 2.4.4 / 1.17.1 | 2.5.5 / 1.18.1 |
 |---|---|---|
-| Batched `scipy.linalg.svd(A)` / `qr(A)` on `(k, n, n)` | `list` | `tuple` (`eigh`, `lu_factor` still `list`) |
+| Batched `scipy.linalg` on `(k, n, n)` | `list` from every factorization except `lu` (`tuple`) | `tuple` from `svd`, `qr`, `eig`, `lu`, `cho_factor`; `list` from `eigh`, `lu_factor`, `rq`, `schur`, `polar` |
 | `scipy.linalg.cho_factor(S)` | `lower` is a `bool`; unused triangle keeps the original entries | `lower` is a 0-d bool `ndarray`; unused triangle is zeroed |
 | `scipy.linalg.cholesky` on a non-SPD matrix | `LinAlgError: 2-th leading minor of the array is not positive definite` | `LinAlgError: Internal potrf return info = [2] for slices [0].` |
 | `scipy.linalg.lstsq` `residues` (overdetermined, full rank) | `np.float64` scalar | 0-d `ndarray`; `NaN` for rank-deficient slices |
@@ -327,7 +334,7 @@ scipy functions increasingly dispatch on array type rather than converting to nu
 pass straight through. The signature-level tell is `scipy.fft.rfftfreq(n, d=1.0, *, xp=None, device=None)` against
 `numpy.fft.rfftfreq(n, d=1.0, device=None)`: `xp=` names the array namespace to build the output in and `device=`
 places it, so `scipy.fft.rfftfreq(8, d=0.5, xp=np)` gives `[0. 0.25 0.5 0.75 1.]`. No non-numpy backend is
-installed in this sandbox, so dispatch itself is unverified here, only the parameters are confirmed present.
+installed on either machine used for these references, so dispatch itself is unverified here, only the parameters are confirmed present.
 
 `np.linalg` now follows the array API spec. Verified present there: `matrix_norm`, `vector_norm`, `vecdot`,
 `matmul`, `svdvals`, `cross`, `outer`, `matrix_transpose`, `tensordot`, `diagonal`, `trace`. Several live only in
@@ -342,22 +349,24 @@ installed in this sandbox, so dispatch itself is unverified here, only the param
   Cause: any `b` with `ndim > 1` is read as a stack of `(n, nrhs)` matrices; only a strictly 1-D `b` broadcasts as
   a single vector. Fix: `np.linalg.solve(A, b[..., None])[..., 0]`. `scipy.linalg.solve` rejects it too, with
   `incompatible shapes`.
-- **Batched `scipy.linalg` factorizations return a `list`, not a `tuple` (1.16 and 1.17).** `type(sla.svd(A))` is
-  `tuple` for 2-D `A` and `list` for `(k, n, n)`; 1.18 changed `svd` and `qr` to `tuple` but not `eigh` or `lu_factor`. Any `isinstance(res, tuple)` branch silently takes the wrong path. Fix: unpack
-  positionally (`U, s, Vh = sla.svd(A)`), which works for both.
+- **Some batched `scipy.linalg` factorizations return a `list`, not a `tuple`.** On 1.18.1 `eigh`, `lu_factor`,
+  `rq`, `schur` and `polar` return a `list` for `(k, n, n)` input and a `tuple` for 2-D input; `svd`, `qr`, `eig`,
+  `lu` and `cho_factor` return a `tuple` for both. On 1.16 and 1.17 every one but `lu` returned a `list`. Any
+  `isinstance(res, tuple)` branch silently takes the wrong path. Fix: unpack positionally
+  (`w, V = sla.eigh(A)`), which works for both.
 - **`scipy.linalg.norm` on a stack collapses to a scalar.** `sla.norm(A)` for `A.shape == (3,4,4)` returns shape
   `()`, not `(3,)`. Fix: `np.linalg.matrix_norm(A)` or `np.linalg.norm(A, axis=(-2,-1))`.
 - **`csr_matrix * csr_matrix` is matrix multiplication.** Symptom: a sparse "elementwise product" that is really a
   matmul, with plausible shapes whenever the matrix is square. Cause: `spmatrix` keeps `np.matrix` operator
   semantics. Fix: use `csr_array`, where `*` is elementwise and `@` is matmul.
 - **`csr_matrix.sum(axis=0)` returns `np.matrix` of shape `(1, n)`**, which infects downstream broadcasting.
-  `csr_array.sum(axis=0)` gives a 1-D `ndarray`. `.A` is gone from both classes on 1.17.1, use `.toarray()`.
+  `csr_array.sum(axis=0)` gives a 1-D `ndarray`. `.A` is gone from both classes on 1.17.1 and 1.18.1, use `.toarray()`.
 - **`sp.eye` returns `dia_matrix` but `sp.eye_array` returns the array class.** Mixing families in one expression
   silently reintroduces matrix semantics. Same for `diags` vs `diags_array`, `random` vs `random_array`.
 - **`tol=` on a Krylov solver is a `TypeError`, not a warning.** `tol` was removed from the `scipy.sparse.linalg`
   Krylov solvers; it is `rtol` and keyword-only. `lsqr`/`lsmr` are unaffected. Unrelated: `eigsh`/`svds` still take
   a positional `tol=0`, ARPACK's own tolerance.
-- **`random_state=` on `scipy.stats.bootstrap` still works and warns about nothing on 1.17.1**, so old code fails
+- **`random_state=` on `scipy.stats.bootstrap` still works and warns about nothing on 1.17.1 or 1.18.1**, so old code fails
   late. `scipy.sparse.linalg.eigsh` already takes only `rng=`. Standardize on `rng=` now.
 - **`np.array(x, copy=False)` raises `ValueError: Unable to avoid copy while creating an array as requested`.**
   The flag inverted meaning in numpy 2.0 and now means "never copy". Fix: `np.asarray(x)`, or `copy=None` for the
@@ -379,7 +388,7 @@ installed in this sandbox, so dispatch itself is unverified here, only the param
 |---|---|---|
 | Dense solve, known structure | `scipy.linalg.solve(A, b, assume_a='pos')` | also `'sym'`, `'her'`, `'diagonal'`, `'tridiagonal'`, `'banded'`, `'upper triangular'`, `'lower triangular'`, `'gen'` |
 | Stacked `(k,n,n)` solve | `np.linalg.solve(A, b[..., None])[..., 0]` | 1-D `b` broadcasts; 2-D `b` is not one-rhs-per-matrix |
-| Stacked factorization | `scipy.linalg.svd/eigh/lu/qr(A)` | batched from 1.16; unpack positionally, the container is a list on 1.16/1.17 and varies on 1.18 |
+| Stacked factorization | `scipy.linalg.svd/eigh/lu/qr(A)` | batched from 1.16 (`lu` earlier); unpack positionally: on 1.18 `svd`, `qr`, `lu` return a tuple and `eigh` a list, on 1.16/1.17 all but `lu` a list |
 | Generalized symmetric eigenproblem | `scipy.linalg.eigh(A, B)` | numpy has no `b=` |
 | Subset of eigenvalues | `scipy.linalg.eigh(A, subset_by_index=(0, 4))` | avoids a full decomposition |
 | Norm of a stack | `np.linalg.matrix_norm(A)` | `scipy.linalg.norm(A)` returns a scalar |

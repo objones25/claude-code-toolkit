@@ -1,6 +1,6 @@
 # Floating point, conditioning, and tolerances
 
-The numerical-analysis layer under every other file: what float64 stores, how to compare and sum floats in numpy, how to measure conditioning and convergence order instead of asserting them, and what the `rtol`/`atol`/`xtol` knobs in scipy actually control. **Every number below is real stdout from this sandbox** (Python 3.11.15, numpy 2.4.4, scipy 1.17.1); code first, output in the fenced block after it.
+The numerical-analysis layer under every other file: what float64 stores, how to compare and sum floats in numpy, how to measure conditioning and convergence order instead of asserting them, and what the `rtol`/`atol`/`xtol` knobs in scipy actually control. Code first, output in the fenced block after it. Outputs were first produced on Python 3.11.15, numpy 2.4.4, scipy 1.17.1 (Linux x86-64, OpenBLAS). On 2026-12-18 every block was run on numpy 2.4.4 / scipy 1.17.1 and on numpy 2.5.5 / scipy 1.18.1 on one machine (macOS arm64); outputs that differed between the two versions were updated to 2.5.5 / 1.18.1, and the rest are left as first printed. Timings and the last digits of round-off vary by machine.
 
 ## What `np.finfo` tells you
 
@@ -148,7 +148,7 @@ print(np.linalg.cond(A), np.linalg.norm(xb-xt)/np.linalg.norm(xt), np.linalg.nor
 4503599627370496.0 0.7071067811865475 2.220446049250313e-16
 ```
 
-Read columns 3 and 4 together. **The residual sits at machine epsilon in every row while the answer goes from 13 correct digits to none.** A backward-stable solve guarantees a small residual and nothing else; `err` tracks `cond * eps` across seven orders of magnitude. The `cond2(H)` values past `1e16` are themselves noise (an SVD of a matrix that singular in float64): numpy 2.5.4 printed `2.515e+17` and `3.109e+17` for `n = 14, 16`. From n=12 `scipy.linalg.solve` also emits `LinAlgWarning: An ill-conditioned matrix detected: slice 0 has rcond = 2.56e-17`. Treat that as "this answer is noise", not as cosmetic.
+Read columns 3 and 4 together. **The residual sits at machine epsilon in every row while the answer goes from 13 correct digits to none.** A backward-stable solve guarantees a small residual and nothing else; `err` tracks `cond * eps` across seven orders of magnitude. The `cond2(H)` values past `1e16` are themselves noise (an SVD of a matrix that singular in float64): numpy 2.5.5 on macOS arm64 printed `4.049e+17` and `1.110e+19` for `n = 14, 16`. From n=12 `scipy.linalg.solve` also emits `LinAlgWarning: An ill-conditioned matrix detected: slice 0 has rcond = 2.56e-17`. Treat that as "this answer is noise", not as cosmetic.
 
 The last line is the two-element version: `x_bad = (1, 0)` against `A = diag(1, eps)` is 71% wrong with a relative residual of 2e-16. Never validate a linear solve by its residual. Check `np.linalg.cond` (2-norm by default, an SVD; `p=1` is much cheaper) and switch to `scipy.linalg.lstsq` with an explicit `cond=` cutoff when it is large.
 
@@ -201,7 +201,7 @@ print((abs(1.0+1j*1e-20)*(1.0+1j*1e-20)).imag/1e-20, " true 2.0")
 ```
 
 ```
-(f, x, *, args=(), tolerances=None, maxiter=10, order=8, initial_step=0.5, step_factor=2.0, step_direction=0, preserve_shape=False, callback=None)
+(f, x, *, args=(), kwargs=None, tolerances=None, maxiter=10, order=8, initial_step=0.5, step_factor=2.0, step_direction=0, preserve_shape=False, callback=None)
 2.7182818284590224 7.144507208067807e-12 11 0 8.33193580784533e-15
 h=1e-08  complex step 2.71828182845904509e+00  rel err 0.0e+00
 h=1e-16  complex step 2.71828182845904509e+00  rel err 0.0e+00
@@ -209,11 +209,11 @@ h=1e-30  complex step 2.71828182845904509e+00  rel err 0.0e+00
 1.0  true 2.0
 ```
 
-`scipy.differentiate.derivative` runs an order-8 finite difference with Richardson-style adaptive step refinement, elementwise over an array `x`, returning a result object with `df`, an `error` estimate, `nfev`, and `status` (0 = converged). Here it reaches `8.3e-15` relative in 11 evaluations, four digits past the best hand-tuned central difference above. `scipy.misc.derivative` no longer exists; this is its replacement, with a different signature and return type. **Complex step**, `Im(f(x + ih))/h`, is exact to machine precision at *any* `h`, because nothing is subtracted: the derivative arrives in the imaginary part untouched by the real part's magnitude. `h=1e-30` gives zero relative error. Requirements: `f` analytic, and written so a complex argument flows through unbranched. `abs`, `max`, `min`, sorting, `np.where` on the input, and any `if x > 0` silently return the wrong answer, as the last line shows (1.0 instead of 2.0). Use `np.` functions, not `math.` ones, which reject complex input.
+`scipy.differentiate.derivative` runs an order-8 finite difference with Richardson-style adaptive step refinement, elementwise over an array `x`, returning a result object with `df`, an `error` estimate, `nfev`, and `status` (0 = converged). Here it reaches `8.3e-15` relative in 11 evaluations, four digits past the best hand-tuned central difference above. `scipy.misc.derivative` no longer exists; this is its replacement, with a different signature and return type. **Complex step**, `Im(f(x + ih))/h`, is exact to machine precision at *any* `h`, because nothing is subtracted: the derivative arrives in the imaginary part untouched by the real part's magnitude. `h=1e-30` gives zero relative error. Requirements: `f` analytic, and written so a complex argument flows through unbranched. `abs` and `np.abs` silently return the wrong answer, as the last line shows (1.0 instead of 2.0). Builtin `max`, `min`, `sorted` and `if x > 0` raise `TypeError` on a complex argument; `np.maximum` and `np.where(x > 0, ...)` compare real parts and gave the right answer (2.0) in a test of the same function. Use `np.` functions, not `math.` ones, which reject complex input.
 
 ## Tolerances in scipy solvers
 
-| Entry point | Knob | Default (`inspect.signature`, 1.17.1) | Meaning |
+| Entry point | Knob | Default (`inspect.signature`, 1.18.1) | Meaning |
 |---|---|---|---|
 | `solve_ivp` | `rtol`, `atol` | `1e-3`, `1e-6` (from `RK45`) | per-step *local* error target `atol + rtol*|y|`, not the global error; `rtol` is clamped to `100*eps = 2.22e-14` with a warning |
 | `quad` | `epsabs`, `epsrel` | `1.49e-08` each | QUADPACK stops when its error estimate meets either; `1.49e-08` is `sqrt(eps)` |
@@ -244,6 +244,6 @@ h=1e-30  complex step 2.71828182845904509e+00  rel err 0.0e+00
 | accurate sum | `np.sum(x)`; `math.fsum(x)`; `x32.sum(dtype=np.float64)` | pairwise O(log n) growth; `fsum` exactly rounded, 1-D, ~10x slower; `dtype=` also on `mean`, `var`, `cumsum`, `dot`, storage stays float32 |
 | conditioning | `np.linalg.cond(A)` | `(x, p=None)`; 2-norm default is an SVD, `p=1` is far cheaper; then `scipy.linalg.lstsq(A, b, cond=)` truncates singular values below `cond * smax` |
 | observed order, optimal step | `log2(e_h / e_{h/2})` over halved `h` | drifting down means the round-off floor; central `h* = eps**(1/3) = 6.1e-06` floor `eps**(2/3) = 3.7e-11`, forward `h* = eps**0.5 = 1.5e-08` floor `eps**0.5` |
-| accurate derivative | `scipy.differentiate.derivative(f, x)` | `(f, x, *, args=(), tolerances=None, maxiter=10, order=8, initial_step=0.5, step_factor=2.0, step_direction=0, preserve_shape=False, callback=None)` |
-| exact derivative, analytic `f` | `f(x + 1j*h).imag / h` with `h=1e-30` | complex step: no cancellation at all; fails on `abs`/`max`/comparisons |
+| accurate derivative | `scipy.differentiate.derivative(f, x)` | `(f, x, *, args=(), kwargs=None, tolerances=None, maxiter=10, order=8, initial_step=0.5, step_factor=2.0, step_direction=0, preserve_shape=False, callback=None)` |
+| exact derivative, analytic `f` | `f(x + 1j*h).imag / h` with `h=1e-30` | complex step: no cancellation at all; `abs` gives a silently wrong answer, `max`/`min`/`if` raise |
 | solver tolerances | `solve_ivp(rtol=, atol=)`, `quad(epsabs=, epsrel=)`, `brentq(xtol=, rtol=)` | `rtol` floors `2.22e-14` and `8.88e-16`; `quad` defaults `1.49e-08` |

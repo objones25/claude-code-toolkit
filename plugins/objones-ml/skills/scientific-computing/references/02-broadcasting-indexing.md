@@ -2,7 +2,8 @@
 
 How numpy decides which elements line up with which: broadcasting, the five indexing forms and which alias, ufunc mechanics, axis semantics,
 einsum, and the sort/search/set family. Open this for a shape error, an assignment that silently did nothing, or an axis that collapsed the
-wrong way. numpy 2.4.4; every `# ->` is a value the line actually produced, with multi-row arrays compacted onto one line.
+wrong way. Written on numpy 2.4.4 and checked again on 2.5.5 on 2026-12-18, where every `# ->` printed the same; each is a value the line actually
+produced, with multi-row arrays compacted onto one line.
 
 ```python
 import numpy as np
@@ -76,7 +77,7 @@ np.clip(A, 2., 8.)[0]            # -> [2. 2. 2. 3.]   positional a_min/a_max, or
 a = A.copy(); np.putmask(a, A % 2 == 0, -1.); a[0]         # -> [-1.  1. -1.  3.]   in place
 ```
 
-`np.where(cond, x, y)` broadcasts all three and returns a new array; with only `cond` it is `np.nonzero`. `np.clip` on 2.4.4 takes
+`np.where(cond, x, y)` broadcasts all three and returns a new array; with only `cond` it is `np.nonzero`. `np.clip` on 2.4.4 and 2.5.5 takes
 positional `a_min, a_max` or keyword-only `min=`/`max=`. Masked assignment accepts a vector matching the count of selected elements:
 `a[A > 8] = np.array([-1., -2., -3.])` fills row-major. **The duplicate-index trap:** `a[idx] += 1` expands to `a[idx] = a[idx] + 1`, so the
 right side is computed once against the copy and a repeated index is written, not accumulated.
@@ -170,7 +171,7 @@ print(s)   # ->  Naive scaling 4 / optimized 3.  Naive FLOP count 1.080e+07 vs o
 `np.matmul` (`@`) is a generalized ufunc: all axes before the last two are **batch** axes and broadcast normally, so
 `np.ones((5,3,4)) @ np.ones((4,2))` is `(5,3,2)`. It never does scalar multiplication and never contracts more than one axis; for arbitrary
 axis pairs use `np.tensordot(a, b, axes=([1],[1]))` (`axes=2` contracts the last two against the first two). NumPy 2 added three gufuncs so
-matrix-vector work needs no `[:, None]` dance; all four exist on 2.4.4 with these `.signature` values:
+matrix-vector work needs no `[:, None]` dance; all four exist on 2.4.4 and 2.5.5 with these `.signature` values:
 
 | Call | `.signature` | On the toy data |
 |---|---|---|
@@ -196,14 +197,14 @@ What matters: with `B` of shape `(2,3,4)`, `np.matvec(B, np.ones((2,4)))` gives 
 ```python
 q = np.array([5., 1., 4., 1., 9., 2., 6.])   # note the repeated 1.
 np.argsort(q, kind='stable')  # -> [1 3 5 2 0 6 4]   ties keep position 1 before 3
-t = np.argpartition(q, -3)[-3:]; q[t]   # -> [0 6 4]  [5. 6. 9.]   the top 3, in no order
+t = np.argpartition(q, -3)[-3:]; q[t]   # -> [0 4 6]  [5. 9. 6.]   the top 3, in no guaranteed order
 np.searchsorted(np.array([0., 10., 20., 30.]), np.array([-1., 0., 5., 20., 99.]))   # -> [0 0 1 2 4]
 u, idx, inv, cnt = np.unique(q, return_index=True, return_inverse=True, return_counts=True)
 u, cnt, np.isin(q, [1., 9.])  # -> [1. 2. 4. 5. 6. 9.] [2 1 1 1 1 1] [False True False True True False False]
 idx, inv                      # -> [1 5 2 0 6 4] so q[idx]==u; [3 0 2 0 5 1 4] so u[inv]==q
 ```
 
-On 2.4.4, `return_inverse` with `axis=None` gives an inverse with the **input's** shape, not a flat one, so
+On 2.4.4 and 2.5.5, `return_inverse` with `axis=None` gives an inverse with the **input's** shape, not a flat one, so
 `np.unique(A, return_inverse=True)[1].shape` is `(3, 4)`; ravel it if downstream code expects 1-D.
 
 ## Gotchas

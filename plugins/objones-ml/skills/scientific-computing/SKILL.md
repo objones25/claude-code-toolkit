@@ -2,12 +2,13 @@
 name: scientific-computing
 description: "NumPy and SciPy engineering reference and debugging guide. Use when writing, reviewing or debugging scientific Python: array shapes, dtypes, vectorization, linear algebra, sparse solvers, optimization, curve fitting, quadrature, ODEs, interpolation, FFT, or scipy.stats. Triggers: np.* or scipy.* questions, broadcast errors, singular matrices, NaN or non-convergence, wrong convergence order, \"why is this slow\". Not for pandas, plotting or deep learning (pytorch)."
 license: Apache-2.0
-compatibility: The scripts/ helpers run on Python 3.10+ with numpy and scipy installed; numpy 2.4 / scipy 1.17 themselves need Python 3.11+ (numpy 2.5 / scipy 1.18 need 3.12+). Reference docs are written against numpy 2.4.4 / scipy 1.17.1 and flag which APIs need newer versions. No network access required by the scripts; the tests in `scripts/tests/test_verify_api.py` need `uv` and PyPI access or they skip. 5 passed on 2026-11-03, macOS arm64, Python 3.13.
+compatibility: The scripts/ helpers run on Python 3.10+ with numpy and scipy installed; numpy 2.5 / scipy 1.18 themselves need Python 3.12+. Reference docs target numpy 2.5.5 / scipy 1.18.1 and list what differs on numpy 2.4 / scipy 1.17 and which APIs need newer versions. No network access required by the scripts. The tests' unit checks need only pytest; the release checks need `uv` and PyPI access (or a warm uv cache) and skip without them.
 metadata:
   author: owenbeckettjones
-  version: 1.0.3
-  numpy-version: "2.4.4"
-  scipy-version: "1.17.1"
+  version: 1.1.0
+  numpy-version: "2.5.5"
+  scipy-version: "1.18.1"
+  test-command: uv run --isolated --no-project --with pytest python -m pytest scripts/tests -q
 ---
 
 # Scientific Computing
@@ -23,20 +24,22 @@ solvers, replaced `random_state=` with `rng=`, and added whole modules
 python scripts/check_env.py
 ```
 
-It prints the numpy/scipy versions, the BLAS backend and thread count, float eps, and a
-warning naming which APIs in these references will be absent on an older stack. If the
-versions are not numpy 2.4 / scipy 1.17, also run:
+It prints the numpy/scipy versions, the BLAS backend, the BLAS thread pools when
+`threadpoolctl` is installed, float eps, and a warning naming which APIs in these references
+will be absent or behave differently on an older stack. If the versions are not
+numpy 2.5 / scipy 1.18, also run:
 
 ```bash
 python scripts/verify_api.py
 ```
 
-It introspects the installed libraries and reports every signature, removal, and behavior
-in these docs that has drifted. Where the script and this skill disagree, quote the script.
-Drift already measured on numpy 2.5.4 / scipy 1.18.1 is listed under "Known drift" in
-`references/00-module-map.md`.
+It compares the installed libraries with the signatures (including every one in the module
+map's new-functions table), removals and behaviors it lists from these docs, and reports the
+ones that differ. It does not check every value in `references/`. Where the script and this
+skill disagree, quote the script. What changed between numpy 2.4.4 / scipy 1.17.1 and the
+target is listed under "Changes since numpy 2.4 / scipy 1.17" in `references/00-module-map.md`.
 
-If neither library is installed, say the reference targets numpy 2.4.4 / scipy 1.17.1 and
+If neither library is installed, say the reference targets numpy 2.5.5 / scipy 1.18.1 and
 that unverified defaults may differ.
 
 **Step 2 - route to the reference you need.** Do not read all of `references/`. Read the
@@ -44,7 +47,7 @@ one or two files the task actually touches.
 
 | Read this | When the task is |
 |-----------|------------------|
-| `references/00-module-map.md` | "which module owns this", numpy vs scipy for the same job, NumPy 2.x migration, what is new in SciPy 1.15-1.17, known drift on numpy 2.5 / scipy 1.18 |
+| `references/00-module-map.md` | "which module owns this", numpy vs scipy for the same job, NumPy 2.x migration, what is new in SciPy 1.15-1.18, changes since numpy 2.4 / scipy 1.17 |
 | `references/01-arrays-dtypes.md` | ndarray semantics, dtypes, views vs copies, strides and memory layout, NEP 50 promotion, NaN handling, save/load |
 | `references/02-broadcasting-indexing.md` | broadcasting rules, the five kinds of indexing, ufuncs, axis and `keepdims`, `einsum`, sorting and set ops |
 | `references/03-vectorization-performance.md` | "why is this slow", replacing loops, temporaries and `out=`, memory layout, BLAS threads, profiling, when to leave numpy |
@@ -75,8 +78,8 @@ a number that is wrong and looks fine.
    `solve_banded` / `cho_solve` when you know the structure. Forming the inverse is slower
    and less accurate, and buys nothing: `inv` raises or warns on a singular matrix exactly
    as `solve` does.
-2. **Never form `A.T @ A`.** `cond(A.T @ A) = cond(A)**2`, so the normal equations throw
-   away half your correct digits. Use `lstsq` or QR.
+2. **Never form `A.T @ A`.** `cond(A.T @ A) = cond(A)**2`, so the normal equations lose
+   twice as many digits as `lstsq` or QR. Use `lstsq` or QR.
 3. **Check that the solver converged.** Most scipy solvers return a non-converged result
    that looks exactly like a converged one: check `sol.success` / `sol.status` for
    `solve_ivp`, `solve_bvp`, `minimize`, `root`, `least_squares`; `r.converged` / `r.flag`
@@ -101,9 +104,10 @@ a number that is wrong and looks fine.
    that overflowed without a warning.
 8. **Slicing gives a view, fancy indexing gives a copy.** `a[1:3] = 0` writes through to
    the parent; `a[mask][0] = 1` writes into a temporary and does nothing.
-9. **Never claim a signature or default from memory.** Every value in `references/` was
-   introspected from numpy 2.4.4 / scipy 1.17.1. Outside that set, check the installed
-   library with `inspect.signature` rather than guessing.
+9. **Never claim a signature or default from memory.** The signatures and defaults in
+   `references/` were introspected on numpy 2.4.4 / scipy 1.17.1, and the ones `verify_api.py`
+   lists were checked again on numpy 2.5.5 / scipy 1.18.1. Outside that set, check the
+   installed library with `inspect.signature` rather than guessing.
 
 ## Defaults to reach for
 
@@ -134,7 +138,7 @@ the trade-off.
 
 ## Accuracy protocol
 
-Before reporting any number as correct, run the two checks that catch most errors.
+Before reporting any number as correct, run these two checks.
 
 **Halve the tolerance and re-run.** If the answer moves, it was not converged, whatever the
 solver reported. This applies to every adaptive routine: `quad`, `solve_ivp`, `minimize`,
@@ -155,8 +159,9 @@ worse rather than better.
 
 - Show real shapes and values. When numpy/scipy are installed, run the snippet and paste
   actual output rather than describing what it would print. Code blocks in `references/`
-  run in file order on numpy 2.4.4 / scipy 1.17.1; timing tables and a few summary tables
-  are shown without the code that produced them.
+  that print output run in file order on numpy 2.5.5 / scipy 1.18.1; signature stubs,
+  deliberate error demos, one block that needs `threadpoolctl`, timing tables and a few
+  summary tables are not runnable output.
 - Compute before explaining. Walk through the actual numbers and dimensions, then say what
   they mean.
 - Thread one toy example through a whole explanation: same array, same shapes, start to

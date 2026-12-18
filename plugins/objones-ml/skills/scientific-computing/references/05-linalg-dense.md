@@ -1,6 +1,6 @@
 # Dense linear algebra: `scipy.linalg` and `np.linalg`
 
-Which call implements the factorization you already know, what it hands back, and where the return convention or an unchecked assumption wrecks the answer silently. **Every number below is real output from this sandbox** (Python 3.11.15, numpy 2.4.4, scipy 1.17.1, OpenBLAS 0.3.31); code first, output in the fenced block after. `t(f)` is a min-of-repeats timer. Prefer `scipy.linalg`: it exposes structure keywords, more drivers, more factorizations. Reach for `np.linalg` when you want array-API-standard batching.
+Which call implements the factorization you already know, what it hands back, and where the return convention or an unchecked assumption wrecks the answer silently. Code first, output in the fenced block after. Outputs were first produced on Python 3.11.15, numpy 2.4.4, scipy 1.17.1 (Linux x86-64, OpenBLAS). On 2026-12-18 every block was run on numpy 2.4.4 / scipy 1.17.1 and on numpy 2.5.5 / scipy 1.18.1 on one machine (macOS arm64); outputs that differed between the two versions were updated to 2.5.5 / 1.18.1, and the rest are left as first printed. Timings and the last digits of round-off vary by machine. `t(f)` is a min-of-repeats timer. Prefer `scipy.linalg`: it exposes structure keywords, more drivers, more factorizations. Reach for `np.linalg` when you want array-API-standard batching.
 
 > Timings and speed ratios in this file: date and machine not recorded. They vary by machine.
 
@@ -202,11 +202,11 @@ x = sla.cho_solve((c, low), np.ones(4)); print("cho_solve:", x.round(4), np.allc
 
 ```
 scipy row 0: [ 1.8412  0.057  -0.4927  0.0684] | numpy row 0: [1.8412 0.     0.     0.    ]
-Us.T@Us == S: True | Ln@Ln.T == S: True | Us == Ln.T: True | cho_factor low = False | max|tril(c,-1)| = 1.1354
+Us.T@Us == S: True | Ln@Ln.T == S: True | Us == Ln.T: True | cho_factor low = False | max|tril(c,-1)| = 0.0000
 cho_solve: [ 0.6469  0.9517  1.3336 -0.6599] True
 ```
 
-`np.linalg.cholesky(a, /, *, upper=False)` takes `upper=True` to match scipy. `cho_factor` returns `(c, lower)`; on 1.17 the *unused* triangle still holds original matrix entries (1.14, not 0), while 1.18 zeroes it and returns `lower` as a 0-d bool array instead of a `bool`. Either way, pass the tuple to `cho_solve` rather than slicing `c` as a triangular factor. `cholesky` zeroes the other triangle.
+`np.linalg.cholesky(a, /, *, upper=False)` takes `upper=True` to match scipy. `cho_factor` returns `(c, lower)`; on 1.18 the *unused* triangle is zeroed (the `0.0000` above) and `lower` is a 0-d bool array, while on 1.17 that triangle still held the original matrix entries (1.1354, not 0) and `lower` was a `bool`. Either way, pass the tuple to `cho_solve` rather than slicing `c` as a triangular factor. `cholesky` zeroes the other triangle.
 
 `schur(a, output='real', lwork=None, overwrite_a=False, sort=None, check_finite=True)` gives `(T, Z)` with `A == Z@T@Z.T` and `Z` orthogonal; `output='complex'` makes `T` strictly upper triangular, the real form leaves 2x2 blocks for complex pairs. `polar(a, side='right')` gives `(U, P)` with `A == U@P`, `U` unitary, `P` SPD. `expm(A)` (scaling and squaring) matches `funm(A, np.exp)` to `allclose`; `sqrtm(A)` and `funm(A, func, disp=True)` go complex when the spectrum demands it. Constructors: `block_diag`, `toeplitz(c, r=None)` (symmetric when `r` is omitted), `circulant`, `hankel`, `hilbert(n)` (`cond(hilbert(5)) = 4.77e+05`, a ready-made conditioning test bed), `invhilbert(n)` (exact).
 
@@ -226,14 +226,14 @@ cho_solve: [ 0.6469  0.9517  1.3336 -0.6599] True
 
 ## Batching: stacked `(k, n, n)` inputs
 
-`np.linalg.*` is batched per the array API: the last two axes are the matrix, everything before is batch. `scipy.linalg` accepts stacked input from 1.16 on, but on 1.16 and 1.17 **batched factorizations return a `list`, not a `tuple`**. On 1.18.1 batched `svd` and `qr` return a `tuple` while `eigh` and `lu_factor` still return a `list`, and the `shp` helper below then fails on the tuple results.
+`np.linalg.*` is batched per the array API: the last two axes are the matrix, everything before is batch. `scipy.linalg` accepts stacked input from 1.16 on (`det` and `lu` earlier), but **some batched factorizations return a `list`, not a `tuple`**: on 1.18.1 `eigh` and `lu_factor` do, while `svd`, `qr` and `lu` return a `tuple`. On 1.16 and 1.17 every one of these but `lu` returned a `list`.
 
 ```python
 rng = np.random.default_rng(8); k, n = 3, 4
 mk = lambda k: (lambda M: M @ M.transpose(0, 2, 1) + n*np.eye(n))(rng.standard_normal((k, n, n)))
 As, Aq = mk(k), mk(n)                        # As is (3,4,4); Aq is (4,4,4), so k == n
-shp = lambda r: (type(r).__name__, [np.shape(e) for e in r] if isinstance(r, list) else np.shape(r)); bq = rng.standard_normal((n, n))
-for nm, f in (("svd", sla.svd), ("eigh", sla.eigh), ("qr", sla.qr), ("lu_factor", sla.lu_factor), ("cholesky", sla.cholesky)): print(nm, "->", *shp(f(As)))
+shp = lambda r: (type(r).__name__, [np.shape(e) for e in r] if isinstance(r, (list, tuple)) else np.shape(r)); bq = rng.standard_normal((n, n))
+for nm, f in (("svd", sla.svd), ("eigh", sla.eigh), ("qr", sla.qr), ("lu", sla.lu), ("lu_factor", sla.lu_factor), ("cholesky", sla.cholesky)): print(nm, "->", *shp(f(As)))
 print("unbatched svd ->", type(sla.svd(As[0])).__name__, "| solve(As, b=(4,)) ->", sla.solve(As, rng.standard_normal(n)).shape)
 try: sla.solve(As, rng.standard_normal((k, n)))
 except Exception as e: print("solve(As, b=(3,4)) ->", type(e).__name__, e)
@@ -242,9 +242,10 @@ print("solve(Aq, b=(4,4)) ->", sla.solve(Aq, bq).shape, np.linalg.solve(Aq, bq).
 ```
 
 ```
-svd -> list [(3, 4, 4), (3, 4), (3, 4, 4)]
+svd -> tuple [(3, 4, 4), (3, 4), (3, 4, 4)]
 eigh -> list [(3, 4), (3, 4, 4)]
-qr -> list [(3, 4, 4), (3, 4, 4)]
+qr -> tuple [(3, 4, 4), (3, 4, 4)]
+lu -> tuple [(3, 4, 4), (3, 4, 4), (3, 4, 4)]
 lu_factor -> list [(3, 4, 4), (3, 4)]
 cholesky -> ndarray (3, 4, 4)
 unbatched svd -> tuple | solve(As, b=(4,)) -> (3, 4)
@@ -252,13 +253,13 @@ solve(As, b=(3,4)) -> ValueError incompatible shapes: a1.shape=(3, 4, 4) and b1.
 solve(Aq, b=(4,4)) -> (4, 4, 4) (4, 4, 4) | read as a broadcast matrix: True | b[...,None] -> (4, 4, 1) True
 ```
 
-Same call, different container depending on whether the input was stacked (and, on 1.18, on which factorization). Unpacking (`U, s, Vh = sla.svd(As)`) works on either, so this only bites code that tests `isinstance(out, tuple)`, does `out + (extra,)`, or caches the return. The right-hand side is the real trap: `solve` documents `b` as `(..., N, NRHS)`, so a trailing axis is always the **column index of a multi-RHS matrix**, never a batch index. A `(k, n)` array meaning one vector per batch element raises `ValueError` when `k != n`. When `k == n` the shapes line up and nothing complains: `(4, 4, 4)` against `(4, 4)` returns `(4, 4, 4)` from both libraries, reading `b` as one 4-column right-hand side broadcast across all 4 matrices. Write `b[..., None]` whenever you mean one vector per batch element.
+Same call, different container depending on whether the input was stacked and on which factorization. Unpacking (`w, V = sla.eigh(As)`) works on either, so this only bites code that tests `isinstance(out, tuple)`, does `out + (extra,)`, or caches the return. The right-hand side is the real trap: `solve` documents `b` as `(..., N, NRHS)`, so a trailing axis is always the **column index of a multi-RHS matrix**, never a batch index. A `(k, n)` array meaning one vector per batch element raises `ValueError` when `k != n`. When `k == n` the shapes line up and nothing complains: `(4, 4, 4)` against `(4, 4)` returns `(4, 4, 4)` from both libraries, reading `b` as one 4-column right-hand side broadcast across all 4 matrices. Write `b[..., None]` whenever you mean one vector per batch element.
 
 ## Gotchas
 
 - **`svd` returns `Vh`, not `V`.** Symptom: reconstruction or a projection is wrong, but shapes match and nothing raises. Cause: the third return is already `V.conj().T`; right singular vectors are its **rows**. Fix: `A == U[:, :k] @ np.diag(s) @ Vh` with `k = len(s)`, or `full_matrices=False` to drop the slice. `s` is 1-D, so `np.diag(s)` is mandatory. `np.linalg.svd` is identical, returning an `SVDResult` named tuple with fields `U, S, Vh`.
 - **`eig` output is unsorted and complex.** Symptom: `w[0]` is not the dominant eigenvalue, or downstream code chokes on `complex128`. Cause: `?geev` emits in deflation order and cannot promise real output for real input. Measured on symmetric `S`: `[0.2833+0.j, 3.9033+0.j, 1.7195+0.j, 2.6665+0.j]`. Fix: `eigh` for symmetric or Hermitian input (real, ascending). Otherwise sort by `np.argsort(w.real)` and take `.real` only after checking `np.abs(w.imag).max()`.
-- **scipy `cholesky` is upper, numpy `cholesky` is lower.** Symptom: `L @ L.T` reconstructs `A.T`, or a triangular solve returns nonsense. Cause: `scipy.linalg.cholesky(a, lower=False)` against `np.linalg.cholesky(a, /, *, upper=False)`. Fix: name the keyword every time. `cho_factor` on 1.17 additionally leaves the unused triangle full of original entries, so pass its `(c, lower)` tuple to `cho_solve` rather than slicing `c`.
+- **scipy `cholesky` is upper, numpy `cholesky` is lower.** Symptom: `L @ L.T` reconstructs `A.T`, or a triangular solve returns nonsense. Cause: `scipy.linalg.cholesky(a, lower=False)` against `np.linalg.cholesky(a, /, *, upper=False)`. Fix: name the keyword every time. Pass `cho_factor`'s `(c, lower)` tuple to `cho_solve` rather than slicing `c`: 1.18 zeroes the unused triangle, but 1.17 left it full of original entries.
 - **`inv(A) @ b`.** Symptom: slower code, lost digits, no error. Cause: an inverse is a factorization plus n solves, and multiplying by it adds a second rounding stage. Measured: `inv` `0.0082 s` against `solve(..., assume_a='pos')` `0.0050 s` on a 600x600 SPD matrix. Fix: `solve`, or `lu_factor`/`cho_factor` plus repeated `*_solve`. Genuinely needing `A^{-1}` as an object is rare.
 - **Forming `A.T @ A`.** Symptom: the fit degrades sharply as the model gets richer while the residual stays small. Cause: `cond(A.T@A) == cond(A)**2`, so the available digits halve. Measured on a degree-11 Vandermonde: `cond(A) = 1.18e+08`, `cond(A.T@A) = 1.34e+16`, normal-equation relative error `1.4e-02` against `lstsq`'s `6.4e-10`. Fix: `lstsq`, or economy `qr` plus `solve_triangular`. Never build normal equations for a fit you care about.
 - **`assume_a` is an unchecked promise.** Symptom: a plausible answer with a residual of order 1. Cause: `solve` reads only the triangle or band you claimed. Measured: `assume_a='pos'` on a nonsymmetric 3x3 whose upper triangle is SPD gives residual `3.2`; `assume_a='diagonal'` on a tridiagonal matrix gives residual `4.7`. Only an indefinite *symmetric* matrix reliably raises. Fix: check `np.allclose(A, A.T)` and `scipy.linalg.bandwidth(A)` once outside the loop, or leave `assume_a=None` and let scipy detect the structure.
@@ -281,4 +282,4 @@ Same call, different container depending on whether the input was stacked (and, 
 | other factorizations, matrix functions | `schur`, `polar`, `qz`, `rq`, `ldl`, `hessenberg`; `expm`, `sqrtm`, `funm`, `logm`, `expm_multiply` | `schur(output='complex')` for strictly triangular `T`; `expm_multiply(A, B)` when you only need `expm(A) @ B` |
 | constructors | `block_diag`, `toeplitz`, `circulant`, `hankel`, `hilbert`, `invhilbert`, `pascal` | `cond(hilbert(5)) = 4.77e+05`, a ready-made ill-conditioned test bed |
 | norms, conditioning | `np.linalg.norm(x, ord=)`, `matrix_norm`, `vector_norm`; `np.linalg.cond(x, p=None)` | the array-API pair fixes the meaning and batches; `p=2` is `s[0]/s[-1]` by SVD, `p=1` is a cheap LU estimate |
-| batched | `np.linalg.*` per the array API; `scipy.linalg.*` accepts `(k, n, n)` from 1.16 | scipy factorizations return a **list** when batched on 1.16/1.17 (1.18: `svd`/`qr` tuple, `eigh`/`lu_factor` list); `b` is `(..., N, NRHS)`, so use `b[..., None]` for one vector per batch element |
+| batched | `np.linalg.*` per the array API; `scipy.linalg.*` accepts `(k, n, n)` from 1.16 | batched `eigh`/`lu_factor` return a **list** on 1.18 (`svd`/`qr`/`lu` a tuple; on 1.16/1.17 all but `lu` a list); `b` is `(..., N, NRHS)`, so use `b[..., None]` for one vector per batch element |
