@@ -147,14 +147,17 @@ Decoding is therefore bandwidth-bound, and time per token scales with bytes move
 Quartering the bytes does not quarter the time: the torchao/GemLite benchmark (vendor
 numbers, its own kernels) measures int4 weight-only decode of Llama 3.1-8B on H100 at 1.95x
 over a bf16 `torch.compile` baseline at batch 1 and 1.14x to 1.95x across batch sizes and
-tensor-parallel sizes, because activations, the KV cache and dequantization cost do not
-shrink. The gains are on decode, and a batched, compute-bound prefill barely benefits.
+tensor-parallel sizes. The benchmark does not say why it falls short of 4x; activations,
+the KV cache and dequantization cost, which do not shrink, are the likely reasons. The gains
+are on decode: a batched, compute-bound prefill gains little and can be slower (the LLMC
+benchmark, arXiv 2405.06001, reports 4-bit weight-only prefill about 10% slower).
 
 **6. Group size is the accuracy knob.** `group_size=32` means one scale (and zero
 point) per 32 weights rather than per tensor, so the quantization grid tracks local
 weight magnitude. The overhead is small - one fp16 scale per group is
-`16 / (32 * 4) = 12.5%` on top of the int4 payload (0.25 if the zero point is also fp16) - and it is what makes int4
-usable at all. Smaller groups mean better accuracy and more overhead.
+`16 / (32 * 4) = 12.5%` on top of the int4 payload (0.25 if the zero point is also fp16). Int4 works without groups on
+large models (GPTQ's per-row 4-bit stays within 0.25 perplexity of fp16 at 175B), and
+grouping improves it further. Smaller groups mean better accuracy and more overhead.
 
 ## Gotchas
 
@@ -226,6 +229,11 @@ reference.
 - Sizing arithmetic in the walkthrough is computed from the stated bit widths.
 - torchao 0.18.0 introspected on torch 2.15.0: `quantize_(model, config, filter_fn=_is_linear,
   device=None)`, `Int4WeightOnlyConfig(group_size=128, ...)`, the config names in
-  `dir(torchao.quantization)`; walkthrough steps 1 to 3 executed there.
+  `dir(torchao.quantization)`; walkthrough steps 1 to 3 executed there, and again on torch
+  2.16.0 with torchao 0.18.0 (2026-12-18).
 - github.com/pytorch/ao docs (inference workflow table, first quantization
   example, int4 packing formats by device).
+- Frantar et al., "GPTQ", arXiv 2210.17323, section on 175B models - per-row 4-bit within
+  0.25 perplexity of full precision; finer grouping improves it further.
+- Gong et al., "LLMC", arXiv 2405.06001 - 4-bit weight-only prefill about 10% slower,
+  decode 40% to 60% faster.

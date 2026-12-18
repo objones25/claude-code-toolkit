@@ -64,7 +64,7 @@ Component APIs, introspected from torch 2.15.0:
 | Pick a kernel | `with sdpa_kernel(SDPBackend.FLASH_ATTENTION): ...` | backends: `FLASH_ATTENTION`, `EFFICIENT_ATTENTION`, `CUDNN_ATTENTION`, `MATH`, `OVERRIDEABLE`; auto-selected otherwise. `sdpa_kernel(backends, set_priority=False)` |
 | Which backend can run | `torch.nn.attention.can_use_flash_attention(params)` | diagnose a silent fallback to `MATH` |
 | High-level module | `nn.MultiheadAttention(embed_dim, num_heads, batch_first=False)` | opposite mask convention; note the `batch_first` default |
-| RMSNorm | `nn.RMSNorm(normalized_shape, eps=None, elementwise_affine=True)` | no bias; `eps=None` resolves to the dtype epsilon, so set it from the checkpoint config (`1e-6` in the LLaMA-1 `params.json` copies and Hugging Face config, `1e-5` Llama 3.x) |
+| RMSNorm | `nn.RMSNorm(normalized_shape, eps=None, elementwise_affine=True)` | no bias; `eps=None` resolves to the dtype epsilon, so set it from the checkpoint config (`1e-6` in the LLaMA-1 `params.json` copies and Hugging Face's llama-7b config, though its llama-65b config has `1e-5`; `1e-5` Llama 3.x) |
 | FlexAttention | `flex_attention(q, k, v, score_mod=None, block_mask=None, scale=None, enable_gqa=False, return_lse=False, kernel_options=None)` | custom masks and score modifications, compiled into one kernel |
 | Block mask | `create_block_mask(mask_mod, B, H, Q_LEN, KV_LEN, device=None, BLOCK_SIZE=128, ...)` | precompute once, reuse every step |
 | Mask combinators | `and_masks(...)`, `or_masks(...)`, `noop_mask` | compose mask_mods |

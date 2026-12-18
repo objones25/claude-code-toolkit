@@ -29,7 +29,7 @@ ep = torch.export.export(model.eval(), example, dynamic_shapes={"x": {0: batch}}
 torch.export.save(ep, "model.pt2")
 ```
 
-`strict` defaults to `False` (2.13 through 2.15) - the non-strict path traces with real tensors
+`strict` defaults to `False` from 2.8 on (`True` on 2.7.1 and earlier) - the non-strict path traces with real tensors
 and tolerates more Python. Pass `strict=True` to get TorchDynamo's soundness checks
 and a hard error on anything it cannot verify.
 
@@ -167,7 +167,7 @@ batch=17: (17, 2)
   it can silently misbehave with tensors that change identity each step.
 - **Export is not compile.** `torch.export` refuses graph breaks by design - there is
   no eager fallback. A model that compiles fine can fail to export.
-- **`strict=False` is the default (2.13 through 2.15).** Older code and older docs assume
+- **`strict=False` is the default from 2.8 on.** Code and docs written for 2.7 and earlier assume
   `strict=True`; the two paths accept different Python.
 - **Higher-order ops reject input mutation.** `torch.cond` already refused an in-place op
   on an input on 2.14.1 ("Encountered input mutation during higher order op tracing"),
@@ -202,7 +202,7 @@ replica starts warm. In 2.13 Inductor moved kernel compilation from a thread poo
 a subprocess pool, so compile-time parallelism no longer fights the GIL, and the
 CuTeDSL backend gives GEMM and RMSNorm a second codegen path alongside Triton.
 
-**Typical speedups:** the TorchInductor paper (ASPLOS 2024, A100, written by the PyTorch team)
+**Typical speedups:** the PyTorch 2 paper (Ansel et al., ASPLOS 2024, A100, written by the PyTorch team)
 reports geometric-mean speedups on the HuggingFace suite of 1.45x for float16 training, 1.24x
 for float32 training and 1.91x for float16 inference. Gains depend on whether the model is
 kernel-launch bound (large gains) or already dominated by a few big matmuls (small gains). Measure with

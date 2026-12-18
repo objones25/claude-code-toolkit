@@ -73,8 +73,12 @@ re-read in this audit. None of these claims is about an API that changed between
   CUDA kernels, CUDA graph capture. These are from release notes or docs and say so.
 - Speedup and memory-saving figures quoted from the 2.13 release blog (FlexAttention on
   MPS up to ~12x over SDPA on sparse patterns; `LinearCrossEntropyLoss` up to 4x lower peak
-  GPU memory) have no run recorded here. On CPU (2026-11-16) the default `options=None` saved
-  nothing and `LinearCrossEntropyOptions()` cut peak memory about 16x for a shape that was not
-  recorded; a 2.16.0 rerun gave 5x to 21x across four shapes. GPU peak memory was not measured.
+  GPU memory) have no run recorded here. On CPU the default `options=None` saves nothing.
+  Earlier figures for `LinearCrossEntropyOptions()` (about 16x on 2026-11-16, 5x to 21x on
+  2.16.0) did not record their shapes and could not be reproduced. A 2026-12-17 rerun on
+  2.16.0 (CPU peak RSS over forward and backward, fp32; B tokens, D hidden
+  size, V vocabulary; ratio of `options=None` to `LinearCrossEntropyOptions()`) gave 2.5x at B=2048,
+  D=512, V=32000; 3.3x at B=4096, D=1024, V=32000; 5.2x at B=4096, D=1024, V=128000; and
+  4.6x at B=8192, D=1024, V=128000. GPU peak memory was not measured.
 - The official 2.15 blog post on pytorch.org could not be fetched; the GitHub release notes
   and the PyTorchKR summary were used instead.

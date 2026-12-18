@@ -2,10 +2,10 @@
 name: pytorch
 description: "PyTorch engineering reference and debugging guide. Use when writing, reviewing or debugging PyTorch code: training loops, nn.Module, DataLoader, optimizers, AMP, fine-tuning and LoRA, torch.compile, DDP or FSDP2, quantization, or upgrading torch. Triggers: torch.* questions, .pt or .safetensors checkpoints, shape, device or dtype errors, NaN loss, CUDA OOM, \"my model won't learn\", \"review my training script\". Not for ML theory with no PyTorch code, or sizing an LLM (transformer-architecture)."
 license: Apache-2.0
-compatibility: Scripts need Python 3.11+ (torch 2.15 dropped 3.10) and torch; lint_pytorch.py needs only the standard library. References are verified against torch 2.16.0 / torchvision 0.29.2 (CPU builds); the quantization examples were last run with torchao 0.18.0 on torch 2.15.0. Run pytest from the skill root to re-check every walkthrough, script and claim. No network access required.
+compatibility: Scripts need Python 3.11+ (torch 2.15 dropped 3.10) and torch; lint_pytorch.py needs only the standard library. References are verified against torch 2.16.0 / torchvision 0.29.2 (CPU builds); the quantization examples run with torchao 0.18.0 on torch 2.16.0. Run pytest from the skill root to re-check the walkthroughs, the scripts and the claims pinned in tests. No network access required.
 metadata:
   author: owenbeckettjones
-  version: 1.3.0
+  version: 1.3.1
   verified-against: "torch 2.16.0, 2.15.0"
   pytorch-version: "2.16.0"
   torchvision-version: "0.29.2"
@@ -143,8 +143,8 @@ optimizer). If it can, the bug is downstream: data, labels, augmentation, LR.
   and fails on any mismatch.
 - Thread one toy example through a whole explanation - same tensor, same shapes.
 - Annotate every line that changes a shape with the shape before and after.
-- Name the version when an API is version-sensitive ("`strict` defaults to `False`, 2.13
-  through 2.16").
+- Name the version when an API is version-sensitive ("`strict` defaults to `False`
+  from 2.8 on").
 - Define each non-obvious term, variable, or mechanism on first use.
 - For a review, lead with the verdict and the bugs that silently ruin a run, then the rest;
   `examples/05-reviewing-a-training-script.md` shows the shape.

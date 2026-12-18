@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.3.1, 2026-12-18
+
+Corrects what the second 2026-12-17 audit found in the text the 1.3.0 fixes added (see `AUDIT.md`).
+
+- `00`: `verify_api.py` reports the two 2.16 default changes only on 2.15.0 or earlier; the CuTeDSL RMSNorm kernel is new in 2.13; the PyTorchKR page translates the whole 2.15 blog.
+- `04`: torchvision's `retinanet_resnet50_fpn_v2` uses a GIoU loss, not L1; Muon's measured speedup at 0.1B is 1.3x.
+- `09`: the LLaMA-1 `1e-6` RMSNorm eps holds for the llama-7b Hugging Face config, not llama-65b.
+- `13`, `14`, `16`, `sources.md`: the torch.compile, bf16, int4 grouping, prefill, compile-time and `LinearCrossEntropyOptions` figures are scoped to what the sources and reruns show. The unrecorded-shape memory figures are replaced by four recorded shapes.
+- `SKILL.md`, `11`: `torch.export`'s `strict` defaults to `False` from 2.8.0 on (`True` on 2.7.1), checked by introspection on 2.5.1, 2.6.0, 2.7.1, 2.8.0, 2.9.1, 2.10.0 and 2.12.1 through 2.16.0 (2.11 not checked).
+- Tests: `tests/test_reference_facts.py` pins the `strict` default, torchvision's RetinaNet box losses and `verify_api.py`'s no-drift result on 2.16, each against the reference text. The other corrections are source-backed prose with no test.
+
+| Date | Machine | Versions | Result |
+|---|---|---|---|
+| 2026-12-18 | macOS arm64 (Apple Silicon) | Python 3.13, torch 2.16.0, torchvision 0.29.2, torchao 0.18.0 | 422 passed, 2 skipped |
+| 2026-12-18 | macOS arm64 (Apple Silicon) | Python 3.13, torch 2.15.0, torchvision 0.29.2, torchao 0.18.0 | 419 passed, 5 skipped |
+
 ## 1.3.0, 2026-12-17
 
 Moves the skill to torch 2.16.0 and corrects what the 2026-12-17 audit found (see `AUDIT.md`).

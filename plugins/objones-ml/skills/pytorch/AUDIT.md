@@ -1,3 +1,43 @@
+# Audit, 2026-12-17 (second run)
+
+Version audited: 1.3.0. Audit report: `audits/pytorch/2026-12-17-2.md` in this repository
+(gitignored, kept locally). It checked only text that no earlier audit had checked: 180 of
+1913 inventoried items (9%), all in text written by the 1.3.0 fixes. 153 confirmed, 2 wrong,
+1 stale, and 24 disputed after a 3-round blind review. In 7 of the disputed items, auditor
+and reviewer agreed the claim was wrong and disagreed only about the evidence. The other
+1733 items were not checked in this run and are not vouched for here.
+
+## Errors fixed in 1.3.1
+
+| Items | File | Was | Now |
+|---|---|---|---|
+| I-P2-0042 | `00` | both changed defaults "reported by `verify_api.py` on 2.16.0" | reported when it runs on 2.15.0 or earlier; on 2.16.0 it prints no drift |
+| I-L-0007 | `00` | the CuTeDSL backend, GEMM and RMSNorm, is not new in 2.13 | the GEMM code is in 2.12.1; the Quack-based RMSNorm kernel is new in 2.13 |
+| I-P2-0058 | `00` | PyTorchKR page is a partial translation through Core Features | a translation of the whole blog |
+| I-W4-R1-01 | `04` | RetinaNet defaults to L1 | `retinanet_resnet50_fpn` uses L1, `retinanet_resnet50_fpn_v2` GIoU |
+| I-P2-0098 | `04` | Muon 1.4x at 0.1B | Muon 1.3x; 1.4x is the best of the matrix-based optimizers |
+| I-P3-0026 | `09` | 1e-6 in "the Hugging Face config" | the llama-7b config; llama-65b has 1e-5 |
+| I-P4-0041 | `13` | torch.compile 1.24x to 1.91x in the PyTorch 2 paper | that range is the HuggingFace suite; other suites reach 2.77x |
+| I-P4-0039, I-P4-0040 | `13` | bf16 about 2x over TF32; 42% less transformer memory | up to 2x (A100 peak ratio); about 40% for a large block on CPU |
+| I-W5-R1-06, I-P4-0048, I-P4-0049 | `14` | grouping makes int4 usable at all; the causes of the decode shortfall as fact; prefill barely benefits | GPTQ's ungrouped 4-bit is within 0.25 perplexity at 175B; causes marked as likely; prefill can be about 10% slower (LLMC) |
+| I-P1-0117, I-P1-0118, I-W5-R1-07 | `sources.md` | LinearCrossEntropyOptions saves 16x and 5x to 21x, shapes unrecorded | the earlier figures could not be reproduced; four recorded shapes give 2.5x to 5.2x |
+| I-P4-0070, I-P1-0048 | `16` | first compile 3.5 to 4.6 s, one run on 2.15.0 | 3.2 to 6.1 s over repeated runs on 2.15.0 and 2.16.0 |
+| I-L-0004, I-L-0005 | `SKILL.md` | quantization examples last run on 2.15.0; tests check "every claim" | they run on 2.16.0; tests check the claims they pin |
+| suggestion | `SKILL.md`, `11` | `strict=False` default dated 2.13 to 2.15 (or 2.16) | `False` from 2.8.0 on, `True` on 2.7.1 and earlier, by introspection |
+
+`AUDIT.md`'s 1.3.0 table below says decode is bandwidth-bound for "single-stream decode only"
+(I-P1-0043). That is too narrow: small batches are memory-bound too. The table is a dated
+record and is left as written; `14-quantization.md` does not repeat the error.
+
+## Known, not fixed
+
+- Disputed items not listed above were disputes about evidence quality (a vendor source, a
+  quote that was a table caption) where both sides agreed the claim holds.
+- Nothing was run on CUDA or NCCL.
+- One round-3 reviewer saw the auditor's verdict for I-P4-0039 by opening a worker script.
+- The fixes above were not re-audited by a fresh reviewer; the test runs in `CHANGELOG.md`
+  are their evidence.
+
 # Audit, 2026-12-17
 
 Version audited: 1.2.5. Audit report: `audits/pytorch/2026-12-17.md` in this repository

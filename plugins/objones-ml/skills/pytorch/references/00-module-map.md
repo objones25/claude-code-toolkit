@@ -79,7 +79,7 @@ Verified from the 2.13 release notes and by introspection.
 | `FSDPModule.set_separate_reduce_scatter_group(True)` | dedicated communicator so reduce-scatter overlaps all-gather |
 | FlexAttention on MPS | up to ~12x over SDPA on sparse masks; dense still favors SDPA |
 | FlexAttention deterministic backward (CUDA) | opt in via `torch.use_deterministic_algorithms(True)` |
-| CuTeDSL Inductor backend | announced as a Prototype in 2.13: a second GPU codegen path alongside Triton for GEMM and RMSNorm (the code is already in 2.12.1, so it is not new in 2.13) |
+| CuTeDSL Inductor backend | announced as a Prototype in 2.13: a second GPU codegen path alongside Triton for GEMM and RMSNorm (the GEMM code is already in 2.12.1; the Quack-based RMSNorm kernel is new in 2.13) |
 | torchcomms | announced in 2.13 as a distributed communications backend with better fault tolerance and tracing (2.12 already contains torchcomms code, so it is not new in 2.13) |
 | Python 3.15 / 3.15t wheels | Linux only, via `download.pytorch.org`, not PyPI; `torch.compile` unsupported there (2.15 adds Dynamo support for 3.15) |
 
@@ -181,7 +181,7 @@ and come from the notes only.
 | Optimizers and schedulers raise `ValueError` for out-of-range hyperparameters, e.g. a non-integer `StepLR(step_size=2.0)` | pass values in the documented ranges |
 | `torch.compiler.precompile.capture()` uses `DynamoTracer` by default; `load()` must import the captured function, so an artifact captured from a lambda or a function in the capturing script raises `PrecompileError` in a fresh process (not run here) | define the function in an importable module, or pass `tracer=MakeFxTracer()` for the 2.15 behavior |
 
-**Changed defaults (both reported by `verify_api.py` on 2.16.0):**
+**Changed defaults (`verify_api.py` reports both when run on 2.15.0 or earlier; on 2.16.0 it prints no drift):**
 
 | API | 2.15 | 2.16 |
 |-----|------|------|
@@ -208,7 +208,7 @@ whose CUDA builds include MAGMA.
   and github.com/pytorch/pytorch/releases/tag/v2.15.0 (FSDP2 `reduce_dtype`, DCP stride,
   nested-tensor `weights_only` and `torch.foreach` entries).
 - dev-discuss.pytorch.org/t/pytorch-release-2-15-key-dates/3434 - release date.
-- PyTorchKR bilingual partial translation of the 2.15 release blog (English paragraphs with Korean translations, through the Core Features section), discuss.pytorch.kr/t/pytorch-2-15/12351.
+- PyTorchKR bilingual translation of the whole 2.15 release blog (English paragraphs with Korean translations, through the Deprecations section), discuss.pytorch.kr/t/pytorch-2-15/12351.
 - PyTorch 2.13 release blog, pytorch.org/blog/pytorch-2-13-release-blog (July 8, 2026).
 - PyTorch 2.14 release blog, pytorch.org/blog/pytorch-2-14-release-blog (September 2, 2026).
 - docs.pytorch.org/docs/2.13 - `pytorch-api.html` module index, `quantization.html`,
