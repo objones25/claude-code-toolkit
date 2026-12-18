@@ -2,7 +2,7 @@
 
 How to make numpy/scipy code fast and how to tell when it already is: the interpreter-overhead cost model, loop-to-array rewrites, the price of temporaries, memory layout and BLAS, and where to profile instead of guess.
 
-**Every timing below came from a `timeit` run in this sandbox** (Python 3.11.15, numpy 2.4.4, scipy 1.17.1, scipy-openblas 0.3.31.188.0 `USE64BITINT DYNAMIC_ARCH NO_AFFINITY Haswell`, 2 vCPU, L2 4 MiB, L3 260 MiB). Absolute milliseconds are machine-specific and will not reproduce elsewhere. **Only the ratios transfer**, and even those shift with core count and cache size. Output is pasted verbatim in a fenced block; where a timing table stands alone, the code was `timeit.repeat` around the expressions named in it.
+**Every timing below came from a `timeit` run on one Linux x86-64 machine** (Python 3.11.15; numpy 2.4.4 with its bundled scipy-openblas 0.3.31.188.0 `USE64BITINT DYNAMIC_ARCH NO_AFFINITY Haswell`; scipy 1.17.1, whose wheel bundles OpenBLAS 0.3.30; 2 vCPU, L2 4 MiB, L3 260 MiB). On 2026-12-18 the code blocks were run on numpy 2.4.4 / scipy 1.17.1 and on numpy 2.5.5 / scipy 1.18.1 on a second machine (macOS arm64): only timings differed between the versions. Absolute milliseconds are machine-specific and will not reproduce elsewhere. **Only the ratios transfer**, and even those shift with core count and cache size. Output is pasted verbatim in a fenced block; where a timing table stands alone, the code was `timeit.repeat` around the expressions named in it.
 
 Every block in this file assumes:
 
@@ -246,4 +246,4 @@ per-trajectory speedup: 178x     (values agree: True)
 | build an array in a loop | list, then `np.array(list)` / `np.concatenate(list)`, or `np.fromiter(gen, dtype, count=n)` | never `np.append` in a loop |
 | avoid a temporary | `np.multiply(a, b, out=buf)`, `buf += c` | ~1.3x at 5e6, can lose in cache; measure before adopting |
 | control BLAS threads | `threadpoolctl.threadpool_limits(limits=1, user_api='blas')` | installed here (3.6.0), scoped; `OMP_NUM_THREADS` must precede import |
-| sequential inner loop | vectorize the ensemble, loop the time axis | 178x here; `numba` and `cython` are **not installed** in this sandbox |
+| sequential inner loop | vectorize the ensemble, loop the time axis | 178x here; `numba` and `cython` were **not installed** on the machine that produced these timings |

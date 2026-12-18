@@ -220,7 +220,7 @@ domain.` For a stiff complex problem, split into real and imaginary parts (`z = 
 `[[Re A, -Im A], [Im A, Re A]]`) and use `LSODA` or `Radau` on the real system. `BDF` accepts complex `y0`, but its
 orders 3 to 5 are not A-stable near the imaginary axis, which is where oscillatory (Schrodinger-type) eigenvalues
 sit: on `y' = (-0.001 + 10i) y` over `[0, 10]` at `rtol=1e-8` it took 1996 steps with error 5.5e-6, against 180 steps
-and 6.3e-8 for `DOP853` (scipy 1.17.1). On scipy 1.17.1, `LSODA` with `jac=` given as an ndarray raises
+and 6.3e-8 for `DOP853` (scipy 1.17.1). On scipy 1.17.1 and 1.18.1, `LSODA` with `jac=` given as a 2x2 or larger ndarray raises
 `ValueError: The truth value of an array ... is ambiguous`; pass `jac=lambda t, y: J` instead. `solve_bvp` also
 accepts complex problems: pass a complex initial guess `y`.
 

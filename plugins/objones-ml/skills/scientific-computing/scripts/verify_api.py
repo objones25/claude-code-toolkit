@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check the signatures and behaviors this skill's references assert.
 
-Every entry below was introspected from numpy 2.4.4 / scipy 1.17.1. Run this
+Every entry below was introspected from numpy 2.5.5 / scipy 1.18.1. Run this
 when check_env.py reports different versions. Anything printed as DRIFT or
 MISSING means the references are wrong for the installed library and the
 script's output wins. Exit status is 0 when nothing drifted, 1 otherwise.
@@ -24,7 +24,7 @@ def _norm(sig: str) -> str:
     """Replace private sentinel defaults, whose repr embeds a memory address."""
     return _SENTINEL.sub("<sentinel>", sig)
 
-# (dotted path, expected signature string as of numpy 2.4.4 / scipy 1.17.1)
+# (dotted path, expected signature string as of numpy 2.5.5 / scipy 1.18.1)
 SIGNATURES: list[tuple[str, str | None]] = [
     # linear algebra
     ("scipy.linalg.solve",
@@ -34,7 +34,7 @@ SIGNATURES: list[tuple[str, str | None]] = [
      "(a, b, cond=None, overwrite_a=False, overwrite_b=False, "
      "check_finite=True, lapack_driver=None)"),
     ("scipy.linalg.qr",
-     "(a, overwrite_a=False, lwork=None, mode='full', pivoting=False, "
+     "(a, overwrite_a=False, lwork=<sentinel>, mode='full', pivoting=False, "
      "check_finite=True)"),
     ("scipy.linalg.svd",
      "(a, full_matrices=True, compute_uv=True, overwrite_a=False, "
@@ -46,8 +46,9 @@ SIGNATURES: list[tuple[str, str | None]] = [
      "check_finite=True)"),
     ("numpy.linalg.lstsq", "(a, b, rcond=None)"),
     ("numpy.linalg.qr", "(a, mode='reduced')"),
-    ("numpy.sort", "(a, axis=-1, kind=None, order=None, *, stable=None)"),
-    ("scipy.optimize.nnls", "(A, b, *, maxiter=None, atol=<sentinel>)"),
+    ("numpy.sort",
+     "(a, axis=-1, kind=None, order=None, *, stable=None, descending=<no value>)"),
+    ("scipy.optimize.nnls", "(A, b, *, maxiter=None)"),
 
     # sparse
     ("scipy.sparse.linalg.cg",
@@ -81,7 +82,14 @@ SIGNATURES: list[tuple[str, str | None]] = [
      "check_finite=None, bounds=(-inf, inf), method=None, jac=None, *, "
      "full_output=False, nan_policy=None, **kwargs)"),
     ("scipy.optimize.elementwise.find_root",
-     "(f, init, /, *, args=(), tolerances=None, maxiter=None, callback=None)"),
+     "(f, init, /, *, args=(), kwargs=None, tolerances=None, maxiter=None, "
+     "callback=None)"),
+    ("scipy.optimize.elementwise.find_minimum",
+     "(f, init, /, *, args=(), kwargs=None, tolerances=None, maxiter=100, "
+     "callback=None)"),
+    ("scipy.optimize.elementwise.bracket_root",
+     "(f, xl0, xr0=None, *, xmin=None, xmax=None, factor=None, args=(), "
+     "kwargs=None, maxiter=1000)"),
 
     # integrate
     ("scipy.integrate.solve_ivp",
@@ -97,8 +105,14 @@ SIGNATURES: list[tuple[str, str | None]] = [
     ("scipy.integrate.simpson", "(y, x=None, *, dx=1.0, axis=-1)"),
     ("scipy.integrate.fixed_quad", "(func, a, b, args=(), n=5)"),
     ("scipy.integrate.tanhsinh",
-     "(f, a, b, *, args=(), log=False, maxlevel=None, minlevel=2, atol=None, "
-     "rtol=None, preserve_shape=False, callback=None)"),
+     "(f, a, b, *, args=(), kwargs=None, log=False, maxlevel=None, minlevel=2, "
+     "atol=None, rtol=None, preserve_shape=False, callback=None)"),
+    ("scipy.integrate.nsum",
+     "(f, a, b, *, step=1, args=(), kwargs=None, log=False, maxterms=1048576, "
+     "tolerances=None)"),
+    ("scipy.integrate.cubature",
+     "(f, a, b, *, rule='gk21', rtol=1e-08, atol=0, max_subdivisions=10000, "
+     "args=(), workers=1, points=None)"),
 
     # interpolate
     ("scipy.interpolate.CubicSpline",
@@ -113,12 +127,23 @@ SIGNATURES: list[tuple[str, str | None]] = [
      "epsilon=None, degree=None)"),
     ("scipy.interpolate.make_smoothing_spline",
      "(x, y, w=None, lam=None, *, axis=0)"),
+    ("scipy.interpolate.AAA",
+     "(x, y, *, rtol=None, max_terms=100, clean_up=True, clean_up_tol=1e-13)"),
+    ("scipy.interpolate.make_splrep",
+     "(x, y, *, w=None, xb=None, xe=None, k=3, s=0, t=None, nest=None, "
+     "bc_type=None)"),
 
     # differentiate
     ("scipy.differentiate.derivative",
-     "(f, x, *, args=(), tolerances=None, maxiter=10, order=8, "
+     "(f, x, *, args=(), kwargs=None, tolerances=None, maxiter=10, order=8, "
      "initial_step=0.5, step_factor=2.0, step_direction=0, "
      "preserve_shape=False, callback=None)"),
+    ("scipy.differentiate.jacobian",
+     "(f, x, *, tolerances=None, maxiter=10, order=8, initial_step=0.5, "
+     "step_factor=2.0, step_direction=0)"),
+    ("scipy.differentiate.hessian",
+     "(f, x, *, tolerances=None, maxiter=10, order=8, initial_step=0.5, "
+     "step_factor=2.0)"),
 
     # fft / signal
     ("scipy.fft.rfftfreq", "(n, d=1.0, *, xp=None, device=None)"),
@@ -133,17 +158,20 @@ SIGNATURES: list[tuple[str, str | None]] = [
      "(data, statistic, *, n_resamples=9999, batch=None, vectorized=None, "
      "paired=False, axis=0, confidence_level=0.95, alternative='two-sided', "
      "method='BCa', bootstrap_result=None, rng=None, random_state=None)"),
+    ("scipy.stats.make_distribution", "(dist)"),
+    ("scipy.stats.Normal", "(mu=None, sigma=None, **kwargs)"),
     ("scipy.stats.linregress",
      "(x, y, alternative='two-sided', *, axis=0, nan_policy='propagate', "
      "keepdims=False)"),
 ]
 
-# Names the references assert are GONE from numpy 2.x.
+# Names the references assert are GONE from numpy 2.x (in1d and trapz went
+# in 2.4, row_stack in 2.5, the rest in 2.0).
 NUMPY_REMOVED = [
     "float_", "int0", "NaN", "Inf", "NAN", "infty", "alltrue", "sometrue",
     "cumproduct", "product", "round_", "in1d", "trapz", "msort", "mat",
     "byte_bounds", "issubsctype", "set_string_function", "safe_eval",
-    "deprecate", "source", "who", "disp",
+    "deprecate", "source", "who", "disp", "row_stack",
 ]
 
 # Names the references assert EXIST.
@@ -151,15 +179,9 @@ MUST_EXIST = [
     "numpy.trapezoid", "numpy.isin", "numpy.vecdot", "numpy.matvec",
     "numpy.vecmat", "numpy.linalg.matrix_norm", "numpy.linalg.vector_norm",
     "numpy.linalg.svdvals",
-    "scipy.differentiate.jacobian", "scipy.differentiate.hessian",
-    "scipy.optimize.elementwise.bracket_root",
-    "scipy.optimize.elementwise.find_minimum",
-    "scipy.integrate.cubature", "scipy.integrate.nsum",
     "scipy.integrate.cumulative_simpson", "scipy.integrate.qmc_quad",
-    "scipy.interpolate.AAA", "scipy.interpolate.make_splrep",
     "scipy.interpolate.FloaterHormannInterpolator",
     "scipy.sparse.csr_array", "scipy.sparse.random_array",
-    "scipy.stats.make_distribution", "scipy.stats.Normal",
     "scipy.stats.permutation_test", "scipy.stats.false_discovery_control",
     "scipy.signal.ShortTimeFFT", "scipy.signal.oaconvolve",
 ]
@@ -217,9 +239,9 @@ def main(verbose: bool = False) -> int:
         still_there = [n for n in NUMPY_REMOVED if hasattr(np, n)]
         if still_there:
             print(f"STILL PRESENT: {', '.join('np.' + n for n in still_there)}")
-            if set(still_there) <= {"in1d", "trapz"}:
-                print("  numpy 2.0-2.3: these are deprecated, not yet removed "
-                      "(removal came in 2.4).")
+            if set(still_there) <= {"in1d", "trapz", "row_stack"}:
+                print("  numpy 2.0-2.4: these are deprecated, not yet removed "
+                      "(in1d and trapz went in 2.4, row_stack in 2.5).")
             else:
                 print("  This is numpy 1.x; the references assume numpy 2.x.")
             problems += 1
@@ -253,6 +275,12 @@ def main(verbose: bool = False) -> int:
         "NEP 50: np.float32(1) + 1.0 stays float32",
         (np.float32(1) + 1.0).dtype == np.float32))
     checks.append((
+        "np.linalg.eig returns complex even when every eigenvalue is real",
+        np.linalg.eigvals(np.diag([1.0, 2.0])).dtype.kind == "c"))
+    checks.append((
+        "assigning arr.shape warns (DeprecationWarning)",
+        _warns(_assign_shape, DeprecationWarning)))
+    checks.append((
         "np.array(x, copy=False) raises when a copy is required",
         _raises(lambda: np.array(np.arange(3.0), dtype=np.int64, copy=False),
                 ValueError)))
@@ -285,19 +313,24 @@ def main(verbose: bool = False) -> int:
             "scipy.linalg accepts stacked (k, n, n) input",
             batched is not _FAILED))
         checks.append((
-            "batched scipy.linalg.svd returns a list (2-D input: a tuple)",
-            isinstance(batched, list)))
+            "batched scipy.linalg.svd returns a tuple, like 2-D input",
+            isinstance(batched, tuple)))
         S = np.array([[4.0, 2.0], [2.0, 3.0]])
         c, low = linalg.cho_factor(S)
         checks.append((
-            "cho_factor returns a bool `lower` and leaves the unused triangle "
-            "unzeroed",
-            isinstance(low, bool) and c[1, 0] == S[1, 0]))
+            "cho_factor zeroes the unused triangle and returns `lower` as a "
+            "0-d bool ndarray",
+            isinstance(low, np.ndarray) and low.ndim == 0 and c[1, 0] == 0.0))
         A = np.vander(np.linspace(0.0, 1.0, 5), 2)
         res = linalg.lstsq(A, np.arange(5.0) ** 2)[1]
         checks.append((
-            "scipy.linalg.lstsq residues is a np.float64 scalar (overdetermined)",
-            type(res) is np.float64))
+            "scipy.linalg.lstsq residues is a 0-d ndarray (overdetermined)",
+            isinstance(res, np.ndarray) and res.ndim == 0))
+        checks.append((
+            "scipy.linalg.cholesky on a non-SPD matrix names potrf",
+            _error_text(lambda: linalg.cholesky(np.array([[1.0, 2.0],
+                                                          [2.0, 1.0]])))
+            .startswith("Internal potrf return info")))
     except ImportError:
         pass
 
@@ -333,6 +366,28 @@ def _call(fn):
         return fn()
     except Exception:
         return _FAILED
+
+
+def _error_text(fn) -> str:
+    try:
+        fn()
+    except Exception as e:  # noqa: BLE001 - any error: its message is what is checked
+        return str(e)
+    return ""
+
+
+def _assign_shape() -> None:
+    import numpy as np
+    a = np.zeros(4)
+    a.shape = (2, 2)
+
+
+def _warns(fn, category) -> bool:
+    import warnings
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        fn()
+    return any(issubclass(x.category, category) for x in w)
 
 
 def _raises(fn, exc) -> bool:

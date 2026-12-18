@@ -101,7 +101,7 @@ Fix parameters you know with `f<name>=`: `floc=0`, `fscale=1`, `fa=2`.
 `stats.Uniform`, `stats.Mixture`, and `stats.make_distribution(dist)` to convert an old-style
 distribution into one. These support arithmetic on distribution objects and have cleaner
 parameterization (`stats.Normal(mu=2.0, sigma=3.0)`). The classic `stats.norm` interface is
-not going anywhere; the new one is worth using for anything involving transformed or mixed
+not deprecated as of scipy 1.18 (scipy's own tutorial: "it is not deprecated at this time"); the new one is worth using for anything involving transformed or mixed
 distributions.
 
 Multivariate: `multivariate_normal`, `dirichlet`, `wishart`, `multinomial`. These take

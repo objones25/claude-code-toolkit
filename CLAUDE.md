@@ -24,7 +24,6 @@ Run a skill's tests from its own folder with the `test-command` in its `SKILL.md
 | bash-scripting-specialist | none | `scripts/tests` |
 | hook-writer | none | `tests` |
 | pytorch | `--with torch==2.16.0 --with torchvision==0.29.2 --with numpy` | `tests` (about 4 minutes) |
-| scientific-computing | none, but it needs network access | `scripts/tests` |
 
 Add `--isolated` after `uv run` to any `test-command` too. Without it, uv also uses a `.venv` it finds in a parent folder, and some pytest-expert and pytorch tests then fail.
 

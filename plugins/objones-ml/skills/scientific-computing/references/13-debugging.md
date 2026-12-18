@@ -1,7 +1,8 @@
 # Debugging: Symptom to Fix
 
 Start here for any traceback, warning, `nan`, or wrong-looking number. Every message below
-was produced on numpy 2.4.4 / scipy 1.17.1, so the text matches what you will actually see.
+was produced on numpy 2.4.4 / scipy 1.17.1. Where scipy 1.18 changed a message (`cholesky`), both are given; the
+others were not rechecked on numpy 2.5.5 / scipy 1.18.1.
 The last section covers the harder case: no error at all, just a wrong answer.
 
 ## Errors, by message
@@ -14,7 +15,7 @@ The last section covers the harder case: no error at all, just a wrong answer.
 | `ValueError: zero-size array to reduction operation maximum which has no identity` | `max`/`min`/`argmax` on an empty array or an empty group | guard on `.size`, or use `np.max(a, initial=-np.inf)` |
 | `LinAlgError: Singular matrix` (numpy) / `A singular matrix detected: slice(s) [0] are singular.` (scipy) | `A` is exactly or numerically singular | check `np.linalg.cond(A)` and `matrix_rank(A)`; if rank-deficient use `lstsq` or `pinv`, not `solve` |
 | `ValueError: array must not contain infs or NaNs` | `nan`/`inf` reached a LAPACK call | `np.isfinite(A).all()`; find where they entered, do not just mask them |
-| `LinAlgError: 2-th leading minor of the array is not positive definite` (scipy 1.17), `Internal potrf return info = [2] for slices [0].` (1.18), `Matrix is not positive definite` (numpy) | `cholesky` on a matrix that is not SPD | check symmetry (`allclose(A, A.T)`) and `eigvalsh(A).min()`; add jitter `A + 1e-10*I` only if you understand why it is indefinite |
+| `LinAlgError: Internal potrf return info = [2] for slices [0].` (scipy 1.18), `2-th leading minor of the array is not positive definite` (1.17), `Matrix is not positive definite` (numpy) | `cholesky` on a matrix that is not SPD | check symmetry (`allclose(A, A.T)`) and `eigvalsh(A).min()`; add jitter `A + 1e-10*I` only if you understand why it is indefinite |
 | `TypeError: cg() got an unexpected keyword argument 'tol'` | Krylov solvers renamed `tol` to `rtol`, keyword-only | `cg(A, b, rtol=1e-10)` |
 | `ValueError: f(a) and f(b) must have different signs` | `brentq`/`bisect` bracket does not straddle a root | plot or scan `f` first; `optimize.bracket_root` finds one automatically |
 | `ValueError: \`y0\` must be 1-dimensional.` | `solve_ivp(f, span, 1.0)` | pass `[1.0]` |

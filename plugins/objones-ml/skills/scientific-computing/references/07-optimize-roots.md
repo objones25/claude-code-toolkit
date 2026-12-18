@@ -1,6 +1,6 @@
 # Root finding, minimization, curve fitting: `scipy.optimize`, `scipy.differentiate`
 
-Which entry point to call, which method to pass it, and what goes wrong silently. **Every number below is real output from this sandbox** (Python 3.11.15, numpy 2.4.4, scipy 1.17.1); code first, output in the fenced block after. Signatures come from `inspect.signature` on the installed library.
+Which entry point to call, which method to pass it, and what goes wrong silently. Code first, output in the fenced block after. Outputs were first produced on Python 3.11.15, numpy 2.4.4, scipy 1.17.1 (Linux x86-64, OpenBLAS). On 2026-12-18 every block was run on numpy 2.4.4 / scipy 1.17.1 and on numpy 2.5.5 / scipy 1.18.1 on one machine (macOS arm64); outputs that differed between the two versions were updated to 2.5.5 / 1.18.1, and the rest are left as first printed. Timings and the last digits of round-off vary by machine. Signatures come from `inspect.signature` on the installed library.
 
 Every block in this file assumes:
 
@@ -175,7 +175,7 @@ constr_violation 0.0 optimality 5.4e-09 | `gtol` termination condition is satisf
 SLSQP   [0.41494475 0.1701105 ]
 COBYLA  [0.41494981 0.17010037]
 ```
-`trust-constr`, `SLSQP`, and `COBYLA` all accept an infeasible `x0` and work into the feasible set: from `x0=[5, 5]`, `trust-constr` still returned `[0.41494542, 0.17010916]`. What they do not tolerate is `keep_feasible=True` with an infeasible `x0`, or a constraint function that raises or returns `nan` outside the feasible region; for that, set `keep_feasible=True` on the bound guarding the domain and start feasible. `COBYLA` accepts `'eq'` dicts in 1.17.1 and satisfied the equality here to `5e-06`, but it works internally with inequalities, so use `SLSQP` or `COBYQA` when an equality must hold tightly. Read `r.constr_violation` (`trust-constr`) or evaluate the constraints at `r.x` yourself: `success=True` is the optimizer's termination test, not a feasibility claim.
+`trust-constr`, `SLSQP`, and `COBYLA` all accept an infeasible `x0` and work into the feasible set: from `x0=[5, 5]`, `trust-constr` still returned `[0.41494542, 0.17010916]`. What they do not tolerate is `keep_feasible=True` with an infeasible `x0`, or a constraint function that raises or returns `nan` outside the feasible region; for that, set `keep_feasible=True` on the bound guarding the domain and start feasible. `COBYLA` accepts `'eq'` dicts from 1.16 (1.15 raises `ValueError: Constraints of type 'eq' not handled by COBYLA`) and satisfied the equality here to `2.2e-16` on 1.17.1 and 1.18.1. It handles an equality internally as two inequalities, so on other problems prefer `SLSQP` or `COBYQA` when an equality must hold tightly. Read `r.constr_violation` (`trust-constr`) or evaluate the constraints at `r.x` yourself: `success=True` is the optimizer's termination test, not a feasibility claim.
 
 ## Curve fitting and nonlinear least squares
 
@@ -207,7 +207,7 @@ One bad point out of 40 pulls the decay rate `b` from 1.3 to 0.926, a 29% error,
 
 ## Derivatives for optimizers
 
-- `differentiate.derivative(f, x, *, args=(), tolerances=None, maxiter=10, order=8, initial_step=0.5, step_factor=2.0, step_direction=0, preserve_shape=False, callback=None)` -> `.df`; `differentiate.jacobian(f, x, *, tolerances=None, maxiter=10, order=8, initial_step=0.5, step_factor=2.0, step_direction=0)` -> `.df`; `differentiate.hessian(f, x, *, tolerances=None, maxiter=10, order=8, initial_step=0.5, step_factor=2.0)` -> `.ddf`, not `.df`
+- `differentiate.derivative(f, x, *, args=(), kwargs=None, tolerances=None, maxiter=10, order=8, initial_step=0.5, step_factor=2.0, step_direction=0, preserve_shape=False, callback=None)` -> `.df`; `differentiate.jacobian(f, x, *, tolerances=None, maxiter=10, order=8, initial_step=0.5, step_factor=2.0, step_direction=0)` -> `.df`; `differentiate.hessian(f, x, *, tolerances=None, maxiter=10, order=8, initial_step=0.5, step_factor=2.0)` -> `.ddf`, not `.df`
 - `approx_fprime(xk, f, epsilon=1.4901161193847656e-08, *args)`, `check_grad(func, grad, x0, *args, epsilon=1.4901161193847656e-08, direction='all', rng=None, seed=None)`
 
 `check_grad` returns the 2-norm of `approx_fprime(x0, func) - grad(x0)`. Small means consistent to finite-difference accuracy, roughly `1e-05` relative on a well-scaled problem. **Run it on every hand-written gradient before debugging anything else.**
@@ -244,7 +244,7 @@ hessian max |ddf - rosen_hess| 1.3e-10 nfev 253
 | `direct(func, bounds, *, eps=..., ...)` | DIviding RECTangles, deterministic, derivative-free | small `n`, hard cap on evaluations; slow to finish |
 | `brute(func, ranges, Ns=20, finish=fmin, workers=1)` | grid search, `Ns**n` points | `n <= 3`, or to produce a `p0` for a local method |
 
-On 4-D Rosenbrock over `[-3, 3]^4`: `differential_evolution` reached `|x-1| = 4.4e-16` in 24965 evaluations, `shgo` `1.4e-05` in 192, `dual_annealing` `8.6e-06` in 8411, `basinhopping` `1.3e-05` in 10364, `direct` only `1.8e+00` in 491. Two orders of magnitude of cost for the same answer. `rng=` is the current keyword on `differential_evolution`, `basinhopping`, and `dual_annealing`; `seed=` is still accepted there but deprecated. `shgo` and `direct` are deterministic and take neither.
+On 4-D Rosenbrock over `[-3, 3]^4`: `differential_evolution` reached `|x-1| = 4.4e-16` in 24965 evaluations, `shgo` `1.4e-05` in 192, `dual_annealing` `8.6e-06` in 8411, `basinhopping` `1.3e-05` in 10364, `direct` only `1.8e+00` in 491. The three that stopped near `1e-5` (`shgo`, `dual_annealing`, `basinhopping`) differ 54x in cost; `differential_evolution` spent 130x `shgo`'s evaluations to get about ten more digits. `rng=` is the current keyword on `differential_evolution`, `basinhopping`, and `dual_annealing`; `seed=` is still accepted there as the legacy name, and `differential_evolution(seed=1)` emits no warning on 1.17.1 or 1.18.1 (the scipy 1.15 release notes planned warnings from 1.17). `shgo` and `direct` are deterministic and take neither.
 
 ## Gotchas
 
