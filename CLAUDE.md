@@ -22,12 +22,12 @@ Run a skill's tests from its own folder with the `test-command` in its `SKILL.md
 | async-expert | `--with httpx` | `scripts` |
 | bash-scripting-specialist | none | `scripts/tests` |
 | hook-writer | none | `tests` |
-| pytorch | `--with torch --with torchvision --with numpy` | `tests` (about 4 minutes) |
+| pytorch | `--with torch==2.16.0 --with torchvision==0.29.2 --with numpy` | `tests` (about 4 minutes) |
 | scientific-computing | none, but it needs network access | `scripts/tests` |
 
 Add `--isolated` after `uv run` to any `test-command` too. Without it, uv also uses a `.venv` it finds in a parent folder, and some pytest-expert and pytorch tests then fail.
 
-pytorch's `test_shipped_references_have_no_doc_findings` fails in the full suite and passes alone. The cause is unknown, so don't assume your change broke it.
+pytorch's torch version is pinned because its tests check the references against the installed torch: `test_shipped_references_have_no_doc_findings` fails on any release whose defaults or names differ from what the references say. When a new torch comes out, update the skill for it (its "Extend this skill" step 5), then raise the pin.
 
 ## What changes together
 
