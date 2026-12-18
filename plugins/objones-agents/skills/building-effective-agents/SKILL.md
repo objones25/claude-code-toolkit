@@ -2,7 +2,7 @@
 name: "building-effective-agents"
 description: "Design and diagnose AI agents: tools, context, memory, evals, security, multi-agent, cost. Use when an LLM calls tools, loops or orchestrates other LLM calls, even if nobody says \"agent\". Triggers: \"should this be an agent or a script\", \"my agent says it succeeded but didn't\", \"it runs out of context\", \"it picks the wrong tool\", \"how do I eval this\", \"why is it slow and expensive\", \"which framework\". Not for writing an MCP server's code (mcp-builder)."
 metadata:
-  version: "1.2.1"
+  version: "1.3.0"
   test-command: "python3 -m pytest tests -q"
 ---
 

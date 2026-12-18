@@ -41,7 +41,7 @@ Scope credentials to the acting user, then go further. Scoping still assumes the
 
 ## Audit script
 
-`scripts/rule_of_two_audit.py manifest.json` takes a manifest of tools (which of A, B, C each confers) and sessions (tools held, human gates, inputs from other sessions) and reports sessions holding all three. A session receiving free text from a session that read untrusted input inherits [A]; a fixed-schema handoff does not.
+`scripts/rule_of_two_audit.py manifest.json` takes a manifest of tools (which of A, B, C each confers) and sessions (tools held, human gates, inputs from other sessions) and reports sessions holding all three. A session receiving free text from a session that read untrusted input inherits [A], through any number of free-text hops; a fixed-schema handoff does not.
 
 ## Diagnosing
 

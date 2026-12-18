@@ -12,8 +12,8 @@ Checks
   thin-desc      descriptions under 15 words
   vague-param    parameter names like `id`, `user`, `data` that invite the wrong value
   write-unmarked tools whose names suggest side effects but carry no MCP annotations
-  catalog-size   total definition size past the point where on-demand loading
-                 usually pays (roughly 10 tools or 10K tokens, Anthropic's guideline)
+  catalog-size   10 or more tools, or definitions over 10K tokens: the point where
+                 Anthropic's tool search docs say on-demand loading pays
 
 This is a heuristic screen, not a verdict. Confirm overlap with a tool-selection
 eval on real tasks before merging or renaming tools.
@@ -64,7 +64,10 @@ def words(text: str) -> set[str]:
 
 
 def name_parts(name: str) -> set[str]:
-    return {p for p in re.split(r"[_\-.\s]+|(?<=[a-z])(?=[A-Z])", name.lower()) if p}
+    # Split camelCase before lowercasing, or the case boundary is gone.
+    # Also split an acronym from the word after it: HTTPDelete -> HTTP, Delete.
+    return {p.lower() for p in re.split(r"[_\-.\s]+|(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", name)
+            if p}
 
 
 def jaccard(a: set[str], b: set[str]) -> float:
@@ -97,7 +100,7 @@ def lint(tools: Sequence[dict[str, Any]], overlap: float = 0.5) -> tuple[list[Fi
                                     "side-effect name with no annotations (destructiveHint / idempotentHint / openWorldHint)"))
     def_tokens = sum(len(json.dumps(t["raw"])) // 4 for t in ts)
     stats = {"tools": len(ts), "definition_tokens_est": def_tokens}
-    if len(ts) > 10 or def_tokens > 10_000:
+    if len(ts) >= 10 or def_tokens > 10_000:
         findings.append(Finding("catalog-size", [], f"{len(ts)} tools, ~{def_tokens:,} definition tokens: "
                                 "consider on-demand tool loading, keep the 3-5 most used always loaded"))
     # dedupe boundary findings

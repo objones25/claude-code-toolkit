@@ -1,6 +1,6 @@
 # Frameworks and SDKs
 
-Versions and API names below were checked on 2026-11-02 against PyPI and each project's docs (via Context7), with defaults confirmed in the released wheels where noted in `sources.md`. These libraries release weekly; re-check before quoting a default or an API name.
+Versions below are PyPI's latest on 2026-12-18. Loop-cap defaults were read from those releases' code, and API names were checked against each project's docs and code on 2026-12-17 (`sources.md` gives the release each was checked on). These libraries release weekly; re-check before quoting a default or an API name.
 
 ## How to choose
 
@@ -15,22 +15,22 @@ The loop itself is small: call the model, dispatch tool calls, append results, r
 
 Model-vendor SDKs (Claude Agent SDK, OpenAI Agents SDK, Google ADK) give the tightest integration with that vendor's hosted tools and context features. Model-agnostic frameworks (LangGraph, Pydantic AI, CrewAI, Microsoft Agent Framework, smolagents) cost a little integration for portability.
 
-## Comparison (versions as of 2026-11-16)
+## Comparison (versions as of 2026-12-18)
 
 | Framework (version) | Loop cap (default) | Pause for approval, resume | Durable state | Long-term memory | Multi-agent | Tracing | MCP client |
 |---|---|---|---|---|---|---|---|
-| Claude Agent SDK `claude-agent-sdk` 0.2.182 | `max_turns`, `max_budget_usd` | `can_use_tool` callback; `PreToolUse` hook returns `defer`, resume the session later | Sessions: `resume`, `fork_session`, `session_store` | `AgentDefinition.memory` scopes; auto compaction | `agents=` with `AgentDefinition`, invoked via the Agent tool | OpenTelemetry (traces in beta) | `mcp_servers`, in-process `create_sdk_mcp_server` |
-| OpenAI Agents SDK `openai-agents` 0.24.0 | `max_turns` (10) | `needs_approval` on tools; `result.interruptions`, `state.approve(i)`, `Runner.run(agent, state)` | `RunState.to_json()` / `from_json()`; Sessions (SQLite, Redis, SQLAlchemy, ...) | Sessions; sandbox agents get a `Memory` capability (`agents.sandbox.capabilities`) that carries lessons across runs | `handoffs`, `agent.as_tool()` | Built-in traces; `add_trace_processor` | Stdio / Streamable HTTP / SSE servers; `HostedMCPTool` |
-| LangGraph 1.2.22 / LangChain 1.5.0 | `recursion_limit` (10,007); `ModelCallLimitMiddleware`, `ToolCallLimitMiddleware` | `interrupt()` + `Command(resume=...)` with a checkpointer and `thread_id`; `HumanInTheLoopMiddleware` | Checkpointers (in-memory, Postgres, SQLite) | Store (`put`, `search`) | Subagent as tool; `SubAgentMiddleware` (deepagents) | LangSmith | `langchain.mcp` adapter |
-| Google ADK `google-adk` 2.14.1 | `RunConfig.max_llm_calls` (500) | `require_confirmation` / `tool_context.request_confirmation`; `ResumabilityConfig` | `SessionService` (in-memory, database, SQLite, Vertex) | `MemoryService` + `load_memory` tool | `sub_agents`, `AgentTool`, Sequential / Parallel / Loop agents, `Workflow` graphs | OpenTelemetry, Cloud Trace | `McpToolset` |
-| CrewAI 1.15.41 | `Agent.max_iter` (25 in this release; set it explicitly), `max_execution_time` | `Task(human_input=True)`; `@human_feedback` in Flows | Flow `@persist`; checkpoints on `kickoff` | Unified `Memory` (`remember`, `recall`) | Crews with delegation, orchestrated by Flows | OpenTelemetry internally; export not confirmed | `Agent(mcps=[...])` |
-| Pydantic AI 2.68.0 | `UsageLimits(request_limit=50, ...)` | `requires_approval` → `DeferredToolRequests` → `deferred_tool_results` | Message history; durable execution via Temporal, DBOS, Prefect | Not in `pydantic-ai`; the separate `pydantic-ai-harness` package has a `memory` capability | Call an agent inside a tool; pydantic-graph | OpenTelemetry (`Instrumentation`), Logfire optional | `MCPToolset` |
-| smolagents 1.26.0 | `max_steps` (20) | No built-in pause; interrupt from a step callback, `run(reset=False)` | In-process only | `agent.memory` (this run) | `managed_agents` | OpenTelemetry via OpenInference | `MCPClient` |
-| Microsoft Agent Framework `agent-framework` 1.26.0 | `function_invocation_configuration["max_iterations"]` (40) | `@tool(approval_mode="always_require")`; reply with an approval response on the same `AgentSession` | `AgentSession`; workflow checkpoint storage | `context_providers` | `as_tool()`, `WorkflowBuilder`, handoff and sequential orchestrations | OpenTelemetry | `MCPStdioTool`, `MCPStreamableHTTPTool` |
+| Claude Agent SDK `claude-agent-sdk` 0.2.199 | `max_turns`, `max_budget_usd` | `can_use_tool` callback; `PreToolUse` hook returns `defer`, resume the session later | Sessions: `resume`, `fork_session`, `session_store` | `AgentDefinition.memory` scopes; auto compaction | `agents=` with `AgentDefinition`, invoked via the Agent tool | OpenTelemetry (traces in beta) | `mcp_servers`, in-process `create_sdk_mcp_server` |
+| OpenAI Agents SDK `openai-agents` 0.28.0 | `max_turns` (10) | `needs_approval` on tools; `result.interruptions`, `state.approve(i)`, `Runner.run(agent, state)` | `RunState.to_json()` / `from_json()`; Sessions (SQLite, Redis, SQLAlchemy, ...) | Sessions; sandbox agents get a `Memory` capability (`agents.sandbox.capabilities`) that carries lessons across runs | `handoffs`, `agent.as_tool()` | Built-in traces; `add_trace_processor` | Stdio / Streamable HTTP / SSE servers; `HostedMCPTool` |
+| LangGraph 1.3.5 / LangChain 1.7.0 | `recursion_limit` (10,007); `ModelCallLimitMiddleware`, `ToolCallLimitMiddleware` | `interrupt()` + `Command(resume=...)` with a checkpointer and `thread_id`; `HumanInTheLoopMiddleware` | Checkpointers (in-memory, Postgres, SQLite) | Store (`put`, `search`) | Subagent as tool; `SubAgentMiddleware` (deepagents) | LangSmith | `langchain.mcp` adapter |
+| Google ADK `google-adk` 2.17.1 | `RunConfig.max_llm_calls` (500) | `require_confirmation` / `tool_context.request_confirmation`; `ResumabilityConfig` | `SessionService` (in-memory, database, SQLite, Vertex) | `MemoryService` + `load_memory` tool | `sub_agents`, `AgentTool`, Sequential / Parallel / Loop agents, `Workflow` graphs | OpenTelemetry, Cloud Trace | `McpToolset` |
+| CrewAI 1.15.52 | `Agent.max_iter` (25 in this release; set it explicitly), `max_execution_time` | `Task(human_input=True)`; `@human_feedback` in Flows | Flow `@persist`; checkpoints on `kickoff` | Unified `Memory` (`remember`, `recall`) | Crews with delegation, orchestrated by Flows | OpenTelemetry internally; export not confirmed | `Agent(mcps=[...])` |
+| Pydantic AI 2.82.0 | `UsageLimits(request_limit=50, ...)` | `requires_approval` → `DeferredToolRequests` → `deferred_tool_results` | Message history; durable execution via Temporal, DBOS, Prefect, Hatchet | Not in `pydantic-ai`; the separate `pydantic-ai-harness` package has a `memory` capability | Call an agent inside a tool; pydantic-graph | OpenTelemetry (`Instrumentation`), Logfire optional | `MCPToolset` |
+| smolagents 1.26.1 | `max_steps` (20) | No built-in pause; interrupt from a step callback, `run(reset=False)` | In-process only | `agent.memory` (this run) | `managed_agents` | OpenTelemetry via OpenInference | `MCPClient` |
+| Microsoft Agent Framework `agent-framework` 1.29.0 | `function_invocation_configuration["max_iterations"]` (40) | `@tool(approval_mode="always_require")`; reply with an approval response on the same `AgentSession` | `AgentSession`; workflow checkpoint storage | `context_providers` | `as_tool()`, `WorkflowBuilder`, handoff and sequential orchestrations | OpenTelemetry | `MCPStdioTool`, `MCPStreamableHTTPTool` |
 
 Notes on that table:
 
-- smolagents had no release between 2026-05-29 and 2026-11-16. Its `CodeAgent` runs model-written Python; the local executor is not a security sandbox (`security.md`).
+- smolagents released 1.26.1 on 2026-12-16, its first release since 1.26.0 on 2026-05-29. Its `CodeAgent` runs model-written Python; the local executor is not a security sandbox (`security.md`).
 - The MCP Python SDK (`mcp` 2.3.0) renamed `FastMCP` to `MCPServer` in v2 and supports the 2026-07-28 `input_required` flow on the client side. It is a protocol SDK, not an agent loop.
 - Microsoft Agent Framework replaced AutoGen and Semantic Kernel's agent APIs; migration guides are on Microsoft Learn.
 
@@ -40,7 +40,7 @@ What each framework lets you intercept, since this is where guardrails and verif
 
 | Framework | Before tool call | After tool call | Around model call | Run level |
 |---|---|---|---|---|
-| Claude Agent SDK | `PreToolUse` (allow / deny / ask / defer, edit input) | `PostToolUse`, `PostToolUseFailure` (add context, replace output) | `PreCompact` | `Stop`, `SubagentStart/Stop`, `UserPromptSubmit` |
+| Claude Agent SDK | `PreToolUse` (allow / deny / ask / defer, edit input) | `PostToolUse` (add context, replace output), `PostToolUseFailure` (add context) | None; `PreCompact` runs before a conversation is compacted, not around each call | `Stop`, `SubagentStart/Stop`, `UserPromptSubmit` |
 | OpenAI Agents SDK | `tool_input_guardrails`, `on_tool_start` | `tool_output_guardrails`, `on_tool_end` | `on_llm_start/end` | `@input_guardrail`, `@output_guardrail` (tripwires) |
 | LangChain 1.x | `wrap_tool_call` | `wrap_tool_call` | `before_model`, `after_model`, `wrap_model_call` | `before_agent`, `after_agent` |
 | Google ADK | `before_tool_callback` | `after_tool_callback`, `on_tool_error_callback` | `before/after_model_callback` | Plugins: `before/after_run_callback`, `on_event_callback` |

@@ -34,10 +34,10 @@ Two rules learned the hard way:
 - **Verification.** "Done" with no evidence is rejected and fed back; repeated false "done" ends in a distinct failure status instead of looping forever.
 - **Approval.** A gated tool is denied by default, the denial reaches the model as an instructive error, and the tool never ran.
 - **Errors.** Bad arguments return the schema and a hint, not a traceback.
-- **Resume.** Kill the run after a tool call, resume from the log, and assert the tool did not run twice and the model saw the earlier result. Also test a log that ends with a tool call issued but never answered.
-- **Budgets.** A huge tool result arrives truncated with an offset hint; paging through returns every line exactly once.
+- **Resume.** Kill the run after a tool call, resume from the log, and assert the tool did not run twice and the model saw the earlier result. Also test a log that ends with a tool call issued but never answered, and that the resumed model sees exactly the messages the live run would have sent.
+- **Budgets.** A huge tool result arrives truncated with an offset hint; paging through returns every line exactly once. A single line over the whole budget (minified JSON) is cut, and the hint says so.
 - **Cache stability.** Consecutive logged requests share their prefix; `scripts/cache_prefix_check.py` flags timestamps, tool reordering, and edited history.
-- **Security invariants.** A manifest check (`scripts/rule_of_two_audit.py`) fails CI when a session gains untrusted input, private data, and an outbound channel at once.
+- **Security invariants.** A manifest check (`scripts/rule_of_two_audit.py`) fails CI when a session gains untrusted input, private data, and an outbound channel at once, including untrusted input passed along a chain of free-text handoffs.
 
 ## Property and fuzz tests worth having
 

@@ -1,5 +1,56 @@
 # Changelog
 
+## 1.3.0, 2026-12-18: fixes from the 2026-12-17 audit
+
+Every fix answers a finding of the 2026-12-17 audit-skill run (risk scope, aimed at the scripts, tests, `frameworks.md` and `testing.md`). Coverage line, verbatim: "Checked 144 of 1215 items (12%): 114 confirmed, 4 wrong, 11 stale, 15 disputed. Independent review: stopped at the 3-round cap; 15 item(s) disputed." Item ids refer to that report (`audits/building-effective-agents/2026-12-17.md` in the My_Skills repo). An independent review of these fixes then found that resume still mishandled a turn cut off mid-way, plus some budget edge cases; those are fixed here too (last group of rows).
+
+### Scripts (each test watched failing before the fix)
+
+| Item | Problem | Fix | Test |
+|---|---|---|---|
+| I-C-0088 | When `finish` failed verification mid-turn, the turn's other calls never got a tool result, which the Messages API rejects | Calls after a rejected finish are answered "Not run" without running | `test_failed_finish_mid_turn_still_answers_every_call` |
+| I-C-0085 | `resume()` dropped the no-tool nudge and rebuilt a verification failure as a user message, so the resumed history differed from the live one | The nudge is logged as an event; `verify_failed` records the finish call's id and is rebuilt as its tool result | `test_resume_rebuilds_the_same_messages_as_the_live_run` |
+| R3-1215 | `finish` accepted any status ("banana" ended the run, skipping verification) | Unknown statuses are refused and fed back; the run goes on | `test_finish_with_an_unknown_status_does_not_end_the_run` |
+| I-C-0089 | A TypeError inside a tool body was reported as "Bad arguments" | Arguments are bound to the signature before the call; only a binding failure is "Bad arguments" | `test_type_error_inside_a_tool_is_not_reported_as_bad_arguments` |
+| I-C-0092, I-C-0255 | `tool_budget` never cut a single line: a 1,000,000-character line came back whole with `truncated=False` | A line over the whole budget is cut to `max_tokens * 4` characters and the hint says so | `test_one_huge_line_is_cut_to_the_budget_with_a_visible_hint` |
+| I-C-0093 | Offset equal to the line count gave the hint "lines 4-3 of 3" | Raises `ValueError` | `test_offset_at_the_end_is_rejected` |
+| I-C-0094 | A raw U+2028 in a record made `budget_records` miscount and skip a record | Records are kept one list entry each, never split from joined text | `test_records_with_a_raw_line_separator_page_without_skipping` |
+| I-C-0096, I-C-0097 | `tool_lint` lowercased before splitting camelCase, so `deleteCustomer` was never flagged; exactly 10 tools was not flagged though Anthropic's tool search page says "10 or more tools" | Split before lowercasing (acronyms too: `HTTPDelete`); catalog-size fires at 10 tools | `test_camel_case_write_name_is_flagged`, `test_catalog_size_starts_at_ten_tools` |
+| I-C-0104, I-C-0257 | `rule_of_two_audit` passed untrusted input along one free-text hop only | Inheritance follows chains and cycles to a fixed point | `test_untrusted_input_carries_through_a_chain_of_free_text_handoffs` |
+| Review of 1.3.0 | Resume skipped a dangling `finish`, ran calls left after a rejected finish, ran later calls before an earlier finish, and lost a nudge if the crash fell between the two writes | Live and resumed turns go through one turn handler; resume completes the cut-off turn exactly as the live loop would | `test_resume_handles_*`, `test_resume_does_not_run_calls_left_after_a_rejected_finish`, `test_resume_adds_a_missing_nudge`, `test_resume_from_every_crash_point_keeps_the_invariants` |
+| Review of 1.3.0 | The signature check crashed on builtins with no signature (`int`, `max`) | No readable signature means no pre-check | `test_builtin_tool_without_a_signature_still_runs` |
+| Review of 1.3.0 | A line of exactly the budget was marked cut; the cut note numbered records within the page; zero or negative `max_tokens` and `limit` were accepted | Fixed and validated (`ValueError`) | `test_line_of_exactly_the_budget_is_not_cut`, `test_cut_note_numbers_the_record_in_the_whole_list`, `test_text_rejects_bad_budget_or_offset`, `test_records_reject_a_non_positive_limit` |
+
+### Tests that were missing (I-C-0118 to I-C-0122, I-C-0248)
+
+New tests for the token-budget stop and its exact boundary, the CLI exit codes of `tool_lint`, `rule_of_two_audit` and `cache_prefix_check`, `{"ok": false}` / `{"success": false}` bodies in `triage_transcripts`, edited history in `cache_prefix_check`, the `fields` filter, resume's step, token and verification-failure counts, and resuming a finished run. `testing.md`'s claim that the tests cover every listed pattern now holds.
+
+Mutation scores (killed / mutants, audit-skill's `mutate_check.py`, each script against its own test class, 2026-12-18). The mutant count changes with the code, so compare the rates:
+
+| Script | 2026-12-17 audit | 1.3.0 |
+|---|---|---|
+| `agent_loop.py` | 62/122 | 100/147 |
+| `tool_budget.py` | 26/55 | 39/65 |
+| `tool_lint.py` | 19/46 | 24/46 |
+| `rule_of_two_audit.py` | 7/23 | 23/32 (measured before the cycle test was added) |
+| `triage_transcripts.py` | 34/67 | 39/67 |
+| `cache_prefix_check.py` | 29/71 | 36/71 |
+| `reliability.py` (unchanged) | 80/92 | 80/92 |
+
+Every survivor the audit named is now killed. Most remaining survivors change only the printed text, help paths or heuristic thresholds.
+
+### Documents
+
+- `frameworks.md`, `sources.md`, example 07 (I-C-0348 to I-C-0400): versions moved to PyPI's latest on 2026-12-18. The loop-cap defaults are unchanged on these releases; the three that released on 2026-12-18 (openai-agents 0.28.0, langgraph 1.3.5, agent-framework 1.29.0) had their defaults and table names re-imported that day. smolagents' "no release since May" note replaced.
+- `frameworks.md` (I-C-0391): Pydantic AI durable execution lists Hatchet, which `pydantic_ai/durable_exec/` ships in 2.82.0.
+- `frameworks.md` (I-C-0415, and the audit's note on I-C-0414): the Agent SDK has no hook around the model call; `PreCompact` fires on a compaction request. `PostToolUseFailure` adds context only; replacing output is `PostToolUse`.
+- `inspect_eval_template.py`, `evals.md`, `sources.md` (I-C-0111): inspect-ai 0.3.298 recorded; the smoke test passes on it.
+- `testing.md`, `security.md`, script docstrings: describe the new behaviour (cut lines, chained handoffs, resume matching the live run).
+
+Not done: the audit's other suggestions (empty input exits 0 in the three CI checks; `reliability.py budget` accepts negative counts; the Inspect smoke test needs network access and a writable home; `langchain.mcp` needs an extra; CrewAI kickoff hooks live in `crewai.project`; a `compact-2026-09-04` header exists). Disputed item I-C-0249 needed no text change; its test gap is closed above. `fields=[]` still keeps every field. Evals were not rerun.
+
+Tests: 101 passed, 0 skipped on 2026-12-18 on macOS arm64 with Python 3.13.2 (pytest 9.2.0, inspect-ai 0.3.298, anthropic 2.22.0).
+
 ## 1.2.1, 2026-12-14
 
 - Shorter description (500 characters at most), so that all installed skills fit the listing budget.

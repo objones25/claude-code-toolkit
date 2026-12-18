@@ -1,3 +1,27 @@
+# Audit, 2026-12-17 (version 1.3.0)
+
+## Fact-check
+
+audit-skill run of 2026-12-17, risk scope aimed at what earlier audits had not checked: every script, the tests and fixtures, the framework table in `frameworks.md`, and `testing.md`. Report: `audits/building-effective-agents/2026-12-17.md` in the My_Skills repo (gitignored, local only); run folder beside it, including the probe scripts and `suggestions.jsonl` (8 suggestions). Coverage line, verbatim: "Checked 144 of 1215 items (12%): 114 confirmed, 4 wrong, 11 stale, 15 disputed. Independent review: stopped at the 3-round cap; 15 item(s) disputed."
+
+Of the 15 disputed items, 13 were ones both the auditor and the reviewer called wrong (script bugs and test gaps); they stayed open because the reviewers filed their reproductions as problems. All 13 are fixed in 1.3.0. The two real disagreements: I-C-0097 (auditor wrong, reviewer correct) is fixed regardless, since the camelCase bug and the 10-tool threshold were reproduced; I-C-0249 (auditor correct, reviewer wrong) needed no text change, and the missing budget test it pointed to was added. Every wrong and stale item, and R3-1215 (added at the review cap, unchecked by the audit, reproduced here), is fixed (`CHANGELOG.md`, by item id).
+
+## Independent review of the fixes
+
+A fresh agent that wrote none of the fixes probed them in a copy, including a crash-at-every-event resume fuzz. It found that resume still broke the "every call answered once, nothing run twice" invariant when a turn was cut off around a `finish` call, that the new signature check crashed on builtins, and four budget edge cases. Each was confirmed with a failing test and fixed; the fuzz is now `test_resume_from_every_crash_point_keeps_the_invariants`, which fails on the 1.2.1 `agent_loop.py`. Not fixed: `fields=[]` keeps all fields (unchanged behaviour). The reworked fixes were not reviewed a second time.
+
+## Not verified
+
+- The 1,071 items the audit did not check: `SKILL.md`, the examples (apart from example 07's version labels), the evals, `sources.md` prose, and most reference text.
+- The `AnthropicModel` adapter against the live API (the claim that an unanswered tool_use is rejected is from the API's documented rule, not a call).
+- API names for openai-agents, langgraph and agent-framework on their 2026-12-18 releases beyond the names re-imported that day (`sources.md` lists which).
+- Evals were not rerun.
+
+## Mechanical checks, 2026-12-18
+
+- Before: `check_skill.py` 0 errors, 0 warnings (2026-12-18); tests 59 passed, 0 skipped (audit workspace, 2026-12-17, macOS arm64, Python 3.13.2, inspect-ai 0.3.298).
+- After: see `CHANGELOG.md` 1.3.0.
+
 # Audit, 2026-12-04 (version 1.2)
 
 ## Fact-check

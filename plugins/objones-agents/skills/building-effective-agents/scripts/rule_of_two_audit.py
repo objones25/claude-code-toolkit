@@ -24,8 +24,9 @@ Input: a JSON manifest
 `human_approval_on` lists tools gated by a human (or another reliable validator).
 A session holding A+B+C passes only if every C tool it holds is gated.
 `inputs_from` marks free-text flowing from another session; if that session
-held A, this one inherits A unless "structured_handoff": true (fixed schema, no
-free text), which is the point of splitting.
+held A, directly or inherited through any chain of free-text handoffs, this one
+inherits A unless "structured_handoff": true (fixed schema, no free text), which
+is the point of splitting.
 
 Usage
   python rule_of_two_audit.py manifest.json
@@ -78,14 +79,22 @@ def audit(manifest: dict[str, Any]) -> list[SessionReport]:
                     props[p].append(t)
         return props
 
+    # A travels along free-text handoffs for any number of hops, so iterate to a fixed point.
+    # Each pass can only add sessions, so it ends within len(sessions) + 1 passes.
+    tainted = {name for name in sessions if direct(name)["A"]}
+    for _ in range(len(sessions) + 1):
+        grown = tainted | {name for name, s in sessions.items() if not s.get("structured_handoff")
+                           and any(src in tainted for src in s.get("inputs_from", []))}
+        if grown == tainted:
+            break
+        tainted = grown
+
     reports = []
     for name, s in sessions.items():
         props = direct(name)
         inherited = []
         if not s.get("structured_handoff"):
-            for src in s.get("inputs_from", []):
-                if direct(src)["A"]:
-                    inherited.append(src)
+            inherited = [src for src in s.get("inputs_from", []) if src in tainted]
         has_a = bool(props["A"] or inherited)
         gated = set(s.get("human_approval_on", []))
         ungated_c = [t for t in props["C"] if t not in gated]

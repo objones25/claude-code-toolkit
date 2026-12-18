@@ -54,20 +54,20 @@ Last verified: 2026-11-02 (entries added in the 2026-11-02 audit); rows touched 
 
 ## Frameworks and eval tooling
 
-Versions from the PyPI JSON API (`https://pypi.org/pypi/<name>/json`) on 2026-11-02; APIs from each project's docs via Context7; defaults marked "wheel" were confirmed by reading the released package source.
+Versions from the PyPI JSON API (`https://pypi.org/pypi/<name>/json`) on 2026-12-18. APIs were first read in each project's docs via Context7 (2026-11-02); defaults marked "wheel" were confirmed in the released package source. The 2026-12-17 audit re-checked the loop-cap defaults and the API names in `frameworks.md` against the releases named in the Checked column.
 
 | Package | Version (release date) | Checked | Supports |
 |---|---|---|---|
-| claude-agent-sdk ([docs](https://code.claude.com/docs/en/agent-sdk/python)) | 0.2.182 (2026-11-13) | PyPI, docs | `max_turns`, `max_budget_usd`, hooks, `can_use_tool`, `defer`, sessions, `AgentDefinition`, MCP |
-| openai-agents ([docs](https://openai.github.io/openai-agents-python/)) | 0.24.0 (2026-10-15) | PyPI, docs, wheel; [guardrails page](https://openai.github.io/openai-agents-python/guardrails/) opened 2026-12-04 | `max_turns` default 10, guardrails (input guardrails run only for the first agent; hosted and built-in execution tools bypass tool guardrails), `needs_approval` / `RunState`, sessions, handoffs, MCP |
-| langgraph / langchain ([docs](https://docs.langchain.com/oss/python/langgraph/interrupts)) | 1.2.22 (2026-11-14) / 1.5.0 (2026-11-11) | PyPI, docs | `recursion_limit` default 10,007, `interrupt` / `Command`, checkpointers, Store, middleware |
-| google-adk ([repo docs](https://github.com/google/adk-python)) | 2.14.1 (2026-11-12) | PyPI, docs, wheel | `max_llm_calls` default 500, callbacks, confirmations, SessionService / MemoryService, `McpToolset` |
-| crewai ([docs](https://docs.crewai.com/)) | 1.15.41 (2026-11-12) | PyPI, docs, wheel | `max_iter` default 25 in this release, hooks, Flows `@persist`, unified Memory |
-| pydantic-ai ([docs](https://github.com/pydantic/pydantic-ai/tree/main/docs)) | 2.68.0 (2026-11-12) | PyPI, docs, wheel | `UsageLimits` request_limit default 50, hooks, deferred tools, Temporal/DBOS/Prefect |
-| smolagents ([repo](https://github.com/huggingface/smolagents)) | 1.26.0 (2026-05-29) | PyPI, docs, wheel | `max_steps` default 20, step callbacks, `managed_agents`, `MCPClient` |
-| agent-framework ([repo](https://github.com/microsoft/agent-framework)) | 1.26.0 (2026-11-12) | PyPI, docs, wheel | `max_iterations` default 40, middleware, approval mode, `AgentSession`, OTel |
+| claude-agent-sdk ([docs](https://code.claude.com/docs/en/agent-sdk/python)) | 0.2.199 (2026-12-17) | PyPI, docs; names and hooks checked in 0.2.199 on 2026-12-17 | `max_turns`, `max_budget_usd`, hooks, `can_use_tool`, `defer`, sessions, `AgentDefinition`, MCP |
+| openai-agents ([docs](https://openai.github.io/openai-agents-python/)) | 0.28.0 (2026-12-18) | PyPI, docs, wheel; names checked in 0.27.0 on 2026-12-17, `max_turns` default and table names re-imported in 0.28.0 on 2026-12-18; [guardrails page](https://openai.github.io/openai-agents-python/guardrails/) opened 2026-12-04 | `max_turns` default 10, guardrails (input guardrails run only for the first agent; hosted and built-in execution tools bypass tool guardrails), `needs_approval` / `RunState`, sessions, handoffs, MCP |
+| langgraph / langchain ([docs](https://docs.langchain.com/oss/python/langgraph/interrupts)) | 1.3.5 (2026-12-18) / 1.7.0 (2026-12-15) | PyPI, docs; checked in 1.3.4 / 1.7.0 on 2026-12-17, `recursion_limit` default and `interrupt` / `Command` re-checked in 1.3.5 on 2026-12-18 | `recursion_limit` default 10,007, `interrupt` / `Command`, checkpointers, Store, middleware |
+| google-adk ([repo docs](https://github.com/google/adk-python)) | 2.17.1 (2026-12-17) | PyPI, docs, wheel; checked in 2.17.1 on 2026-12-17 | `max_llm_calls` default 500, callbacks, confirmations, SessionService / MemoryService, `McpToolset` |
+| crewai ([docs](https://docs.crewai.com/)) | 1.15.52 (2026-12-11) | PyPI, docs, wheel; checked in 1.15.52 on 2026-12-17 | `max_iter` default 25 in this release, hooks, Flows `@persist`, unified Memory |
+| pydantic-ai ([docs](https://github.com/pydantic/pydantic-ai/tree/main/docs)) | 2.82.0 (2026-12-16) | PyPI, docs, wheel; checked in 2.82.0 on 2026-12-17 | `UsageLimits` request_limit default 50, hooks, deferred tools, durable execution with Temporal/DBOS/Prefect/Hatchet (`pydantic_ai/durable_exec/` in 2.82.0) |
+| smolagents ([repo](https://github.com/huggingface/smolagents)) | 1.26.1 (2026-12-16) | PyPI, docs, wheel; checked in 1.26.1 on 2026-12-17 | `max_steps` default 20, step callbacks, `managed_agents`, `MCPClient` |
+| agent-framework ([repo](https://github.com/microsoft/agent-framework)) | 1.29.0 (2026-12-18) | PyPI, docs, wheel; checked in 1.28.0 on 2026-12-17, `max_iterations` default and table names re-imported in 1.29.0 on 2026-12-18 | `max_iterations` default 40, middleware, approval mode, `AgentSession`, OTel |
 | mcp ([docs](https://py.sdk.modelcontextprotocol.io/)) | 2.3.0 (2026-10-02) | PyPI, docs | `FastMCP` renamed `MCPServer`; client support for `input_required` |
-| inspect-ai ([docs](https://inspect.aisi.org.uk/)) | 0.3.290 (2026-11-14) | PyPI, docs, installed and run | `Task`, `react()`, `Epochs` with `pass_at(k)` / `pass_k(k)` (estimators read from source), sandboxes, approval, agent bridges, `mockllm`, limits, `read_eval_log`. `scripts/inspect_eval_template.py --smoke` ran on 0.3.287 (2026-11-02) and on 0.3.290 (2026-11-16) |
+| inspect-ai ([docs](https://inspect.aisi.org.uk/)) | 0.3.298 (2026-12-16) | PyPI, docs, installed and run | `Task`, `react()`, `Epochs` with `pass_at(k)` / `pass_k(k)` (estimators read from source), sandboxes, approval, agent bridges, `mockllm`, limits, `read_eval_log`. `scripts/inspect_eval_template.py --smoke` ran on 0.3.287 (2026-11-02), 0.3.290 (2026-11-16) and 0.3.298 (2026-12-18) |
 
 ## Research
 
