@@ -378,8 +378,8 @@ eval BN:  row 0 ignores other rows: True
   The `deterministic` fixture only makes repeated runs on one setup agree.
 - **`torch.compile` changes rounding.** Compare compiled to eager with a stated
   tolerance (the template uses `rtol=1e-4, atol=1e-5`), not exact equality. The first
-  compile on CPU took 3.5 to 4.6 s with empty Inductor and Triton caches (Apple-silicon Mac, torch
-  2.15.0 and 2.16.0), and may take longer on a slower machine, so the template marks that test `slow`.
+  compile on CPU took 3.2 to 6.1 s with empty Inductor and Triton caches (Apple-silicon Mac, torch
+  2.15.0 and 2.16.0; the first process of a session up to 9 s), and may take longer on a slower machine, so the template marks that test `slow`.
 - **`importorskip` at module level skips everything in the file.** Put Hypothesis tests
   in their own module.
 - **Hypothesis and torch's RNG are separate.** Hypothesis controls which sizes it
@@ -417,8 +417,8 @@ eval BN:  row 0 ignores other rows: True
   step 1); they also match the private `torch.testing._comparison.default_tolerances`
   helper on both.
 - Every error message quoted under Gotchas was produced by running the code on both
-  versions. The compile timing is one CPU run of `assets/test_model_template.py`'s model
-  on torch 2.15.0.
+  versions. The compile timing range comes from repeated CPU runs of
+  `assets/test_model_template.py`'s model on torch 2.15.0 and 2.16.0 (2026-12-17 and 2026-12-18).
 - Docs pages (each URL checked to resolve; the claims above come from introspection
   and runs, not from these pages):
   docs.pytorch.org/docs/2.15 - `testing.html`, `generated/torch.allclose.html`,

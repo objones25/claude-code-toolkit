@@ -190,8 +190,8 @@ the coupling problem is specific to adaptive methods.
 **Muon** (`torch.optim.Muon`; present in 2.12.1 through 2.16.0) orthogonalizes the momentum
 update with a Newton-Schulz iteration (a few matrix multiplies that push the update's
 singular values toward 1) and was reported faster than AdamW on 2-D weight matrices in LLM
-pretraining (preprints; an independent comparison found 1.4x at 0.1B parameters
-shrinking to 1.1x at 1.2B). It accepts 2-D parameters only: a 1-D parameter raises `ValueError: Muon only
+pretraining (preprints; an independent comparison found Muon 1.3x faster at 0.1B parameters
+shrinking to about 1.1x at 1.2B, with 1.4x the best any matrix-based optimizer reached). It accepts 2-D parameters only: a 1-D parameter raises `ValueError: Muon only
 supports 2D parameters` (reproduced on 2.15.0). So embeddings, the LM head, and all 1-D
 parameters (norms, biases) go to a separate `AdamW` optimizer, not a param group of the
 same one. Its default `weight_decay` is `0.1`, ten times AdamW's. `adjust_lr_fn` picks how
@@ -215,7 +215,7 @@ same rate.
 |------|-------------|-----------|
 | `nn.MSELoss` | `(pred - y)^2` | smooth; outliers dominate |
 | `nn.L1Loss` | `abs(pred - y)` | robust to outliers, non-smooth at 0 |
-| `nn.SmoothL1Loss` / `nn.HuberLoss` | quadratic near 0, linear tail | robust and smooth; used for bbox regression in Faster/Mask R-CNN and SSD (RetinaNet defaults to L1, FCOS to a GIoU loss) |
+| `nn.SmoothL1Loss` / `nn.HuberLoss` | quadratic near 0, linear tail | robust and smooth; used for bbox regression in Faster/Mask R-CNN and SSD (torchvision's `retinanet_resnet50_fpn` uses L1, `retinanet_resnet50_fpn_v2` and FCOS a GIoU loss) |
 
 `SmoothL1Loss(beta=b)` and `HuberLoss(delta=d)` describe the same curve but differ by
 a factor of `delta` in scale - Huber's output is `delta` times SmoothL1's for the same

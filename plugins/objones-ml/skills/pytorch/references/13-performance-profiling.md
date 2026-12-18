@@ -180,9 +180,9 @@ legacy reentrant path (the 2.14 docs and 2.14.1's warning said 2.9 would raise; 
 |------|--------------|------|
 | `num_workers>0`, `pin_memory=True`, `persistent_workers=True` | large if data-bound | none |
 | Remove per-step `.item()` / `print` syncs | moderate | none |
-| bf16 autocast | about 2x over TF32 on Tensor Cores, more over true fp32; about half the activation memory for MLP-like layers (about 42% less for a transformer block, since LayerNorm and softmax stay fp32) | none |
+| bf16 autocast | up to 2x over TF32 on Tensor Cores (A100 peak: 312 vs 156 TFLOPS), more over true fp32; about half the activation memory for MLP-like layers (about 40% less for a large transformer block on CPU, less at small sizes, since LayerNorm and softmax stay fp32) | none |
 | `torch.set_float32_matmul_precision("high")` (TF32) | notable on fp32 matmuls | tiny precision loss |
-| `torch.compile(model)` | 1.24x to 1.91x geometric mean in the PyTorch 2 paper (see 11), more if launch-bound | compile time |
+| `torch.compile(model)` | 1.24x to 1.91x geometric mean on the HuggingFace suite in the PyTorch 2 paper, up to 2.77x on its other suites (see 11), more if launch-bound | compile time |
 | Larger batch (once memory allows) | better utilization | retune LR |
 | Gradient accumulation | enables a larger effective batch | proportional slowdown |
 | Activation checkpointing | large memory saving | roughly +30% compute |
