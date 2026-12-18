@@ -102,7 +102,7 @@ Diagnostic tools:
 | Exploding gradients | grad norm blows up | `clip_grad_norm_(params, 1.0)` |
 | `log(0)` or `sqrt(0)` | NaN at a boundary input | add `eps`, use the fused loss |
 | Manual softmax/sigmoid then log | overflow | pass raw logits to the fused loss |
-| fp16 overflow | NaN only under AMP fp16 | switch to bf16, or use an active `GradScaler` |
+| fp16 overflow | NaN (or inf) in fp16 compute, none in fp32 or bf16 | switch to bf16; `GradScaler` only helps when the overflow is in the gradients |
 | Bad input data | NaN from step 0 | `torch.isnan(x).any()` |
 | Zero-length sequence or empty batch | NaN mean over 0 elements | `drop_last=True`, or guard |
 
@@ -180,8 +180,9 @@ When a loss looks wrong but nothing raises, suspect broadcasting first:
 - **Broadcasting hides shape bugs.** Make prediction and target shapes identical.
 - **Tensors created in `forward` default to CPU** - pass `device=x.device`.
 - **CrossEntropy wants int64 indices; BCE and MSE want float** matching-shape targets.
-- **Most NaNs are LR-too-high or a manual log/exp** - pass raw logits to fused losses,
-  clip gradients, use bf16 or an active `GradScaler` for fp16.
+- **Common NaN causes: LR too high, a manual log/exp, bad data, fp16 overflow** - pass raw
+  logits to fused losses, clip gradients, use bf16 for fp16 overflow. A `GradScaler` skips
+  steps with non-finite gradients but cannot fix a forward pass that already overflows fp16.
 - **`set_detect_anomaly(True)` is debug-only** - it makes backward much slower.
 - **OOM during backward means activations, not weights** - smaller batch,
   accumulation, AMP, or checkpointing. `empty_cache()` does not free live tensors.
@@ -204,9 +205,11 @@ for name, p in model.named_parameters():
         print(f"{name}: grad norm {p.grad.norm():.3e}")
 ```
 
-`None` means the parameter never reached the loss. Norm `0.0` means connected but the
-gradient vanished (dead ReLU, saturated activation, multiplied by zero). Norm `1e3`
-or more means exploding - clip it.
+`None` means the parameter never reached the loss, or has `requires_grad=False`. Norm `0.0` means connected but the
+gradient vanished (dead ReLU, saturated activation, multiplied by zero). A large norm
+alone does not prove exploding: a freshly initialised MLP on unnormalised inputs showed norms
+above `1e3` while its loss fell normally (checked on 2.16.0). Look for norms that grow
+step over step with the loss, then clip.
 
 **Overfitting versus underfitting**, from the train/val gap:
 

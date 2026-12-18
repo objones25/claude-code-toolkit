@@ -1,7 +1,7 @@
-# Module map, 2.13 to 2.15 changes
+# Module map, 2.13 to 2.16 changes
 
-Verified against torch 2.15.0 / torchvision 0.29.2 by introspection, and re-checked on
-torch 2.14.1 / torchvision 0.29.1. Run `python scripts/verify_api.py --docs` to re-check
+Verified against torch 2.16.0 / torchvision 0.29.2 by introspection; the 2.13 to 2.15 rows
+were checked on 2.15.0 and 2.14.1 before that. Run `python scripts/verify_api.py --docs` to re-check
 every name in these references against your install.
 
 ## Which submodule owns what
@@ -79,8 +79,8 @@ Verified from the 2.13 release notes and by introspection.
 | `FSDPModule.set_separate_reduce_scatter_group(True)` | dedicated communicator so reduce-scatter overlaps all-gather |
 | FlexAttention on MPS | up to ~12x over SDPA on sparse masks; dense still favors SDPA |
 | FlexAttention deterministic backward (CUDA) | opt in via `torch.use_deterministic_algorithms(True)` |
-| CuTeDSL Inductor backend | second GPU codegen path alongside Triton for GEMM and RMSNorm |
-| torchcomms | new distributed communications backend, better fault tolerance and tracing |
+| CuTeDSL Inductor backend | announced as a Prototype in 2.13: a second GPU codegen path alongside Triton for GEMM and RMSNorm (the code is already in 2.12.1, so it is not new in 2.13) |
+| torchcomms | announced in 2.13 as a distributed communications backend with better fault tolerance and tracing (2.12 already contains torchcomms code, so it is not new in 2.13) |
 | Python 3.15 / 3.15t wheels | Linux only, via `download.pytorch.org`, not PyPI; `torch.compile` unsupported there (2.15 adds Dynamo support for 3.15) |
 
 **Version-sensitive defaults people misquote:**
@@ -102,8 +102,10 @@ count, the `F.batch_norm` default) so an upgrade that changes them fails a test.
 
 ## What changed in 2.14
 
-Released 2026-09-02. Checked against the 2.14 release blog and by introspection of
-2.14.1 (`scripts/verify_api.py` on 2.14.1 reports these as known changes).
+Released 2026-09-02. Compared with the 2.14 release blog and introspected on
+2.14.1. `scripts/verify_api.py` reports the `shapes_spec`, `checkpoint` and `use_cuda` changes
+as known changes when run on 2.13.0 (it compares against the pinned 2.16.0 tables, so on
+2.14.1 it reports only later differences).
 
 | Change | What to do |
 |--------|------------|
@@ -127,10 +129,10 @@ notes for v2.15.0 and by introspection of the installed 2.15.0 CPU build. Items 
 | Change | What to do |
 |--------|------------|
 | Python 3.10 dropped; 3.11 to 3.15 supported, including free-threaded 3.14t and 3.15t | upgrade the interpreter before upgrading torch |
-| `nccl` now means the rewritten backend (ported from torchcomms); groups bind to one CUDA device (`init_process_group(device_id=...)`, else `LOCAL_RANK % device_count()`); the object from `dist.get_backend_impl(...)` is no longer a `ProcessGroupNCCL` | `TORCH_DIST_USE_NCCL2=0` or backend `"nccl-legacy"` reverts (also needed for several GPUs per process), and both are slated for removal in the next release; `"nccl-lazy"` creates communicators on first use (not run here) |
+| `nccl` now means the rewritten backend (ported from torchcomms); groups bind to one CUDA device (`init_process_group(device_id=...)`, else `LOCAL_RANK % device_count()`); the object from `dist.get_backend_impl(...)` is no longer a `ProcessGroupNCCL` | `TORCH_DIST_USE_NCCL2=0` or backend `"nccl-legacy"` reverts (also needed for several GPUs per process); both were removed in 2.16 (below); `"nccl-lazy"` creates the per-peer point-to-point communicators on demand, while collectives use one communicator created eagerly unless the new `lazy_init` option is set (from the 2.14 and 2.15 notes, not run here) |
 | FSDP2 with `MixedPrecisionPolicy(reduce_dtype=None)` now accumulates and reduces gradients in each parameter's `grad_dtype` (its original dtype, usually fp32) instead of `param_dtype` (usually bf16) | set `reduce_dtype=torch.bfloat16` to keep the 2.14 behavior (reproduced on CPU with 2 gloo ranks: the reduce-scatter runs in bf16 on 2.14.1 and fp32 on 2.15.0) |
 | Distributed checkpoints record strides, so 2.15 checkpoints do not load in 2.14 or earlier | upgrade readers before writers |
-| `torch.load(weights_only=True)` no longer allowlists nested (jagged or strided) tensors | allow `torch.nested._internal.nested_tensor._rebuild_njt` with `torch.serialization.safe_globals([...])` (reproduced: 2.15.0 refuses, 2.14.1 loads), or `weights_only=False` for files you trust |
+| `torch.load(weights_only=True)` no longer allowlists nested (jagged or strided) tensors | for a jagged tensor, allow both `_rebuild_njt` and `NestedTensor` from `torch.nested._internal.nested_tensor` with `torch.serialization.safe_globals([...])` (reproduced: 2.15.0 refuses, 2.14.1 loads; `_rebuild_njt` alone still fails naming `NestedTensor`); a strided nested tensor needs `torch._utils._rebuild_nested_tensor` allowed (not run here); or `weights_only=False` for files you trust |
 | Re-importing torch in one process (`importlib.reload(torch)`, deleting it from `sys.modules`) raises `ImportError` | restart the interpreter instead |
 | Profiler: `cupti_monitor` renamed `cuspy` (`CuspyConfig`); `FunctionEvent.metadata_json` removed | rename the config |
 | `torch.compiler.precompile` is now a module (`capture`, `load`) | update imports |
@@ -161,28 +163,56 @@ removal in 2.17.
 Also fixed: `Muon` overwrote its momentum buffer with bf16 gradients. If you trained
 with Muon on bf16 gradients before 2.15, the momentum was being truncated.
 
+## What changed in 2.16
+
+Released 2026-12-17 (the GitHub release is v2.16.0). Compared with the v2.16.0 release notes
+and introspected on the installed 2.16.0 CPU build; the two default changes below are
+reported by `scripts/verify_api.py`. Items marked "not run here" need CUDA or several GPUs
+and come from the notes only.
+
+**Breaks code:**
+
+| Change | What to do |
+|--------|------------|
+| TorchScript frontend removed: `script`, `script_method`, `interface`, `trace`, `trace_module`, `load`, `save`, `freeze`, `optimize_for_inference`, `set_fusion_strategy`, `fork` and `wait` in `torch.jit` raise `AttributeError` (`script` and `trace` confirmed absent on 2.16.0); `torch.load` of a TorchScript archive raises `RuntimeError` (not run here) | `torch.compile` to speed up Python, `torch.export` to capture a model for deployment |
+| `nccl-legacy` and `TORCH_DIST_USE_NCCL2=0` removed: `init_process_group("nccl-legacy")` fails with `AssertionError: Unknown backend type nccl-legacy` (not run here); the `ProcessGroupNCCL` class is now the new implementation | there is no switch back to the old backend |
+| `torch.load(weights_only=True)` rejects checkpoints in the legacy non-zipfile format (saved before 1.6 or with `_use_new_zipfile_serialization=False`) with `pickle.UnpicklingError` | load a trusted file once with `weights_only=False` and re-save it |
+| Selective activation checkpointing under a `saved_tensors_hooks` context such as `save_on_cpu` raises unless `checkpoint` is given `respect_saved_tensors_hooks` explicitly | pass `False` for the 2.15 behavior or `True` to apply the hooks to SAC-saved tensors |
+| Optimizers and schedulers raise `ValueError` for out-of-range hyperparameters, e.g. a non-integer `StepLR(step_size=2.0)` | pass values in the documented ranges |
+| `torch.compiler.precompile.capture()` uses `DynamoTracer` by default; `load()` must import the captured function, so an artifact captured from a lambda or a function in the capturing script raises `PrecompileError` in a fresh process (not run here) | define the function in an importable module, or pass `tracer=MakeFxTracer()` for the 2.15 behavior |
+
+**Changed defaults (both reported by `verify_api.py` on 2.16.0):**
+
+| API | 2.15 | 2.16 |
+|-----|------|------|
+| `torch.amp.GradScaler(device=...)` | `"cuda"` | `None`, meaning the current accelerator (the 2.16 notes: it no longer disables itself on XPU and MPS) |
+| `torch.profiler.profile(with_modules=...)` | `False` | `None`; passing any value, including `False`, now emits a `FutureWarning` (deprecated in 2.15, when only `True` warned); `with_stack=True` records `nn.Module` events in eager mode |
+
+**Deprecated:** `torch.distributed.nn.functional` (use `torch.distributed.functional_collectives`),
+`torch.distributed.rpc`, `torch.utils.model_dump`. The notes say 2.16 is the last release
+whose CUDA builds include MAGMA.
+
 ## Ecosystem versions used here
 
 | Package | Version | How checked |
 |---------|---------|-------------|
-| torch | 2.15.0 (CPU build), re-checked on 2.14.1 | installed, introspected |
-| torchvision | 0.29.2 (with 2.15), 0.29.1 (with 2.14.1) | installed, introspected |
+| torch | 2.16.0 (CPU build); 2.15.0 and 2.14.1 for the earlier rows | installed, introspected |
+| torchvision | 0.29.2 (the latest on PyPI as of 2026-12-17; installed with torch 2.16.0 and 2.15.0), 0.29.1 (with 2.14.1) | installed, introspected |
 | torchao | 0.18.0 | installed; `quantize_` run on CPU in `14-quantization.md` |
-| CUDA | 13.2 default wheel for 2.15 | release notes only; no GPU here |
-| Python | 3.11 to 3.15 for 2.15 | release notes; this skill's tests ran on 3.13 |
+| CUDA | 13.2 default wheel for 2.15 and 2.16 (2.16 also offers 13.5 wheels) | release notes only; no GPU here |
+| Python | 3.11 to 3.15 for 2.15 (2.16 not checked) | release notes; this skill's tests ran on 3.13 |
 
 ## Sources
 
-- GitHub release notes, github.com/pytorch/pytorch/releases/tag/v2.15.0, read twice on
-  2026-11-02: once through WebFetch (truncated in the distributed bug-fix list) and once
-  through Firecrawl with direct quotes of the FSDP2 `reduce_dtype`, DCP stride, nested-tensor
-  `weights_only` and `torch.foreach` entries.
+- GitHub release notes, github.com/pytorch/pytorch/releases/tag/v2.16.0 (read 2026-12-17)
+  and github.com/pytorch/pytorch/releases/tag/v2.15.0 (FSDP2 `reduce_dtype`, DCP stride,
+  nested-tensor `weights_only` and `torch.foreach` entries).
 - dev-discuss.pytorch.org/t/pytorch-release-2-15-key-dates/3434 - release date.
-- PyTorchKR summary of the 2.15 release blog, discuss.pytorch.kr/t/pytorch-2-15/12351.
+- PyTorchKR bilingual partial translation of the 2.15 release blog (English paragraphs with Korean translations, through the Core Features section), discuss.pytorch.kr/t/pytorch-2-15/12351.
 - PyTorch 2.13 release blog, pytorch.org/blog/pytorch-2-13-release-blog (July 8, 2026).
 - PyTorch 2.14 release blog, pytorch.org/blog/pytorch-2-14-release-blog (September 2, 2026).
 - docs.pytorch.org/docs/2.13 - `pytorch-api.html` module index, `quantization.html`,
   `nn.attention.html`, `torch.compiler_api.html`.
-- `inspect.signature` against installed torch 2.15.0 / torchvision 0.29.2 and torch 2.14.1 /
-  torchvision 0.29.1 (both CPU builds). The 2.13 rows were introspected on 2.13.0 by the
+- `inspect.signature` against installed torch 2.16.0 / torchvision 0.29.2, torch 2.15.0 and
+  torch 2.14.1 / torchvision 0.29.1 (all CPU builds). The 2.13 rows were introspected on 2.13.0 by the
   previous version of this skill and still hold on 2.15.0 unless a row says otherwise.

@@ -172,8 +172,8 @@ all_reduce: [1.0, 2.0] | all_gather_single: [3.0, 4.0]
 **4. Count what one rank must hold** for a 7B-parameter model trained with AdamW under
 bf16 autocast. Per parameter: 4 bytes fp32 weights (autocast casts to bf16 on the fly,
 so no persistent bf16 copy), 4 bytes fp32 gradient, and 8 bytes of Adam moments. The
-ZeRO layout (from the DeepSpeed ZeRO paper: bf16 weights and grads plus an fp32 master
-copy and fp32 Adam state) also totals 16.
+ZeRO layout (the DeepSpeed ZeRO paper uses fp16 mixed precision: fp16 parameters and
+gradients plus an fp32 copy of parameters, momentum and variance, 2 + 2 + 12 bytes) also totals 16.
 `python scripts/memory_budget.py --params 7e9 --optimizer adamw --world 8` prints the same
 table for other optimizers and world sizes.
 
@@ -290,10 +290,11 @@ dcp.load(state, checkpoint_id="ckpt/step_1000")   # load into the SAME dict obje
 **The `nccl` backend was rewritten in 2.15.** torchcomms arrived in 2.13, landed in 2.14
 as the opt-in `nccl2` backend, and in 2.15 became what `"nccl"` means. Communicators are
 created eagerly with the process group, each group is bound to one CUDA device, and
-the object returned by `dist.get_backend_impl(...)` is no longer a `ProcessGroupNCCL`. To get the old backend set
-`TORCH_DIST_USE_NCCL2=0` or pass `"nccl-legacy"`; the release notes say both go away in
-the next release. A backend-agnostic Flight Recorder writes a post-mortem to disk when a
-collective hangs. None of this was run here (no GPUs); it is from the 2.15 release notes.
+the object returned by `dist.get_backend_impl(...)` is no longer a `ProcessGroupNCCL`. On 2.15 the old backend was
+available with `TORCH_DIST_USE_NCCL2=0` or `"nccl-legacy"`; 2.16 removed both (the
+variable has no effect and `init_process_group("nccl-legacy")` fails with `AssertionError`), and
+The `ProcessGroupNCCL` class is now the new implementation. A backend-agnostic Flight Recorder writes a post-mortem to disk when a
+collective hangs. None of this was run here (no GPUs); it is from the 2.15 and 2.16 release notes.
 
 **When not to go distributed at all:** gradient accumulation, AMP, activation
 checkpointing, and a smaller batch solve a surprising number of "I need more GPUs"

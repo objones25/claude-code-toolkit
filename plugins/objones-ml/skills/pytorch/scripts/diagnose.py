@@ -20,7 +20,8 @@ Subcommands:
 
     python scripts/diagnose.py grads my_model.py
         One forward and backward. Per-parameter table: gradient norm, norm relative to the
-        weight, and a flag (NONE = never reached the loss, ZERO, NONFINITE, HUGE). Also lists
+        weight, and a flag (NONE = never reached the loss, ZERO, NONFINITE, HUGE = norm above
+        1e3, a prompt to look at the trend over steps, not proof of exploding gradients). Also lists
         tensors and modules hidden from PyTorch: plain tensor attributes (not Parameter or
         buffer) and modules kept in a plain list or dict (exit 1 on any flag).
 
@@ -49,6 +50,8 @@ from pathlib import Path
 import torch
 import torch.nn as nn
 
+# A fixed cutoff, not a diagnosis: a healthy fresh MLP on unnormalised inputs has per-parameter
+# norms of 2e3 to 3e3 at step 0 (references/10-debugging.md). Exploding means norms growing with the loss.
 HUGE_GRAD = 1e3
 
 
@@ -261,8 +264,9 @@ def overfit(model: nn.Module, batch, loss_fn, steps: int, lr: float, floor: floa
         return {"verdict": "memorized", "reason": summary, "curve": curve,
                 "baseline": baseline, "floor": floor}
     if baseline is not None and last >= floor + 0.9 * (baseline - floor):
-        why = ("no better than predicting one constant for every example, so the model is not "
-               "using its inputs: look for detached or frozen layers and dead activations (grads)")
+        why = ("within 10% of the constant-prediction baseline's gap to the floor, so the model "
+               "is barely using its inputs: look for detached or frozen layers and dead "
+               "activations (grads)")
     else:
         why = ("a correct model memorizes one batch, so look at gradient flow (grads), the "
                "loss/target convention, and frozen or detached layers; if the loss has a floor "

@@ -6,8 +6,9 @@ train/eval mode, devices, custom ops, and property tests.
 ## Overview
 
 Most bugs in model code do not crash. A softmax left on the head, a layer cut off from
-the loss by a stray `.detach()`, or a tensor stored as a plain attribute instead of a
-buffer all let training run and quietly learn less. The tests in this file are cheap
+the loss by a stray `.detach()` both let training run and quietly learn less. A tensor stored
+as a plain attribute instead of a buffer trains the same, but is missing from `state_dict`
+(a reloaded model loses it) and stays float32 after `model.double()`. The tests in this file are cheap
 (milliseconds on CPU with a tiny model) and each one targets a bug of that kind.
 
 This file is the PyTorch side: which torch APIs to test with and how they behave on
@@ -106,7 +107,7 @@ Introspected from torch 2.15.0 (identical on torch 2.14.1).
 | API | Signature | Notes |
 |-----|-----------|-------|
 | `torch.testing.assert_close` | `assert_close(actual, expected, *, allow_subclasses=True, rtol=None, atol=None, equal_nan=False, check_device=True, check_dtype=True, check_layout=True, check_stride=False, msg=None)` | `rtol` and `atol` must be given together or not at all (`ValueError` otherwise); `None` means the dtype default below |
-| `torch.allclose` | `allclose(input, other, rtol=1e-05, atol=1e-08, equal_nan=False) -> bool` | from the docstring (`inspect.signature` cannot read this builtin); broadcasts, no shape or dtype check |
+| `torch.allclose` | `allclose(input, other, rtol=1e-05, atol=1e-08, equal_nan=False) -> bool` | from the docstring (`inspect.signature` cannot read this builtin); broadcasts (no shape check) and raises `RuntimeError` on a dtype mismatch |
 | `torch.testing.make_tensor` | `make_tensor(*shape, dtype, device, low=None, high=None, requires_grad=False, noncontiguous=False, exclude_zero=False, memory_format=None)` | random test input; `noncontiguous=True` catches code that assumes contiguous memory |
 | `torch.load` | `load(f, map_location=None, pickle_module=None, *, weights_only=None, mmap=None, **pickle_load_args)` | `weights_only=None` resolves to `True`: loading a pickled full model raised `UnpicklingError` with and without the argument |
 | `Module.load_state_dict` | `load_state_dict(state_dict, strict=True, assign=False)` | returns `missing_keys` and `unexpected_keys` |
@@ -347,7 +348,7 @@ eval BN:  row 0 ignores other rows: True
 
 ## Gotchas
 
-- **`torch.allclose` broadcasts and ignores dtype.** `(3, 1)` vs `(3,)` returns `True`.
+- **`torch.allclose` broadcasts but checks dtype.** `(3, 1)` vs `(3,)` returns `True`.
   Mixed float32/float64 raises `RuntimeError: Float did not match Double` rather than
   reporting a dtype mismatch.
 - **`assert_close` treats NaN as unequal by default.** Pass `equal_nan=True` only when
@@ -377,7 +378,8 @@ eval BN:  row 0 ignores other rows: True
   The `deterministic` fixture only makes repeated runs on one setup agree.
 - **`torch.compile` changes rounding.** Compare compiled to eager with a stated
   tolerance (the template uses `rtol=1e-4, atol=1e-5`), not exact equality. The first
-  compile on CPU took about 18 s here, so the template marks that test `slow`.
+  compile on CPU took 3.5 to 4.6 s with empty Inductor and Triton caches (Apple-silicon Mac, torch
+  2.15.0 and 2.16.0), and may take longer on a slower machine, so the template marks that test `slow`.
 - **`importorskip` at module level skips everything in the file.** Put Hypothesis tests
   in their own module.
 - **Hypothesis and torch's RNG are separate.** Hypothesis controls which sizes it
@@ -403,7 +405,7 @@ eval BN:  row 0 ignores other rows: True
 - `06-tuning-reproducibility.md` - seeding and deterministic algorithms in training runs.
 - `10-debugging.md` - the overfit-one-batch protocol when a model will not learn.
 - `05-data-training-loop.md` - checkpoints, which the round-trip test protects.
-- `11-compile-export.md` - why compiled output can differ from eager.
+- `11-compile-export.md` - `torch.compile` itself, which the compiled-versus-eager test exercises.
 
 ## Sources
 

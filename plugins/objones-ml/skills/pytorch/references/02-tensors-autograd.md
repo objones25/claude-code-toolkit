@@ -187,5 +187,5 @@ For per-sample gradients, jacobians, or model ensembles, `torch.func` (`vmap`,
 
 - `inspect` against torch 2.15.0 (re-checked on 2.14.1); walkthrough output executed on the same build.
 - docs.pytorch.org/docs/2.13 - `notes/autograd.html`,
-  `generated/torch.nn.Module.html`, `generated/torch.inference_mode.html`,
+  `generated/torch.nn.Module.html`, `generated/torch.autograd.grad_mode.inference_mode.html`,
   `tensor_view.html`.

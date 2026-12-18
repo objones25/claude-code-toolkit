@@ -2,12 +2,12 @@
 name: pytorch
 description: "PyTorch engineering reference and debugging guide. Use when writing, reviewing or debugging PyTorch code: training loops, nn.Module, DataLoader, optimizers, AMP, fine-tuning and LoRA, torch.compile, DDP or FSDP2, quantization, or upgrading torch. Triggers: torch.* questions, .pt or .safetensors checkpoints, shape, device or dtype errors, NaN loss, CUDA OOM, \"my model won't learn\", \"review my training script\". Not for ML theory with no PyTorch code, or sizing an LLM (transformer-architecture)."
 license: Apache-2.0
-compatibility: Scripts need Python 3.11+ (torch 2.15 dropped 3.10) and torch; lint_pytorch.py needs only the standard library. References are verified against torch 2.15.0 / torchvision 0.29.2 / torchao 0.18.0 and re-checked on torch 2.14.1 / torchvision 0.29.1 (CPU builds). Run pytest from the skill root to re-check every walkthrough, script and claim. No network access required.
+compatibility: Scripts need Python 3.11+ (torch 2.15 dropped 3.10) and torch; lint_pytorch.py needs only the standard library. References are verified against torch 2.16.0 / torchvision 0.29.2 (CPU builds); the quantization examples were last run with torchao 0.18.0 on torch 2.15.0. Run pytest from the skill root to re-check every walkthrough, script and claim. No network access required.
 metadata:
   author: owenbeckettjones
-  version: 1.2.5
-  verified-against: "torch 2.15.0, 2.14.1"
-  pytorch-version: "2.15.0"
+  version: 1.3.0
+  verified-against: "torch 2.16.0, 2.15.0"
+  pytorch-version: "2.16.0"
   torchvision-version: "0.29.2"
 ---
 
@@ -17,7 +17,7 @@ metadata:
 
 **Step 1 - pin the version before quoting any API.** PyTorch's defaults and behavior move
 between releases (`torch.load`'s `weights_only` in 2.6, FSDP2's gradient reduction dtype
-in 2.15). Run:
+in 2.15, `GradScaler`'s default device in 2.16). Run:
 
 ```bash
 python scripts/check_env.py
@@ -25,12 +25,11 @@ python scripts/check_env.py
 
 It prints the torch/torchvision version, the live accelerator, bf16 support (from
 `torch.cuda.is_bf16_supported()` on CUDA), and whether `torch.compile` and distributed
-backends are present (presence, not a test compile). If the version is not 2.15, run
+backends are present (presence, not a test compile). If the version is not 2.16, run
 `python scripts/verify_api.py --docs` too: it introspects the installed library and
 reports every pinned default, full signature, and API name in `references/` that differs
-(on 2.14.1: nine pinned differences and nine reference names, all 2.15 additions or
-renames). Quote the script's output, not this skill,
-when they disagree. If torch is not installed, say the reference targets 2.15 and that
+(on 2.15.0 it reports the 2.16 default changes and the removed `torch.jit` names). Quote the script's output, not this skill,
+when they disagree. If torch is not installed, say the reference targets 2.16 and that
 unverified defaults may differ on the user's version.
 
 **Step 2 - route to the reference you need.** Read the one or two files the task touches,
@@ -38,7 +37,7 @@ not all of `references/`.
 
 | Read this | When the task is |
 |-----------|------------------|
-| `references/00-module-map.md` | which `torch.*` submodule owns something; what changed in 2.13, 2.14 and 2.15 |
+| `references/00-module-map.md` | which `torch.*` submodule owns something; what changed in 2.13 to 2.16 |
 | `references/01-devices-amp.md` | GPU/MPS placement, `.to(device)`, pinned memory, autocast/`GradScaler`, memory accounting |
 | `references/02-tensors-autograd.md` | tensor semantics, `backward()`, `detach`/`no_grad`/`inference_mode`, `nn` vs `nn.functional` |
 | `references/03-models-layers.md` | defining an `nn.Module`, layer catalog, shape bookkeeping, containers, initialization |
@@ -103,7 +102,7 @@ training that runs and silently learns nothing. Most have a `lint_pytorch.py` co
    `.to()`, `state_dict()` and the optimizer; layers in a plain `list` are invisible too.
    Use `nn.Parameter`, `register_buffer`, `nn.ModuleList`.
 8. **Never claim a signature or default from memory.** Every value in `references/` was
-   introspected from torch 2.15.0. Outside that set, check the installed library
+   introspected from torch 2.16.0. Outside that set, check the installed library
    (`inspect.signature`) or run it. When docs and code disagree, follow the code and say so.
 
 ## Defaults to reach for
@@ -115,7 +114,7 @@ training that runs and silently learns nothing. Most have a `lint_pytorch.py` co
 | Optimizer | `AdamW(params, lr=3e-4)`; `weight_decay` already defaults to `0.01` | 04 |
 | Muon | 2-D weights only (1-D raises `ValueError`); a separate AdamW for the rest | 04 |
 | Multiclass loss | `nn.CrossEntropyLoss()` on raw logits | 04 |
-| Large-vocab LM loss | `nn.LinearCrossEntropyLoss` (2.13+, API Unstable, options changed in 2.14 and 2.15) | 04 |
+| Large-vocab LM loss | `nn.LinearCrossEntropyLoss` (2.13+, API Unstable, options changed in 2.14) | 04 |
 | LR schedule | `CosineAnnealingLR` (per epoch) or `OneCycleLR` (per batch); warmup for transformers | 04 |
 | Eval guard | `@torch.inference_mode()` | 02 |
 | Attention | `F.scaled_dot_product_attention(..., is_causal=True)`; `flex_attention` for custom masks | 09 |
@@ -145,7 +144,7 @@ optimizer). If it can, the bug is downstream: data, labels, augmentation, LR.
 - Thread one toy example through a whole explanation - same tensor, same shapes.
 - Annotate every line that changes a shape with the shape before and after.
 - Name the version when an API is version-sensitive ("`strict` defaults to `False`, 2.13
-  through 2.15").
+  through 2.16").
 - Define each non-obvious term, variable, or mechanism on first use.
 - For a review, lead with the verdict and the bugs that silently ruin a run, then the rest;
   `examples/05-reviewing-a-training-script.md` shows the shape.

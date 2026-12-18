@@ -27,7 +27,10 @@ Then the ones that fail loudly: Python 3.11+ is required, distributed checkpoint
 
 ## Evidence
 
-On the 2.14.1 install, the skill's signature check lists exactly what 2.15 adds:
+On the 2.14.1 install, the skill's signature check lists the 2.15 additions it pins (it
+does not cover every addition: `torch.nn.functional.scaled_addmm` and
+`torch.autograd.graph.queue_callback` are also absent on 2.14.1 and do not appear). This
+output was captured against the 2.15.0 tables, before the script moved to 2.16.0:
 
 ```
 $ python scripts/verify_api.py
@@ -62,8 +65,9 @@ with no alias. Beyond what a signature check can see:
 - The old collective names (`all_gather_into_tensor`, `reduce_scatter_tensor`) stop warning
   on 2.15; nothing to change, but a warning you were tracking disappears.
 - The rewritten `nccl` binds each process group to one device: pass
-  `init_process_group(..., device_id=...)`, and use `"nccl-legacy"` if a process drives
-  several GPUs.
+  `init_process_group(..., device_id=...)`. On 2.15, `"nccl-legacy"` was the escape for a
+  process that drives several GPUs; 2.16.0 removed it (its release notes, not run here), so
+  a process driving several GPUs has no such switch on 2.16.
 
 The FSDP2 change in item 1 was reproduced on CPU with two gloo ranks: the reduce-scatter
 ran in bf16 on 2.14.1 and in fp32 on 2.15.0. The rest of the behavioral items come from the

@@ -198,8 +198,8 @@ def collate_fn(batch):
 Why normalize at all, and why those numbers: optimization is better-conditioned when
 inputs are centered and scaled, since features on wildly different scales elongate
 the loss surface. The `[0.485, 0.456, 0.406]` / `[0.229, 0.224, 0.225]` values are
-ImageNet's per-channel statistics, and any ImageNet-pretrained model expects exactly
-these. For a from-scratch model on your own data, compute your dataset's channel
+ImageNet's per-channel statistics, and many ImageNet-pretrained torchvision models
+expect them, but not all (EfficientNet_V2_L uses mean=std=0.5). For a from-scratch model on your own data, compute your dataset's channel
 mean and std once. When fine-tuning torchvision weights, skip the guesswork and call
 `weights.transforms()`.
 

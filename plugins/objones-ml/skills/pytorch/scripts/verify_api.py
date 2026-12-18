@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check this skill's documented signatures against the installed PyTorch.
 
-Every default recorded here was introspected from torch 2.15.0 / torchvision 0.29.2
+Every default recorded here was introspected from torch 2.16.0 / torchvision 0.29.2
 with `inspect.signature`. On a different version, run this to find out exactly which
 of them moved, instead of trusting the reference docs blindly.
 
@@ -41,10 +41,10 @@ import warnings
 from pathlib import Path
 from typing import Any
 
-REFERENCE_VERSION = "torch 2.15.0 / torchvision 0.29.2"
+REFERENCE_VERSION = "torch 2.16.0 / torchvision 0.29.2"
 MISSING = object()
 
-# (dotted path, parameter name, value introspected on torch 2.15.0)
+# (dotted path, parameter name, value introspected on torch 2.16.0)
 EXPECTED: list[tuple[str, str, object]] = [
     # --- optimizers: the defaults most often misquoted -----------------------
     ("torch.optim.AdamW", "lr", 0.001),
@@ -94,7 +94,7 @@ EXPECTED: list[tuple[str, str, object]] = [
     # --- amp / devices --------------------------------------------------------
     ("torch.autocast", "enabled", True),
     ("torch.autocast", "dtype", None),
-    ("torch.amp.GradScaler", "device", "cuda"),
+    ("torch.amp.GradScaler", "device", None),  # was "cuda" before 2.16; None -> current accelerator
     ("torch.amp.GradScaler", "init_scale", 65536.0),
     ("torch.accelerator.current_accelerator", "check_available", False),
     # --- serialization / compile / export -------------------------------------
@@ -105,6 +105,7 @@ EXPECTED: list[tuple[str, str, object]] = [
     ("torch.compile", "backend", None),
     ("torch.compile", "dynamic_shapes", None),  # was shapes_spec in 2.13
     ("torch.export.export", "strict", False),
+    ("torch.profiler.profile", "with_modules", None),  # was False before 2.16
     ("torch.utils.checkpoint.checkpoint", "use_reentrant", None),
     ("torch.utils.checkpoint.checkpoint", "function", None),  # curried form, 2.14+
     # --- attention -------------------------------------------------------------
@@ -126,7 +127,7 @@ EXPECTED: list[tuple[str, str, object]] = [
     ("torchvision.transforms.v2.Normalize", "inplace", False),
 ]
 
-# Symbols the references assert exist (True) or assert are gone (False) on 2.15.
+# Symbols the references assert exist (True) or assert are gone (False) on 2.16.
 PRESENCE: list[tuple[str, bool, str]] = [
     ("torch.nn.LinearCrossEntropyLoss", True, "added in 2.13"),
     ("torch.nn.functional.linear_cross_entropy", True, "added in 2.13"),
@@ -148,9 +149,11 @@ PRESENCE: list[tuple[str, bool, str]] = [
     ("torch.library.opcheck", True, "custom op test helper"),
     ("torch.export.dynamic_spec", False, "lives in torch.fx.experimental.dynamic_spec, not torch.export"),
     ("torch.accelerator.initial_seed", False, "lives in torch.accelerator.random"),
+    ("torch.jit.script", False, "TorchScript removed in 2.16"),
+    ("torch.jit.trace", False, "TorchScript removed in 2.16"),
 ]
 
-# Full parameter-name lists, introspected from torch 2.15.0. Comparing whole lists
+# Full parameter-name lists, introspected from torch 2.16.0 (all 39 are unchanged from 2.15.0). Comparing whole lists
 # catches renames, additions and removals that single-default checks miss.
 SIGNATURES: dict[str, tuple[str, ...]] = {
     'torch.utils.data.DataLoader': ('dataset', 'batch_size', 'shuffle', 'sampler', 'batch_sampler', 'num_workers', 'collate_fn', 'pin_memory', 'drop_last', 'timeout', 'worker_init_fn', 'multiprocessing_context', 'generator', 'prefetch_factor', 'persistent_workers', 'pin_memory_device', 'in_order'),
@@ -198,9 +201,11 @@ SIGNATURES: dict[str, tuple[str, ...]] = {
 KNOWN_CHANGES: dict[str, str] = {
     "torch.compile": "2.14 renamed shapes_spec to dynamic_shapes",
     "torch.utils.checkpoint.checkpoint": "2.14 made preserve_rng_state an explicit keyword (2.13 read it from **kwargs) and added respect_saved_tensors_hooks and the curried form (function=None)",
-    "torch.profiler.profile": "2.14 removed use_cuda",
+    "torch.profiler.profile": "2.14 removed use_cuda; 2.16 changed the with_modules default from False to None",
     "torch.nn.parallel.DistributedDataParallel": "2.15 added lazy_bucket_allocation",
     "torch.distributed.fsdp.MixedPrecisionPolicy": "2.15 added param_dtype_override_fn",
+    # 2.16 changed these defaults, not their parameter lists, so they show up as default drift
+    "torch.amp.GradScaler": "2.16 changed the device default from 'cuda' to None (the current accelerator)",
 }
 
 ALIASES = {
@@ -362,7 +367,9 @@ def run(check_docs: bool, show_all: bool) -> dict:
             continue
         if got is MISSING or got != want:
             shown = "<absent>" if got is MISSING else repr(got)
-            out["drift"].append(f"{path}({param}=...): doc says {want!r}, installed has {shown}")
+            note = KNOWN_CHANGES.get(path)
+            out["drift"].append(f"{path}({param}=...): doc says {want!r}, installed has {shown}"
+                                + (f"   [known: {note}]" if note else ""))
         elif show_all:
             out["ok"].append(f"{path}({param}={want!r})")
 

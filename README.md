@@ -67,7 +67,7 @@ Claude picks a skill when your request matches its description. You can also cal
 | Skill | What it does |
 | --- | --- |
 | [massively-parallel-rl](plugins/objones-ml/skills/massively-parallel-rl/) | Scales RL to thousands or millions of vectorized environments, with runnable JAX scaffolds, scaling-law tools and tests pinned to published results. |
-| [pytorch](plugins/objones-ml/skills/pytorch/) | PyTorch 2.15 engineering reference with a linter, a training triage tool, memory sizing and an API drift checker. |
+| [pytorch](plugins/objones-ml/skills/pytorch/) | PyTorch 2.16 engineering reference with a linter, a training triage tool, memory sizing and an API drift checker. |
 | [robot-learning-expert](plugins/objones-ml/skills/robot-learning-expert/) | Explains RL concepts and helps design and debug robot policies, using a routing `SKILL.md`, paper digests and tested numerical oracle scripts. |
 | [scientific-computing](plugins/objones-ml/skills/scientific-computing/) | NumPy and SciPy engineering reference with a symptom-indexed debugging guide and a version-drift checker. |
 | [transformer-architecture](plugins/objones-ml/skills/transformer-architecture/) | Sizes, implements and debugs decoder-only transformer LLMs, with exact-count budget scripts, property tests and paper digests. |

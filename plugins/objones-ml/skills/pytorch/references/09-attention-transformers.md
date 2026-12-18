@@ -64,7 +64,7 @@ Component APIs, introspected from torch 2.15.0:
 | Pick a kernel | `with sdpa_kernel(SDPBackend.FLASH_ATTENTION): ...` | backends: `FLASH_ATTENTION`, `EFFICIENT_ATTENTION`, `CUDNN_ATTENTION`, `MATH`, `OVERRIDEABLE`; auto-selected otherwise. `sdpa_kernel(backends, set_priority=False)` |
 | Which backend can run | `torch.nn.attention.can_use_flash_attention(params)` | diagnose a silent fallback to `MATH` |
 | High-level module | `nn.MultiheadAttention(embed_dim, num_heads, batch_first=False)` | opposite mask convention; note the `batch_first` default |
-| RMSNorm | `nn.RMSNorm(normalized_shape, eps=None, elementwise_affine=True)` | no bias; `eps=None` resolves to the dtype epsilon, so set it from the checkpoint config (`1e-6` original LLaMA, `1e-5` Llama 3.x) |
+| RMSNorm | `nn.RMSNorm(normalized_shape, eps=None, elementwise_affine=True)` | no bias; `eps=None` resolves to the dtype epsilon, so set it from the checkpoint config (`1e-6` in the LLaMA-1 `params.json` copies and Hugging Face config, `1e-5` Llama 3.x) |
 | FlexAttention | `flex_attention(q, k, v, score_mod=None, block_mask=None, scale=None, enable_gqa=False, return_lse=False, kernel_options=None)` | custom masks and score modifications, compiled into one kernel |
 | Block mask | `create_block_mask(mask_mod, B, H, Q_LEN, KV_LEN, device=None, BLOCK_SIZE=128, ...)` | precompute once, reuse every step |
 | Mask combinators | `and_masks(...)`, `or_masks(...)`, `noop_mask` | compose mask_mods |
@@ -180,7 +180,7 @@ sliding w=256  L=4096 sparsity: 90.9%
 
 Sparsity is the fraction of `128 x 128` blocks FlexAttention skips entirely. A
 sliding window at 4096 tokens skips 91% of the work - that is the speedup, and it is
-why FlexAttention beats SDPA on sparse patterns while dense patterns still favor SDPA.
+why FlexAttention beats SDPA on sparse patterns. On Apple Silicon (MPS) the 2.13 release blog says dense patterns still favor SDPA; on CUDA I found no per-pattern dense figure, so measure it.
 
 ## Gotchas
 
@@ -194,16 +194,16 @@ why FlexAttention beats SDPA on sparse patterns while dense patterns still favor
 - **Call FlexAttention under `torch.compile`.** Eager `flex_attention` warns and is
   slow; `torch.compile(flex_attention)` is the intended path.
 - **`score_mod` and `mask_mod` must be pure functions.** Since 2.15 higher-order op bodies
-  reject input mutation (under `torch.compile` an in-place `score_mod` raises `Unsupported` on
-  2.15.0 and runs on 2.14.1), and the release notes say a `mask_mod` must not return an alias of an input;
+  reject input mutation (under `torch.compile(fullgraph=True)` an in-place `score_mod` raises `Unsupported` on
+  2.15.0 and 2.16.0 and runs on 2.14.1; without `fullgraph` Dynamo graph-breaks and it runs), and the release notes say a `mask_mod` must not return an alias of an input;
   compute a new tensor instead.
 - **Recreate `block_mask` when the sequence length changes**, and reuse it across
   steps otherwise - building it every iteration wastes real time.
 - **`.transpose` then `.view` usually errors** when the new shape needs contiguous memory. Add `.contiguous()` or use
   `.reshape()`.
 - **`nn.RMSNorm` has no bias, and `eps` defaults to `None`** (the dtype epsilon), not
-  LayerNorm's `1e-5`. Match the checkpoint: `1e-6` for the original LLaMA, `1e-5`
-  for Llama 3.x.
+  LayerNorm's `1e-5`. Match the checkpoint: `1e-6` in the LLaMA-1 `params.json` copies
+  (community uploads; Hugging Face's llama-7b config agrees), `1e-5` for Llama 3.x.
 - **RoPE pairing convention varies** (interleaved versus split-half) - match the
   reference model or weights will load but produce garbage. No built-in RoPE in core.
 - **KV cache memory grows with context** and dominates long-context inference; GQA
@@ -261,7 +261,7 @@ angles. Learned absolute embeddings cannot run past their table at all; RoPE can
 degrades past the training length without explicit scaling such as YaRN (Su et al.,
 2021, for the relative-position property). RMSNorm drops the mean subtraction: Zhang and Sennrich (2019)
 hypothesize that LayerNorm's re-scaling, not its centering, is what matters, and report
-quality comparable to LayerNorm with less computation (no ablation isolates the two). GQA shrinks the KV cache because its
+quality comparable to LayerNorm with less computation (the paper's translation experiments compare no-normalization, LayerNorm, L2-Norm, RMSNorm and pRMSNorm; none keeps the centering and drops the scaling, which is my reading of it). GQA shrinks the KV cache because its
 size and per-token memory bandwidth scale with the number of KV heads: sharing 8
 query heads over 2 KV heads quarters it. MQA (1 KV head) is the extreme.
 
@@ -286,7 +286,6 @@ class SwiGLU(nn.Module):
 - `01-devices-amp.md` - FlashAttention needs fp16/bf16, so autocast is a prerequisite.
 - `11-compile-export.md` - FlexAttention is designed to run under `torch.compile`.
 - `04-losses-optimizers.md` - `nn.LinearCrossEntropyLoss` pairs with a large-vocab head.
-- `13-performance-profiling.md` - confirming which attention backend actually ran.
 
 ## Sources
 

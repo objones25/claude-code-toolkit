@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3.0, 2026-12-17
+
+Moves the skill to torch 2.16.0 and corrects what the 2026-12-17 audit found (see `AUDIT.md`).
+
+- torch 2.16.0 is the reference version. `scripts/verify_api.py` pins its defaults: `GradScaler(device=None)` (was `'cuda'`), `profile(with_modules=None)` (was `False`), and TorchScript's `script` and `trace` are gone. `00-module-map.md` has a 2.16 section from the release notes; `01`, `11`, `12` and `13` describe the 2.16 behavior, including the removal of `nccl-legacy` and `TORCH_DIST_USE_NCCL2=0`.
+- 33 wrong and 9 stale claims corrected, and 28 disputed and 6 unverifiable ones narrowed to what the evidence supports or removed. The `AUDIT.md` entry lists them.
+- `diagnose.py`: the `HUGE` gradient flag is described as a prompt to look at the trend, not proof of explosion; the overfit verdict wording matches what the run shows. Behavior is unchanged.
+- Tests: `test_claims.py` pins `allclose` raising on a dtype mismatch, a plain tensor attribute being left out of `state_dict` and of `.double()`, and the TorchScript removal on 2.16. The docs check runs on 2.16 and later.
+
+| Date | Machine | Versions | Result |
+|---|---|---|---|
+| 2026-12-17 | macOS arm64 (Apple Silicon) | Python 3.13, torch 2.16.0, torchvision 0.29.2 | 417 passed, 4 skipped |
+| 2026-12-17 | macOS arm64 (Apple Silicon) | Python 3.13, torch 2.15.0, torchvision 0.29.2 | 415 passed, 6 skipped |
+
 ## 1.2.5, 2026-12-17
 
 The license in `SKILL.md` is now Apache-2.0, the same as the repository's. It said MIT. No change in behavior.

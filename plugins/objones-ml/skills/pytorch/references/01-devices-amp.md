@@ -63,7 +63,7 @@ Signatures introspected from torch 2.15.0.
 | Create on device | `torch.randn(*shape, device=device)` | allocated there, no copy |
 | Global default | `torch.set_default_device(device)` | later factory calls default to it |
 | Autocast | `torch.autocast(device_type, dtype=None, enabled=True, cache_enabled=None)` | context manager / decorator |
-| fp16 scaler | `torch.amp.GradScaler(device="cuda", init_scale=65536.0, growth_factor=2.0, backoff_factor=0.5, growth_interval=2000, enabled=True)` | scaler object |
+| fp16 scaler | `torch.amp.GradScaler(device=None, init_scale=65536.0, growth_factor=2.0, backoff_factor=0.5, growth_interval=2000, enabled=True)` | scaler object; `device=None` uses the current accelerator (default was `"cuda"` through 2.15) |
 | Autocast supported? | `torch.amp.is_autocast_available(device_type)` | `bool` |
 
 `current_accelerator()` returns a device whose `index` is `None`. When you need the
@@ -201,7 +201,9 @@ torch.backends.mps.is_available() else "cpu"`. Keep the ladder only for older to
 | MPS (Apple) | `float16` | fp16 needs one; `GradScaler("mps")` has a code path, unverified here |
 
 `bfloat16` has the same exponent range as fp32, so it cannot underflow the way fp16
-does - that is why it needs no loss scaling.
+does - that is why it needs no loss scaling. The dtype column is a default, not a rule:
+PyTorch's AMP blog notes some networks converge with only one of the two dtypes, so
+if bf16 does not converge, try fp16 with a scaler.
 
 **Memory stats.** Prefer `torch.accelerator.memory.*` (device-agnostic) over
 `torch.cuda.*` in new code, so the same line works on MPS/XPU.
@@ -219,7 +221,6 @@ independent of autocast.
 - `03-models-layers.md` - buffers versus parameters decide what `.to()` moves.
 - `05-data-training-loop.md` - `pin_memory` is set on the DataLoader; the in-loop
   `.to(device, non_blocking=True)` pairs with it.
-- `13-performance-profiling.md` - measuring whether the transfer actually overlaps.
 - `10-debugging.md` - device-mismatch and OOM symptom index.
 
 ## Sources

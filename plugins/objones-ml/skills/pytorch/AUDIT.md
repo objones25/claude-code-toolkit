@@ -1,3 +1,60 @@
+# Audit, 2026-12-17
+
+Version audited: 1.2.5. Audit report: `audits/pytorch/2026-12-17.md` in this repository
+(gitignored, kept locally). It checked 438 of 1702 inventoried items (26%), chosen for
+hallucination risk (citations, numbers, empirical claims) and for torch 2.16.0, released
+the same day: 362 confirmed, 33 wrong, 9 stale, 28 disputed after a 3-round blind review,
+6 could not be verified. No cited paper was invented. The other 1264 items were not
+checked and are not vouched for here.
+
+The test `test_shipped_references_have_no_doc_findings` failed under `uv run --isolated`
+because uv installed torch 2.16.0, whose defaults differ from the 2.15 references. It passes
+on torch 2.15.0, which a run without `--isolated` picks up from the repository's `.venv`.
+The repository's test command now pins torch.
+
+## Errors fixed in 1.3.0
+
+| Items | File | Was | Now |
+|---|---|---|---|
+| I-A-0232, I-E-0052, I-X5-002 | `01`, `verify_api.py` | `GradScaler` device default `'cuda'` | `None` on 2.16 |
+| I-C-0208 | `11` | TorchScript is legacy | removed in 2.16 |
+| I-C-0323 | `13` | `with_modules` default `False` | `None` on 2.16 |
+| I-A-0186, I-C-0307, I-D-0260, I-L-013 | `00`, `12`, example 04 | `nccl-legacy` and `TORCH_DIST_USE_NCCL2=0` go away "next release"; `nccl-lazy` makes every communicator lazily | both removed in 2.16; only point-to-point communicators are lazy unless `lazy_init` is set |
+| I-A-0034 | `SKILL.md` | `LinearCrossEntropyOptions` changed in 2.15 | changed in 2.14 only |
+| I-A-0163, I-A-0163b | `00` | 2.13 added the CuTeDSL backend and torchcomms | announced in 2.13; the code is already in 2.12 |
+| I-A-0189 | `00` | allowing `_rebuild_njt` loads a nested checkpoint | jagged needs `NestedTensor` too; strided needs `_rebuild_nested_tensor` |
+| I-A-0174c, I-N-0067 | `00`, example 04 | `verify_api.py` output claims | what it reports on 2.13.0 and 2.14.1; it covers only pinned names |
+| I-D-0211 | example 01 | the head does no better than the baseline | 1.3212 against 1.3750: slightly better |
+| I-A-0288, I-C-0433 | `02`, `14` | dead docs links | working links |
+| I-B-0099 | `04` | excluding norm gains from decay is untested | OLMoE tested it; including them was slightly better |
+| I-B-0104, I-B-0104c | `04` | SGD generalizes better on CNNs; needs more tuning | the studies conflict; compare on the task |
+| I-B-0117 | `04` | smooth L1 is the default for box regression | per detector: RetinaNet L1, FCOS GIoU |
+| I-B-0178 | `06` | `CUBLAS_WORKSPACE_CONFIG` is required | required through 2.9; the check was removed in 2.10 |
+| R3-1700, I-L-014, I-L-015, I-B-0202c, I-B-0200b | `06` | TensorBoard built in; prune when trials are cheap; LR range test details | needs the `tensorboard` package; pruning pays when trials are long; Smith's linear and fastai's exponential ramp |
+| I-N-0082 | `07` | Tinker is 20-100x | about 10x |
+| I-B-0293 | `08` | ImageNet mean/std for every torchvision model | not all (EfficientNet_V2_L uses 0.5) |
+| I-C-0039, I-C-0039c, I-N-0084 | `09` | dense patterns favor SDPA; in-place `score_mod` always raises | the SDPA statement is about MPS; raises only with `fullgraph=True` |
+| I-C-0018, I-C-0048 | `09` | LLaMA-1 eps 1e-6 | attributed to its `params.json`; the code default is 1e-5 |
+| I-C-0113, I-C-0113b, I-C-0113c, I-C-0134, I-C-0140c | `10` | fp16 NaN only under AMP, fixed by GradScaler; "most NaNs"; norm 1e3 is exploding | plain fp16 overflows too, GradScaler skips the step; a list of causes; healthy models can exceed 1e3 |
+| I-C-0201, I-C-0217 | `11` | TorchTitan order; compile 1.3-2x | TorchTitan v0.2.0; the PyTorch 2 paper's 1.24x to 1.91x |
+| I-C-0271 | `12` | ZeRO bf16 layout | fp16, as in the paper |
+| I-C-0322, I-C-0322b, I-C-0322c, I-C-0346, I-C-0360 | `13` | trace-reading rules; MFU thresholds; bf16 up to 2x | gaps mean launch overhead; intensity decides memory- vs compute-bound; published MFU figures; 2x is against TF32 |
+| I-C-0377, I-C-0398, I-C-0410, I-C-0429b | `14` | inference nearly always bandwidth-bound; float8 needs Hopper; int4 quarters decode time; QLoRA is the standard | single-stream decode only; compute capability 8.9+; 1.14x to 1.95x measured; what QLoRA showed |
+| I-D-0113b, I-D-0130, I-D-0162, I-D-0173 | `16` | plain-attribute tensor learns less; `allclose` ignores dtype; first compile 18 s | trains the same but is left out of `state_dict`; raises on dtype mismatch; 3.5 to 4.6 s |
+| I-L-007 to I-L-011 | `01`, `09`, `14`, `16` | "Related" links promising content the target lacks | dropped or redirected |
+| I-A-0291, I-A-0297, I-A-0306, I-N-0093b, I-N-0093c, I-A-0211, I-A-0213 | `sources.md`, `00` | what each source says or how it was read | corrected per source |
+
+## Known, not fixed
+
+- 28 items stayed disputed. Most were narrowed above; I-L-016 and I-L-017 (the
+  `test_diagnose.py` tests do what their names say) were left as they are, because the
+  dispute was about bundling, not correctness.
+- Claims about NCCL, CUDA kernels and GPU speedups rest on release notes and papers; nothing
+  was run on a GPU.
+- torchao facts were not re-checked on torch 2.16.
+- The fixes above were not re-audited by a fresh reviewer; the test runs in `CHANGELOG.md`
+  are their evidence.
+
 # Audit, 2026-11-16
 
 Version audited: 1.2.1. Audit report (read-only fact-check by the `audit-skill` skill, risk
