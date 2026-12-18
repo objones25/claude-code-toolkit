@@ -1,5 +1,52 @@
 # Changelog
 
+## 1.2.0, 2026-12-17: fixes from a risk-scoped audit
+
+Every fix below answers a finding of the 2026-12-17 audit-skill run (risk scope, 84 of 910 items, blind 3-round review; see `AUDIT.md`). Item ids refer to that report. The four findings it raised that are not listed here are not fixed yet (see `AUDIT.md`).
+
+### Scripts (each fixed test-first: the test was watched failing before the fix)
+
+| Item | Problem | Fix | Test |
+|---|---|---|---|
+| N-0002 | A link to a missing path passed Gate 1 (warning, exit 0) when a file of the same name existed elsewhere, such as any `index.md` | Such a link fails; the evidence names the other file | `test_link_to_wrong_directory_fails_and_names_the_other_file`, `test_moved_path_in_a_code_span_is_still_only_a_warning` |
+| N-0017 | A GitHub footnote (`[^1]: Measured...`) was checked as a link to a file named "Measured" | Footnotes are not link definitions | `test_footnote_definition_is_not_a_link` |
+| N-0018 | `docs/my%20file.md` was reported missing | Paths are percent-decoded before they are resolved | `test_percent_encoded_link_resolves` |
+| N-0019 | Commands were deduplicated on their first three words, so `widgetkit build x --bogus` after `widgetkit build x --size 1` went unchecked | A project command's flags are checked on every line; other commands still give one claim per first three words | `test_flags_are_checked_when_commands_share_their_first_words` |
+| N-0020 | `DEBUG=1 widgetkit --bogus` gave no command or flag claim | Leading `NAME=value` assignments are skipped | `test_environment_prefix_does_not_hide_flags` |
+| N-0021 | Flags on backslash-continued lines were not checked | Continued lines are joined into one command, also in `$`/`>` transcripts | `test_continued_lines_are_one_command`, `test_continued_lines_in_a_transcript_are_one_command` |
+| N-0022 | `npm audit`, `yarn upgrade` and other package-manager commands were reported as missing scripts | Built-in commands of npm, Yarn and pnpm are skipped; `npm test`, `yarn lint` and `npm run x` still check package.json | `test_package_manager_builtins_are_not_missing_scripts`, `test_package_scripts_are_still_checked` |
+| N-0023 | Importing `delta` was verified when the source only had `export { delta as renamed }` | The exported name is the one after `as`; CommonJS keys likewise | `test_renamed_javascript_export_is_known_by_its_public_name` |
+| N-0024 | A three-backtick fence inside a four-backtick fence ended the outer block (both scripts) | A fence closes only on at least as many of the same character (CommonMark) | `test_longer_fence_hides_the_fences_nested_in_it`, `test_nested_fence_content_is_not_linted_as_prose` |
+| N-0025, N-0028 | An unreadable document or repository gave a traceback and exit 1 | Exit 2 with an error line | `test_unreadable_document_or_repository_exits_2`, `test_unreadable_document_exits_2` |
+| R1-0002 | HTML `<a href>`/`<img src>` and `./script` commands gave no claim, and the report said everything resolved | Both are checked; a missing `./` program is `unresolved`, since a build step may create it | `test_html_links_and_images_are_checked`, `test_dot_slash_commands_are_checked` |
+| I-W6-0012 | Slugs differed from github-slugger 2.0.0 for `②` and for a literal "Setup 1" after two "Setup" headings | Same character classes and duplicate counter as github-slugger; 3,000 generated documents compared with no difference | `test_slugs_match_github_slugger` |
+| N-0015 | `A11Y001` was an error on an empty alt, which the skill prescribes for decorative images, so a page that followed the skill could not pass Gate 1 | A warning asking to confirm the image is decorative | `test_empty_alt_text_is_a_warning_not_an_error` |
+| I-W6-0048 | `CODE002` missed `foo(...)` and `[1, 2, ...]` | Flags `(...)`, `[a, ...]` and `{a, ...}` in tagged code blocks; not Python subscripts, spread syntax, C varargs, PHP callables, `Field(...)` or output blocks | `test_elided_code_is_flagged`, `test_three_dots_that_are_syntax_are_not_elision` |
+| N-0026 | `LINK003` always reported line 1 | Reports the line where the second target appears | `test_same_link_text_with_two_targets_is_reported_where_they_clash` |
+| N-0027 | `DOC001` failed a docs-site page titled in frontmatter | A `title:` in frontmatter counts as the title | `test_frontmatter_title_counts_as_the_title` |
+| N-0029 | `scan_repo.py` found 0 public names (Rust, unbuilt TypeScript, monorepo) and said "none: every public name ... appears in some document" | Says no public names were found and what to read instead | `test_no_public_names_found_is_not_reported_as_no_gap`, `test_no_gap_message_when_every_found_name_is_documented` |
+| N-0030 | `widgetkit.build_widget()` in a README left `build_widget` listed as undocumented | A name qualified by its package counts | `test_qualified_name_counts_as_documented` |
+| N-0031 | No test failed when the link, alt-text and code rules were removed from `lint_prose.py` | Tests for LINK001 to LINK003, A11Y001 and CODE001 to CODE003 | `test_vague_and_bare_url_link_text`, `test_code_fence_without_language_and_long_line` and the tests above |
+
+### Test results by machine
+
+| Date | Machine | Versions | Result |
+|---|---|---|---|
+| 2026-12-17 | macOS arm64 (Apple Silicon) | Python 3.10.22, 3.11.18, 3.12.16, 3.13.2, 3.14.10, 3.15.2 | 71 passed on each (40 before the change) |
+
+A targeted mutation run over the changed functions left only mutants that do not change behavior, such as an unreachable range bound in the slug check.
+
+### Documentation
+
+| Item | Was | Now |
+|---|---|---|
+| N-0001 | "the package name, the any entrypoints it declares" | "the package name, the entrypoints it declares" |
+| N-0004 | A Rust doctest needs a `main` returning `Result` before `?` works | Either a `Result`-returning `main` or a hidden `# Ok::<(), E>(())` line; checked with cargo 1.94 |
+| N-0011 | TSDoc example's `@example` passed a height with no `@param height` | `@param height` added |
+| N-0012 | The worked example called two findings judgement calls, then all four "a specific edit rather than a judgement" | Each finding is a specific edit; whether to act is a judgement only for the first two |
+| N-0014 | The example for "will" had no "will" | "The file will be archived the next time the backup process runs." (Google's example) |
+| N-0016 | The "optional that" example contained "then", not "that" | Keep helper words such as "that" and "then" |
+
 ## 1.1.3, 2026-12-17
 
 The license in `SKILL.md` is now Apache-2.0, the same as the repository's. It said MIT. No change in behavior.

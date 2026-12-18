@@ -36,8 +36,8 @@ acknowledgment is sent". Passive is acceptable when the actor is genuinely
 irrelevant: "Over 50 conflicts were found."
 
 **Present tense.** "The server returns a 404", not "will return". Reserve "will"
-for events that are genuinely later in time: "The file is archived the next time
-the backup process runs."
+for events that are genuinely later in time: "The file will be archived the next
+time the backup process runs."
 
 ## Headings
 
@@ -116,7 +116,8 @@ For code blocks:
 ## Accessibility
 
 - Every image has alt text that summarizes its intent. Decorative images get an
-  empty alt. Never put information only in an image. (`A11Y001`)
+  empty alt. Never put information only in an image. (`A11Y001` warns on an
+  empty alt, so you can confirm the image is decorative.)
 - No directional language for document position. "In the preceding diagram", not
   `in the diagram above`. Position changes with rendering, and it means nothing
   to a screen reader. (`A11Y002`)
@@ -176,8 +177,8 @@ translation. These cost nothing and help everyone:
   sign in.
 - Do not stack more than two nouns as modifiers.
 - Replace ambiguous pronouns with the noun.
-- Keep the optional "that": "If the key is not found, then the default is
-  returned."
+- Keep helper words such as "that" and "then": "If the key is not found, then
+  the default is returned."
 - No idioms, no humor that depends on wordplay, no culture-specific or
   season-specific references.
 - Use identical terminology throughout. Pick "endpoint" and never also say
