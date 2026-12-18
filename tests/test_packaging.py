@@ -19,6 +19,7 @@ EXPECTED = {
     },
     "objones-tooling": {"audit-skill", "hook-writer", "setup", "skill-builder"},
     "objones-agents": {"building-effective-agents"},
+    "objones-research": {"paper-writing"},
 }
 HOOKS = {
     ("PreToolUse", "Bash", "hooks/bash_guard.py"),
@@ -28,6 +29,9 @@ HOOKS = {
     ("Stop", None, "hooks/test_weakening_guard.py"),
     ("Stop", None, "hooks/prose_guard.py"),
     ("SessionStart", None, "skills/scriptify/hooks/session_index.py"),
+}
+RESEARCH_HOOKS = {
+    ("PostToolUse", "Edit|Write|MultiEdit", "hooks/paper_lint_on_edit.py"),
 }
 
 
@@ -39,10 +43,14 @@ def manifest(plugin: str) -> dict:
     return json.loads((PLUGINS / plugin / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
 
 
-def core_hooks() -> list[tuple[str, str | None, dict]]:
-    events = json.loads((PLUGINS / "objones-core/hooks/hooks.json").read_text(encoding="utf-8"))["hooks"]
+def plugin_hooks(plugin: str) -> list[tuple[str, str | None, dict]]:
+    events = json.loads((PLUGINS / plugin / "hooks/hooks.json").read_text(encoding="utf-8"))["hooks"]
     return [(event, group.get("matcher"), hook) for event, groups in events.items()
             for group in groups for hook in group["hooks"]]
+
+
+def core_hooks() -> list[tuple[str, str | None, dict]]:
+    return plugin_hooks("objones-core")
 
 
 def script_of(hook: dict) -> str:
@@ -80,6 +88,18 @@ def test_hooks_json_registers_every_hook():
     assert {(event, matcher, script_of(hook)) for event, matcher, hook in core_hooks()} == HOOKS
 
 
+def test_research_hooks_json_registers_its_hook():
+    hooks = plugin_hooks("objones-research")
+    assert {(event, matcher, script_of(hook)) for event, matcher, hook in hooks} == RESEARCH_HOOKS
+    for _, _, hook in hooks:
+        assert (PLUGINS / "objones-research" / script_of(hook)).is_file()
+        assert hook["timeout"] > 0 and "onFailure" not in hook
+
+
+def test_only_core_and_research_have_hooks():
+    assert {p.parent.parent.name for p in PLUGINS.glob("*/hooks/hooks.json")} == {"objones-core", "objones-research"}
+
+
 def test_hook_scripts_exist_and_only_the_git_guard_blocks_on_failure():
     for _, _, hook in core_hooks():
         script = script_of(hook)
@@ -107,6 +127,7 @@ def test_skills_do_not_claim_another_licence():
 def test_agent_paths_in_manifests_exist():
     agents = {plugin: manifest(plugin).get("agents", []) for plugin in EXPECTED}
     assert agents["objones-tooling"] == ["./skills/skill-builder/agents/skill-grader.md"]
+    assert agents["objones-research"] == ["./skills/paper-writing/agents/paper-reviewer.md"]
     for plugin, paths in agents.items():
         for path in paths:
             assert (PLUGINS / plugin / path).is_file(), path

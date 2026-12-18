@@ -11,12 +11,14 @@
     "plugins/objones-core/skills/documentation-expert",
     "plugins/objones-tooling/skills/hook-writer",
     "plugins/objones-core/hooks",
+    "plugins/objones-research/hooks",
     "archive/kubernetes-expert",
     "lesson-design",
     "plugins/objones-ml/skills/massively-parallel-rl",
     "plugins/objones-core/skills/install-rules",
     "plugins/objones-core/skills/negative-space-programming",
     "plugins/objones-core/skills/observability-expert",
+    "plugins/objones-research/skills/paper-writing",
     "plugins/objones-core/skills/pytest-expert",
     "plugins/objones-ml/skills/pytorch",
     "plugins/objones-ml/skills/robot-learning-expert",
@@ -185,6 +187,18 @@
     {
       "root": "plugins/objones-ml/skills/transformer-architecture",
       "extraPaths": []
+    },
+    {
+      "root": "plugins/objones-research/skills/paper-writing",
+      "extraPaths": [
+        "plugins/objones-research/skills/paper-writing/scripts"
+      ]
+    },
+    {
+      "root": "plugins/objones-research/hooks",
+      "extraPaths": [
+        "plugins/objones-research/skills/paper-writing/scripts"
+      ]
     }
   ]
 }

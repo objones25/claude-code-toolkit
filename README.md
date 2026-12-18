@@ -1,6 +1,6 @@
 # Claude Code toolkit
 
-The skills, hooks and rules I use in Claude Code every day, packaged as four plugins. They cover Python engineering, machine learning, building AI agents, and extending Claude Code itself.
+The skills, hooks and rules I use in Claude Code every day, packaged as five plugins. They cover Python engineering, machine learning, building AI agents, writing research papers, and extending Claude Code itself.
 
 | Plugin | What you get | Added to every session |
 | --- | --- | --- |
@@ -8,6 +8,7 @@ The skills, hooks and rules I use in Claude Code every day, packaged as four plu
 | [objones-ml](#objones-ml) | 5 machine learning and scientific computing skills | about 650 tokens |
 | [objones-tooling](#objones-tooling) | 4 skills for building skills, writing hooks and setting up projects, and an agent that grades eval runs | about 520 tokens |
 | [objones-agents](#objones-agents) | 1 skill for designing and debugging AI agents | about 120 tokens |
+| [objones-research](#objones-research) | 1 skill for writing and checking research papers, a reviewer agent, and a [hook](#hooks) that lints paper edits | about 330 tokens |
 
 The token counts are estimates from `claude plugin details`, as of 2026-12-17. They cover the skill descriptions Claude always sees. A skill's full text loads only when it is used.
 
@@ -24,6 +25,7 @@ Run these in Claude Code. Each plugin works without the others:
 /plugin install objones-ml --marketplace objones25/claude-code-toolkit
 /plugin install objones-tooling --marketplace objones25/claude-code-toolkit
 /plugin install objones-agents --marketplace objones25/claude-code-toolkit
+/plugin install objones-research --marketplace objones25/claude-code-toolkit
 ```
 
 Plugins can't load rules, so after installing `objones-core` run this to copy them. It shows you what would change first:
@@ -87,6 +89,12 @@ Claude picks a skill when your request matches its description. You can also cal
 | --- | --- |
 | [building-effective-agents](plugins/objones-agents/skills/building-effective-agents/) | Diagnoses and designs LLM agents and their harnesses, routing each symptom to a starting reference, with mostly stdlib scripts and an A/B eval set. |
 
+### objones-research
+
+| Skill | What it does |
+| --- | --- |
+| [paper-writing](plugins/objones-research/skills/paper-writing/) | Writes and checks LaTeX research papers against the Zhuang Liu lab writing guide, restated with credit: a linter for 33 rule IDs, a citation checker that looks references up on Semantic Scholar, arXiv and Crossref, a reviewer agent for the rules that need judgement, and a paper template. |
+
 Skills I no longer use are in [archive/](archive/) and in no plugin.
 
 ## Hooks
@@ -102,6 +110,12 @@ Hooks are scripts that Claude Code runs at set moments, whatever Claude decides.
 | [ruff_on_edit](plugins/objones-core/hooks/ruff_on_edit.py) | Runs `ruff` on each Python file Claude edits, in projects that configure it |
 
 It also runs scriptify's session-start hook, which tells Claude which repeat tasks have a script.
+
+`objones-research` turns on one hook, which only reports and never blocks:
+
+| Hook | What it does |
+| --- | --- |
+| [paper_lint_on_edit](plugins/objones-research/hooks/paper_lint_on_edit.py) | Runs the paper-writing linter on each `.tex` or `.bib` file of a paper that Claude edits, and reports the findings. Its [guide](plugins/objones-research/hooks/README.md) covers how it spots a paper and how to switch it off |
 
 On ten small tasks built to tempt Claude into changing a test, it changed one in 38 of 60 runs without the test guard and in none of 60 with it. The [hooks guide](plugins/objones-core/hooks/README.md) has the limits of that result, each hook's known gaps, and how to install them by hand.
 
@@ -151,7 +165,7 @@ cd plugins/objones-tooling/skills/skill-builder
 uv run --no-project --with pytest --with pyyaml python -m pytest tests
 ```
 
-The hooks have [their own tests](plugins/objones-core/hooks/README.md#tests).
+The hooks have their own tests: [objones-core's](plugins/objones-core/hooks/README.md#tests) and [objones-research's](plugins/objones-research/hooks/README.md#tests).
 
 To try a change in a real session before merging it, run `claude --plugin-dir plugins/objones-core`.
 

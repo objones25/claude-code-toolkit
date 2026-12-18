@@ -1,0 +1,28 @@
+\documentclass{article}
+\usepackage{natbib}
+\begin{document}
+
+\begin{abstract}
+We present FlowPrune, a novel pruning method that solves the problem of slow inference in large language models. It's simple and it works on every model.
+\end{abstract}
+
+\section{Introduction}
+
+Large models are slow. It is widely believed that pruning hurts accuracy. We prune 50\% of the weights of an LLM with FlowPrune using a learned mask at threshold 0.37 computed on the C4 v2.1 split, and accuracy drops from 71.43\% to 70.96\%. \citep{frantar2023sparsegpt} show that one-shot pruning works at this scale\citep{sun2024wanda}.
+
+\section{Related Work}
+
+\subsection{Pruning}
+Pruning removes weights~\citep{frantar2023sparsegpt}.
+
+\section{Method}
+
+FlowPrune learns a mask, extending gradient flow masks~\citep{chen2023flowmask}.
+
+\section{Conclusion}
+
+We presented FlowPrune, a novel pruning method that solves slow inference in large language models.
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+\end{document}
