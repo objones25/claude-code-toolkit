@@ -45,7 +45,7 @@ irreproducibility creeps in.
 | Force determinism | `torch.use_deterministic_algorithms(True)` | errors on nondeterministic ops; slower |
 | Deterministic fill | `torch.utils.deterministic.fill_uninitialized_memory` | catches uninitialized reads |
 | cuDNN autotune | `torch.backends.cudnn.benchmark = False` | `True` is faster but nondeterministic |
-| Env for CUBLAS | `CUBLAS_WORKSPACE_CONFIG=:4096:8` | required for full CUDA determinism |
+| Env for CUBLAS | `CUBLAS_WORKSPACE_CONFIG=:4096:8` | PyTorch raised an error without it through 2.9; the check was removed in 2.10, and NVIDIA lists `:16:8` as an equal option; set it on older torch |
 | Optuna study | `optuna.create_study(direction="minimize")` | TPE Bayesian by default |
 | Suggest, log scale | `trial.suggest_float("lr", 1e-5, 1e-1, log=True)` | for LR and weight decay |
 | Suggest, categorical | `trial.suggest_categorical("batch_size", [...])` | discrete set |
@@ -149,8 +149,10 @@ Search strategy escalates with trial count: grid search -> random search -> Baye
 Random beats grid at equal budget. If only 2 of 5 knobs matter, a grid re-tests the
 same few values of the important ones while varying the irrelevant ones; random draws
 a fresh value for every knob each trial, sampling the high-impact axes far more
-densely (Bergstra and Bengio, 2012). Bayesian beats random past a handful of trials;
-add pruning once trials are cheap.
+densely (Bergstra and Bengio, 2012). Bayesian search can beat random once its model
+has data: Optuna's `TPESampler` runs 10 random trials first (`n_startup_trials=10`).
+Pruning stops unpromising trials early, so it pays off when trials are long; the
+crossover and cost thresholds here are unmeasured rules of thumb.
 
 The full Optuna objective:
 
@@ -181,10 +183,11 @@ print(study.best_params, study.best_value)
 ```
 
 **Finding the LR without a full sweep:** an LR range test - ramp the LR
-exponentially over a few hundred batches and plot loss against LR - locates the
-usable band in one run, and the knee is roughly the max for `OneCycleLR`.
+over a few epochs or a few hundred batches (Smith's paper used several epochs with a
+linear ramp; fastai's `lr_find` ramps exponentially for 100 iterations) and plot loss
+against LR - locates the usable band in one run, and the knee is roughly the max for `OneCycleLR`.
 
-**Tracking.** TensorBoard is built in. Log every hyperparameter, train and val loss
+**Tracking.** `torch.utils.tensorboard.SummaryWriter` ships with torch but needs the separate `tensorboard` package (importing it fails without that package). Log every hyperparameter, train and val loss
 per epoch, the selection metric, the LR trajectory, and the git commit plus seed -
 the last two are what make a result re-runnable months later. Weights & Biases and
 MLflow add hosted dashboards and run comparison.

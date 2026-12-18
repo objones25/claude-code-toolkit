@@ -3,9 +3,10 @@
 ## Overview
 
 Quantization stores weights (and sometimes activations) in fewer bits than fp32 -
-usually int8, int4, or fp8 - to cut model size and memory bandwidth. On modern
-hardware inference is nearly always bandwidth-bound, so moving a quarter of the bytes
-is most of the speedup; the arithmetic was never the bottleneck.
+usually int8, int4, or fp8 - to cut model size and memory bandwidth. Single-stream
+LLM decoding is bandwidth-bound (prefill and large batches are compute-bound), so there
+moving a quarter of the bytes buys a large part of the speedup; the arithmetic is not the
+bottleneck.
 
 The important structural fact since 2.13: **quantization development has moved out of
 `torch.ao.quantization` into the separate `torchao` package.** The in-core APIs are
@@ -65,7 +66,7 @@ The quantization schemes, and what each is for:
 | Dynamic (int8 weights, int8 activations quantized at runtime) | both, activation scales computed per batch | none | CPU inference, transformers with variable activation ranges |
 | Static / PTQ | both, activation scales fixed ahead of time | a calibration pass over representative data | CNNs, edge deployment where a fixed graph is required |
 | QAT (quantization-aware training) | simulated during training | full training run | when PTQ loses too much accuracy, especially at int4 |
-| Float8 | weights and activations in fp8 | none | training and inference on Hopper and newer |
+| Float8 | weights and activations in fp8 | none | training and inference on CUDA compute capability 8.9+ (Ada, Hopper), AMD MI350+, or Intel XPU, per the torchao inference docs |
 
 ## Walkthrough
 
@@ -143,14 +144,16 @@ bf16 to int4 cuts the 7B model's weights from 13.0 GiB to 3.3 GiB, a quarter of 
 and does one multiply-add (2 FLOPs) per weight - arithmetic intensity of about
 1 FLOP per byte for bf16 weights (2 for int8), far below any modern GPU's ratio of peak FLOP/s to peak bandwidth (hundreds).
 Decoding is therefore bandwidth-bound, and time per token scales with bytes moved.
-Quartering the bytes roughly quarters the time, which is why weight-only int4 gives
-large end-to-end gains on LLM decode while barely helping a batched, compute-bound
-prefill.
+Quartering the bytes does not quarter the time: the torchao/GemLite benchmark (vendor
+numbers, its own kernels) measures int4 weight-only decode of Llama 3.1-8B on H100 at 1.95x
+over a bf16 `torch.compile` baseline at batch 1 and 1.14x to 1.95x across batch sizes and
+tensor-parallel sizes, because activations, the KV cache and dequantization cost do not
+shrink. The gains are on decode, and a batched, compute-bound prefill barely benefits.
 
 **6. Group size is the accuracy knob.** `group_size=32` means one scale (and zero
 point) per 32 weights rather than per tensor, so the quantization grid tracks local
 weight magnitude. The overhead is small - one fp16 scale per group is
-`16 / (32 * 4) = 12.5%` on top of the int4 payload - and it is what makes int4
+`16 / (32 * 4) = 12.5%` on top of the int4 payload (0.25 if the zero point is also fp16) - and it is what makes int4
 usable at all. Smaller groups mean better accuracy and more overhead.
 
 ## Gotchas
@@ -189,16 +192,16 @@ usable at all. Smaller groups mean better accuracy and more overhead.
 | Goal | Try first |
 |------|-----------|
 | Model does not fit for inference | bf16, then weight-only int8, then int4 |
-| Inference too slow, GPU underutilized | `torch.compile(mode="max-autotune")` before quantizing |
+| Inference too slow, GPU underutilized | `torch.compile(mode="max-autotune")`; quantize only if that is not enough |
 | Model does not fit for *training* | activation checkpointing, FSDP2, QLoRA - see 12 and 13 |
 | Edge or mobile deployment | `torch.export` -> ExecuTorch with PT2E quantization |
 
 **QLoRA** is the training-side counterpart: freeze a 4-bit quantized base and train
 bf16 LoRA adapters on top. It combines `07-fine-tuning.md`'s adapter approach with
-this file's memory argument and is the standard way to fine-tune a large model on one
-GPU.
+this file's memory argument. The QLoRA paper fine-tunes a 65B model on a single 48GB GPU;
+plain 16-bit LoRA is simpler when the model fits.
 
-**Float8** is the newer direction: on Hopper and later, fp8 gives quantization-like
+**Float8** is the newer direction: on supported GPUs (compute capability 8.9 or higher), fp8 gives quantization-like
 bandwidth savings with a numerically friendlier format than int8, and unlike int
 schemes it is usable for *training*, not just inference.
 
@@ -208,20 +211,21 @@ reference.
 
 ## Related
 
-- `11-compile-export.md` - compile after quantizing; export for edge deployment.
-- `13-performance-profiling.md` - confirm you are bandwidth-bound before quantizing.
+- `11-compile-export.md` - `torch.compile` and `torch.export`, the compile and edge-deployment steps here.
+- `13-performance-profiling.md` - profiler and benchmark tools for timing the result.
 - `07-fine-tuning.md` - LoRA, the other half of QLoRA.
 - `12-distributed.md` - the other answer to "it does not fit".
 
 ## Sources
 
 - docs.pytorch.org/docs/2.13/quantization.html - the torchao centralization notice and
-  the per-flow migration list, retrieved 2026-08-25.
-- docs.pytorch.org/ao/stable/quick_start.html - `quantize_`, `Int4WeightOnlyConfig`,
-  and the quantize-then-compile ordering.
+  the per-flow migration list.
+- docs.pytorch.org/ao/stable/index.html - the quick-start text (`quantize_`,
+  `Int4WeightOnlyConfig`); docs.pytorch.org/ao/stable/eager_tutorials/first_quantization_example.html -
+  the compile step.
 - Sizing arithmetic in the walkthrough is computed from the stated bit widths.
 - torchao 0.18.0 introspected on torch 2.15.0: `quantize_(model, config, filter_fn=_is_linear,
   device=None)`, `Int4WeightOnlyConfig(group_size=128, ...)`, the config names in
   `dir(torchao.quantization)`; walkthrough steps 1 to 3 executed there.
-- github.com/pytorch/ao docs via Context7 (inference workflow table, first quantization
+- github.com/pytorch/ao docs (inference workflow table, first quantization
   example, int4 packing formats by device).

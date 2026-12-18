@@ -157,10 +157,12 @@ batch=17: (17, 2)
 - **Data-dependent control flow breaks the graph** - `if tensor.item() > 0`, `.cpu()`,
   `print` of a tensor, most numpy interop. Hoist them out of the hot path.
 - **Compile after `.to(device)`**, and re-compile if you later move the model.
-- **`torch.compile` and `DDP`/`FSDP` ordering matters.** TorchTitan's FSDP2 recipe
-  applies activation checkpointing, then `torch.compile` to each transformer block,
-  then `fully_shard`; compiling the whole model after wrapping is its stated
-  alternative. Per-block compile also compiles one block once and reuses it.
+- **`torch.compile` and `DDP`/`FSDP` ordering matters.** TorchTitan v0.2.0
+  (2025-10-17) applied activation checkpointing, then `torch.compile` to each transformer
+  block, then `fully_shard`; compiling the whole model after wrapping was its stated
+  alternative. On TorchTitan main (2026-12-17) `BaseModel.parallelize` was restructured and no
+  model defines `apply_compile`, so read the current code before copying the order. Per-block
+  compile also compiles one block once and reuses it.
 - **`mode="reduce-overhead"` uses CUDA graphs**, which require static input addresses;
   it can silently misbehave with tensors that change identity each step.
 - **Export is not compile.** `torch.export` refuses graph breaks by design - there is
@@ -175,8 +177,9 @@ batch=17: (17, 2)
 - **Export captures one control-flow path.** Use `torch.cond` / `torch.while_loop` to
   keep a branch in the graph rather than baking in whichever way the example inputs
   went.
-- **`torch.jit.script` / `torch.jit.trace` are legacy.** New deployment work uses
-  `torch.export`, ExecuTorch (on-device, now part of PyTorch core), or AOTInductor.
+- **TorchScript's `script` and `trace` in `torch.jit` are removed in 2.16** (they raise `AttributeError`;
+  they were legacy on 2.15). New deployment work uses `torch.export`, ExecuTorch (on-device,
+  now part of PyTorch core), or AOTInductor.
 
 ## Alternatives
 
@@ -199,9 +202,10 @@ replica starts warm. In 2.13 Inductor moved kernel compilation from a thread poo
 a subprocess pool, so compile-time parallelism no longer fights the GIL, and the
 CuTeDSL backend gives GEMM and RMSNorm a second codegen path alongside Triton.
 
-**Typical speedups** are 1.3x to 2x on transformer training on a modern GPU and more
-on inference, but they depend entirely on whether the model is kernel-launch bound
-(large gains) or already dominated by a few big matmuls (small gains). Measure with
+**Typical speedups:** the TorchInductor paper (ASPLOS 2024, A100, written by the PyTorch team)
+reports geometric-mean speedups on the HuggingFace suite of 1.45x for float16 training, 1.24x
+for float32 training and 1.91x for float16 inference. Gains depend on whether the model is
+kernel-launch bound (large gains) or already dominated by a few big matmuls (small gains). Measure with
 `torch.utils.benchmark` - see `13-performance-profiling.md`.
 
 ## Related

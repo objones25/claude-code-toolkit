@@ -93,4 +93,4 @@ def test_example_is_marked_illustrative_and_indexed(ex):
 def test_version_metadata_agrees_with_verify_api():
     skill = (ROOT / "SKILL.md").read_text()
     script = (ROOT / "scripts" / "verify_api.py").read_text()
-    assert 'pytorch-version: "2.15.0"' in skill and 'REFERENCE_VERSION = "torch 2.15.0' in script
+    assert 'pytorch-version: "2.16.0"' in skill and 'REFERENCE_VERSION = "torch 2.16.0' in script

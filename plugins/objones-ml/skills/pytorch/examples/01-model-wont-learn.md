@@ -21,13 +21,14 @@ generalization in one run:
 ```
 $ python scripts/diagnose.py overfit examples/models/plain_list.py
 == overfit
-verdict: stuck (loss 1.4121 -> 1.3212 in 200 steps; constant-prediction baseline 1.3750; no better than predicting one constant for every example, ...)
+verdict: stuck (loss 1.4121 -> 1.3212 in 200 steps; constant-prediction baseline 1.3750; within 10% of the constant-prediction baseline's gap to the floor, so the model is barely using its inputs, ...)
 curve: 1.4121 1.3860 1.3700 1.3600 1.3530 1.3471 1.3415 1.3362 1.3310 1.3259 1.3212
 ```
 
 The constant-prediction baseline is the loss of one learned output shared by every
-example, which ignores the inputs entirely. This model does no better, so whatever it
-learned (the class frequencies) did not use the inputs. The control model with the same
+example, which ignores the inputs entirely. This model ends at 1.3212, slightly below that
+baseline but within 10% of its gap to the floor of 0 (the script's cutoff), so it uses its
+inputs only a little and is stuck. The control model with the same
 data reaches 0.0081 in the same 200 steps
 (`python scripts/diagnose.py overfit examples/models/healthy.py`). So the bug is in the model,
 loss or step. The gradient table names it:

@@ -52,7 +52,7 @@ Core layers, signatures introspected from torch 2.15.0.
 | Layer | Signature | Input -> Output |
 |-------|-----------|-----------------|
 | `nn.Linear` | `(in_features, out_features, bias=True, device=None, dtype=None)` | `(*, in)` -> `(*, out)` |
-| `nn.Conv2d` | `(in_channels, out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True, padding_mode='zeros')` | `(B, in, H, W)` -> `(B, out, H', W')` |
+| `nn.Conv2d` | `(in_channels, out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True, padding_mode='zeros', device=None, dtype=None)` | `(B, in, H, W)` -> `(B, out, H', W')` |
 | `nn.MaxPool2d` | `(kernel_size, stride=None, padding=0, dilation=1, return_indices=False, ceil_mode=False)`; `stride=None` means `kernel_size` | halves H,W with `kernel=2` |
 | `nn.BatchNorm2d` | `(num_features, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True)` | shape preserved |
 | `nn.LayerNorm` | `(normalized_shape, eps=1e-05, elementwise_affine=True, bias=True)` | shape preserved |

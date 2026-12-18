@@ -32,15 +32,21 @@ with profile(
 print(prof.key_averages().table(sort_by="self_cuda_time_total", row_limit=15))
 ```
 
-Then read the trace: long gaps between kernels mean data-bound or sync-bound;
-back-to-back small kernels mean launch-bound (compile helps); one huge kernel means
-you are actually compute-bound and only algorithmic change helps.
+Then read the trace. PyTorch's profiling guide names large gaps between GPU kernels,
+because the CPU takes longer between launches than the GPU takes to run the kernels, as the
+launch-overhead signature; gaps can also come from data loading or syncs, so check the
+CPU side to tell them apart. Back-to-back kernels with no gaps mean the CPU keeps the GPU
+queue full, so the run is not launch-bound, though `torch.compile` can still help by fusing
+small kernels to cut memory traffic. A long kernel is memory-bound or compute-bound
+depending on its arithmetic intensity against the machine's balance point, not on its
+duration (a large fp32 matmul is about 1365 FLOP/byte, a large elementwise kernel about
+0.083); for a memory-bound kernel look at memory access and fusion.
 
 ## API reference
 
 | Tool | Call | Answers |
 |------|------|---------|
-| Profiler | `torch.profiler.profile(activities=..., schedule=..., on_trace_ready=..., record_shapes=False, profile_memory=False, with_stack=False, with_flops=False, with_modules=False)`; 2.14 deprecates `with_modules`, removes `use_cuda`, and hides Python function events from `key_averages()`; 2.15 renames the CUPTI monitor to Cuspy (`torch.profiler.CuspyConfig`) | where the time goes |
+| Profiler | `torch.profiler.profile(activities=..., schedule=..., on_trace_ready=..., record_shapes=False, profile_memory=False, with_stack=False, with_flops=False, with_modules=None)` (2.15 default `False`; on 2.16 passing `with_modules=False` emits a `FutureWarning`); 2.14 deprecates `with_modules`, removes `use_cuda`, and hides Python function events from `key_averages()`; 2.15 renames the CUPTI monitor to Cuspy (`torch.profiler.CuspyConfig`) | where the time goes |
 | Profiler schedule | `schedule(*, wait, warmup, active, repeat=0, skip_first=0)` | which steps to record |
 | Trace export | `prof.export_chrome_trace("trace.json")` | timeline in `chrome://tracing` or Perfetto |
 | Named region | `with record_function("my_block"): ...` | attribute time to your own labels |
@@ -121,9 +127,11 @@ Check the arithmetic: `2 * 64 * 256 * 512` for the first layer plus the same for
 second is `2 * 2 * 64 * 256 * 512 = 33,554,432`. The factor of 2 is one multiply plus
 one add per MAC. Dividing FLOPs by measured seconds gives achieved FLOP/s, and
 dividing that by the device's peak gives Model FLOPs Utilization - the number that
-tells you whether an optimization is worth pursuing. Below about 20% MFU there is
-usually easy headroom; above 50% you are near the hardware and only algorithmic
-change helps.
+tells you whether an optimization is worth pursuing. As a rule of thumb of this skill
+(no source sets thresholds), a low MFU suggests headroom. Published figures vary: PaLM 540B reports 46.2%,
+FlashAttention-2 reports 72% for one end-to-end GPT run, and an NVIDIA study puts
+well-tuned LLM runs at 30-40% of tensor-core peak. Compare against similar published
+runs rather than a fixed cutoff.
 
 **4. Activation checkpointing** recomputes the forward during backward instead of
 storing it.
@@ -172,9 +180,9 @@ legacy reentrant path (the 2.14 docs and 2.14.1's warning said 2.9 would raise; 
 |------|--------------|------|
 | `num_workers>0`, `pin_memory=True`, `persistent_workers=True` | large if data-bound | none |
 | Remove per-step `.item()` / `print` syncs | moderate | none |
-| bf16 autocast | up to ~2x on Tensor Cores, halves activation memory | none |
+| bf16 autocast | about 2x over TF32 on Tensor Cores, more over true fp32; about half the activation memory for MLP-like layers (about 42% less for a transformer block, since LayerNorm and softmax stay fp32) | none |
 | `torch.set_float32_matmul_precision("high")` (TF32) | notable on fp32 matmuls | tiny precision loss |
-| `torch.compile(model)` | 1.3-2x, more if launch-bound | compile time |
+| `torch.compile(model)` | 1.24x to 1.91x geometric mean in the PyTorch 2 paper (see 11), more if launch-bound | compile time |
 | Larger batch (once memory allows) | better utilization | retune LR |
 | Gradient accumulation | enables a larger effective batch | proportional slowdown |
 | Activation checkpointing | large memory saving | roughly +30% compute |

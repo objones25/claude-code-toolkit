@@ -136,7 +136,7 @@ model.print_trainable_parameters()               # e.g. "trainable: 0.2% of all 
   wreck pretrained features or starve the new head.
 - **Full fine-tuning LRs are small** - `1e-5` to `5e-5` is typical. LoRA wants roughly
   10x the full fine-tuning LR: Biderman et al. (TMLR 2024) say one order of magnitude
-  higher, and "LoRA Without Regret" (Thinking Machines 2025, a vendor blog) reports the same; the vendor's Tinker docs say 20-100x for some model sizes).
+  higher, and "LoRA Without Regret" (Thinking Machines 2025, a vendor blog) reports the same, and its Tinker LoRA primer now says about 10x across model sizes (it said 20-100x in a 2025-11-07 archive).
 - **Catastrophic forgetting** from too-high LR or too many epochs on small data.
   Defend with freezing, low LR, gradual unfreeze, or LoRA, which forgets less than
   full fine-tuning but is not immune. Biderman et al. (TMLR 2024) find the tradeoff

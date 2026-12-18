@@ -65,8 +65,8 @@ def test_unresolvable_name_in_a_reference_is_reported(verify_api, tmp_path):
     assert [(f["kind"], f["name"]) for f in found] == [("unresolved", "torch.nn.NoSuchLayer")]
 
 
-@pytest.mark.skipif(tuple(int(v) for v in __import__("torch").__version__.split(".")[:2]) < (2, 15),
-                    reason="the references name 2.15-only APIs (torch.optim.functional, CuspyConfig)")
+@pytest.mark.skipif(tuple(int(v) for v in __import__("torch").__version__.split(".")[:2]) < (2, 16),
+                    reason="the references give 2.16 defaults (GradScaler device, profile with_modules)")
 def test_shipped_references_have_no_doc_findings(verify_api, skill_root):
     assert verify_api.scan_docs(skill_root / "references") == []
 
@@ -74,7 +74,7 @@ def test_shipped_references_have_no_doc_findings(verify_api, skill_root):
 def test_cli_json_reports_versions(skill_root):
     proc = subprocess.run([sys.executable, str(skill_root / "scripts" / "verify_api.py"), "--json"],
                           capture_output=True, text=True, timeout=300)
-    assert json.loads(proc.stdout)["reference"].startswith("torch 2.15.0")
+    assert json.loads(proc.stdout)["reference"].startswith("torch 2.16.0")
 
 
 def test_two_keyword_misquote_of_adamw_weight_decay_is_reported(verify_api):
@@ -106,3 +106,11 @@ def test_missing_attribute_is_reported_as_attribute_error(verify_api, tmp_path):
 def test_name_needing_an_absent_optional_package_is_skipped(verify_api, tmp_path):
     (tmp_path / "r.md").write_text("`torch.utils.tensorboard.SummaryWriter`\n")
     assert verify_api.scan_docs(tmp_path) == []
+
+
+def test_default_drift_carries_the_known_change_note(verify_api, monkeypatch):
+    monkeypatch.setattr(verify_api, "EXPECTED", [("torch.amp.GradScaler", "device", "no-such-device")])
+    monkeypatch.setattr(verify_api, "PRESENCE", [])
+    monkeypatch.setattr(verify_api, "SIGNATURES", {})
+    drift = verify_api.run(False, False)["drift"]
+    assert len(drift) == 1 and "[known: 2.16 changed the device default" in drift[0]

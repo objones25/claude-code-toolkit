@@ -186,3 +186,26 @@ def test_jagged_nested_checkpoint_needs_rebuild_njt_and_nested_tensor(tmp_path):
     with torch.serialization.safe_globals([_rebuild_njt, NestedTensor]):
         loaded = torch.load(path, weights_only=True)["x"]
     assert [t.numel() for t in loaded.unbind()] == [2, 3]
+
+
+def test_allclose_raises_on_a_dtype_mismatch():
+    with pytest.raises(RuntimeError):
+        torch.allclose(torch.ones(3, dtype=torch.float32), torch.ones(3, dtype=torch.float64))
+
+
+class _PlainAndBuffer(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.plain = torch.ones(2)
+        self.register_buffer("buf", torch.ones(2))
+
+
+def test_plain_tensor_attribute_is_left_out_of_state_dict_and_dtype_moves():
+    m = _PlainAndBuffer().double()
+    assert "plain" not in m.state_dict() and "buf" in m.state_dict()
+    assert m.plain.dtype == torch.float32 and m.buf.dtype == torch.float64
+
+
+@pytest.mark.skipif(_torch_minor() < (2, 16), reason="2.16 removed TorchScript's script and trace")
+def test_torchscript_script_and_trace_are_gone():
+    assert not hasattr(torch.jit, "script") and not hasattr(torch.jit, "trace")

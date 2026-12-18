@@ -75,8 +75,9 @@ Schedulers (all in `torch.optim.lr_scheduler`):
 A single 3-class example, computing exactly what `CrossEntropyLoss` returns via the
 fused log-sum-exp path it uses internally. Output executed on torch 2.15.0.
 
-**1. Raw logits and an integer target.** No softmax on the model; the target is a
-class index, not one-hot.
+**1. Raw logits and an integer target.** No softmax on the model; the target here is a
+class index, not one-hot. (`CrossEntropyLoss` also accepts class probabilities as the
+target; checked on 2.16.0.)
 
 ```python
 import torch, torch.nn as nn
@@ -136,9 +137,10 @@ fused: 6.888349 | unfused: 6.888349 | allclose: True
 At `V = 1000` the saving is irrelevant. At `V = 128000` with a long sequence, the
 `(B*T, V)` logits tensor is tens of gigabytes, and chunking is where the saving comes from.
 It is opt-in: the default `options=None` runs the reference path, whose peak memory
-equals the unfused loss (6.11 vs 6.18 GB on CPU at `V = 32768`), while
+equals the unfused loss (about 6 GB on CPU at `N = 16384`, `D = 512`, `V = 32768`, float32; peak RSS varied
+from 5.4 to 6.4 GiB between runs), while
 `options=nn.LinearCrossEntropyOptions()` processes the batch dimension in chunks
-(0.38 GB in the same run). PyTorch's 2.13 release blog quotes up to ~4x lower peak GPU
+(about 0.5 GiB at that shape, steady across runs, on 2.15.0 and 2.16.0). PyTorch's 2.13 release blog quotes up to ~4x lower peak GPU
 memory; that figure was not reproduced here. The release blog labels it API Unstable, and 2.14 already removed
 its `balanced` accuracy policy, and 2.15 added soft-label targets with `reduction="none"` on the
 chunked path, so pin the torch version if you depend on its options.
@@ -161,10 +163,12 @@ chunked path, so pin the torch version if you depend on its options.
   `Adam(decoupled_weight_decay=True)`, available since 2.4).
 - **Clip gradients after `backward`, before `step`.** Under fp16 AMP call
   `scaler.unscale_(optimizer)` first, then clip, then `scaler.step(optimizer)`.
-- **Excluding norm gains and biases from weight decay is convention, not a tested
-  result.** nanoGPT excludes them; OLMoE decays every parameter. The ablated case is
-  embeddings: OLMo 2 found decaying them raised its gradient spike score (0.16 vs
-  0.092). If you split param groups, say it is convention.
+- **Excluding norm gains and biases from weight decay is mostly convention.** nanoGPT
+  excludes them; OLMoE decays every parameter, and its ablation of decaying the RMSNorm
+  parameters found including them slightly better (one paper). OLMoE's embedding
+  ablation had minor impact, while OLMo 2 found decaying embeddings raised its gradient
+  spike score (0.16 vs 0.092). I found no test of excluding biases. If you split param
+  groups, say which evidence you rely on.
 - **Pass parameters as a list, not a set.** A set has no stable order, so optimizer
   state cannot be matched back to parameters on reload; 2.15 emits a `FutureWarning`.
 - **`nn.LinearCrossEntropyLoss` owns the projection**, so you delete the final
@@ -176,15 +180,18 @@ chunked path, so pin the torch version if you depend on its options.
 
 **AdamW versus SGD.** AdamW is the safe default - forgiving, standard for
 transformers and fine-tuning. SGD with momentum
-(`SGD(params, lr=0.1, momentum=0.9, nesterov=True, weight_decay=5e-4)`) often
-generalizes slightly better on well-tuned CNN image classification, but needs a good
-schedule and more tuning. SGD's `weight_decay` *is* plain L2, and that is correct -
+(`SGD(params, lr=0.1, momentum=0.9, nesterov=True, weight_decay=5e-4)`) is a common
+choice for CNN image classification, but needs a good schedule. Studies conflict on
+whether it generalizes better than a tuned AdamW (Wilson et al. 2017 favored SGD over
+Adam but did not test AdamW; Schmidt et al. 2021 found no dominant optimizer), so
+compare both on your task. SGD's `weight_decay` *is* plain L2, and that is correct -
 the coupling problem is specific to adaptive methods.
 
-**Muon** (`torch.optim.Muon`; present in 2.12.1 through 2.15.0) orthogonalizes the momentum
+**Muon** (`torch.optim.Muon`; present in 2.12.1 through 2.16.0) orthogonalizes the momentum
 update with a Newton-Schulz iteration (a few matrix multiplies that push the update's
-singular values toward 1) and has been effective on 2-D weight matrices in LLM
-pretraining. It accepts 2-D parameters only: a 1-D parameter raises `ValueError: Muon only
+singular values toward 1) and was reported faster than AdamW on 2-D weight matrices in LLM
+pretraining (preprints; an independent comparison found 1.4x at 0.1B parameters
+shrinking to 1.1x at 1.2B). It accepts 2-D parameters only: a 1-D parameter raises `ValueError: Muon only
 supports 2D parameters` (reproduced on 2.15.0). So embeddings, the LM head, and all 1-D
 parameters (norms, biases) go to a separate `AdamW` optimizer, not a param group of the
 same one. Its default `weight_decay` is `0.1`, ten times AdamW's. `adjust_lr_fn` picks how
@@ -208,7 +215,7 @@ same rate.
 |------|-------------|-----------|
 | `nn.MSELoss` | `(pred - y)^2` | smooth; outliers dominate |
 | `nn.L1Loss` | `abs(pred - y)` | robust to outliers, non-smooth at 0 |
-| `nn.SmoothL1Loss` / `nn.HuberLoss` | quadratic near 0, linear tail | robust and smooth; default for bbox regression |
+| `nn.SmoothL1Loss` / `nn.HuberLoss` | quadratic near 0, linear tail | robust and smooth; used for bbox regression in Faster/Mask R-CNN and SSD (RetinaNet defaults to L1, FCOS to a GIoU loss) |
 
 `SmoothL1Loss(beta=b)` and `HuberLoss(delta=d)` describe the same curve but differ by
 a factor of `delta` in scale - Huber's output is `delta` times SmoothL1's for the same
@@ -235,7 +242,7 @@ scheduler = SequentialLR(optimizer, [warm, cos], milestones=[warmup_steps])
 - `inspect.signature` against torch 2.15.0 (re-checked on 2.14.1) for every default in this file; the
   walkthrough output was executed on the same build.
 - PyTorch 2.13 release blog - `nn.LinearCrossEntropyLoss` memory claim.
-- docs.pytorch.org/docs/2.14/generated/torch.optim.Muon.html via Context7 - Muon algorithm,
+- docs.pytorch.org/docs/2.14/generated/torch.optim.Muon.html - Muon algorithm,
   `adjust_lr_fn` options; the 1-D `ValueError` reproduced on 2.15.0.
 - PyTorch 2.15 release notes - Muon bf16 momentum fix, set-of-params deprecation,
   `torch.optim.functional`, soft labels in `linear_cross_entropy`.
