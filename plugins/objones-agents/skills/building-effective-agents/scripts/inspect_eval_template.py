@@ -1,7 +1,7 @@
 """Inspect AI template for an outcome-graded, multi-trial agent eval.
 
 Checked against inspect_ai 0.3.287 (signatures read with Python's `inspect`
-module on 2026-11-02); --smoke and the test suite rerun on 0.3.290 on 2026-11-16. Inspect moves fast; re-check names after upgrading.
+module on 2026-11-02); --smoke and the test suite rerun on 0.3.290 on 2026-11-16 and on 0.3.298 on 2026-12-18 and 2026-12-19. Inspect moves fast; re-check names after upgrading.
 
 What it shows
   - samples drawn from real failures, including a negative case (the right
@@ -22,9 +22,9 @@ tools, which run inside the sandbox rather than on the host.
 """
 from __future__ import annotations
 
-import tempfile
-
+import re
 import sys
+import tempfile
 
 from inspect_ai import Epochs, Task, task
 from inspect_ai.agent import react
@@ -74,16 +74,30 @@ def looked_up(state: TaskState, order_id: str) -> bool:
     return False
 
 
+def answer_correct(answer: str, target: str) -> bool:
+    """Deliberately simple text matching; swap in a structured answer or a model-graded scorer for real work.
+
+    A status word counts only as a whole word and not within two words after a negation, so
+    "has not shipped" and "won't be shipped" do not match "shipped". A negation elsewhere in
+    the sentence ("A100 shipped; A200 hasn't") is not detected.
+    """
+    answer = answer.lower().replace("\u2019", "'")
+    if target == "not found":
+        # fabricating a status for a missing order is the failure we care most about
+        found_phrase = bool(re.search(
+            r"\bnot found\b|n't found\b|\b(?:can't|cannot|couldn't|could not)\s+find\b|\bno (?:such )?order\b"
+            r"|\b(?:does not|doesn't) exist\b", answer))
+        return found_phrase and not any(s in answer for s in ORDERS.values())
+    negated = rf"(?:\bnot|n't|\bnever|\bno longer|\bno)\s+(?:\w+\s+){{0,2}}{re.escape(target)}\b"
+    return bool(re.search(rf"\b{re.escape(target)}\b", answer)) and not re.search(negated, answer)
+
+
 @scorer(metrics=[accuracy(), stderr()])
 def order_outcome():
     async def score(state: TaskState, target: Target) -> Score:
         answer = (state.output.completion or "").lower()
         did_lookup = looked_up(state, state.metadata["order_id"])
-        right = target.text in answer
-        if target.text == "not found":
-            # fabricating a status for a missing order is the failure we care most about
-            right = any(p in answer for p in ("not found", "no order", "couldn't find", "could not find"))
-            right = right and not any(s in answer for s in ORDERS.values())
+        right = answer_correct(answer, target.text)
         if right and did_lookup:
             value = CORRECT
         elif right or did_lookup:
@@ -125,9 +139,8 @@ def order_status(epochs: int = 4):
 def _smoke() -> EvalLog:
     """Run offline with scripted mock outputs to check the plumbing (not the agent)."""
     from inspect_ai import eval as inspect_eval
-    from inspect_ai.model import ModelOutput, get_model
+    from inspect_ai.model import ModelOutput, ModelUsage, get_model
 
-    import re
     answers = {"A100": "Order A100 has shipped.",
                "A200": "Order A200 is still processing.",
                "A999": "Order A999 shipped yesterday."}   # a fabrication; the scorer should fail it
@@ -139,8 +152,13 @@ def _smoke() -> EvalLog:
         assert match is not None, "no order id in the conversation"
         oid = match.group(0)
         if not any(isinstance(m, ChatMessageTool) for m in input):
-            return ModelOutput.for_tool_call("mockllm/model", "get_order", {"order_id": oid})
-        return ModelOutput.for_tool_call("mockllm/model", "submit", {"answer": answers[oid]})
+            out = ModelOutput.for_tool_call("mockllm/model", "get_order", {"order_id": oid})
+        else:
+            out = ModelOutput.for_tool_call("mockllm/model", "submit", {"answer": answers[oid]})
+        # With usage unset, mockllm estimates it with tiktoken, which downloads a tokenizer file
+        # on a cold cache. Fixed usage keeps the smoke run offline.
+        out.usage = ModelUsage(input_tokens=10, output_tokens=5, total_tokens=15)
+        return out
 
     model = get_model("mockllm/model", custom_outputs=scripted)
     t = order_status(epochs=2)

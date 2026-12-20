@@ -7,13 +7,16 @@ Accepts a JSON file holding a list of tool definitions in Anthropic
 
 Checks
   overlap        pairs of tools whose names or descriptions share most content words
-                 (the "would two engineers pick the same tool?" test, approximated)
-  boundary       overlapping tools whose descriptions never say when NOT to use them
+                 (a word-overlap proxy for the "would two engineers pick the same tool?" test; it
+                 misses synonyms and flags opposite actions that share wording)
+  boundary       overlapping tools whose descriptions match none of a fixed list of phrases
+                 for saying when NOT to use them (see BOUNDARY_RE); a description that says
+                 it in other words is flagged too
   thin-desc      descriptions under 15 words
   vague-param    parameter names like `id`, `user`, `data` that invite the wrong value
   write-unmarked tools whose names suggest side effects but carry no MCP annotations
-  catalog-size   total definition size past the point where on-demand loading
-                 usually pays (roughly 10 tools or 10K tokens, Anthropic's guideline)
+  catalog-size   10 or more tools, or definitions over 10K tokens: the point where
+                 Anthropic's tool search docs say on-demand loading pays
 
 This is a heuristic screen, not a verdict. Confirm overlap with a tool-selection
 eval on real tasks before merging or renaming tools.
@@ -37,7 +40,8 @@ as use used using call returns return get given into via when your you can will 
 VAGUE_PARAMS = {"id", "user", "data", "value", "input", "item", "obj", "object", "thing", "args", "info"}
 WRITE_WORDS = {"delete", "remove", "send", "create", "update", "write", "post", "drop",
                "pay", "refund", "transfer", "deploy", "merge", "publish", "execute", "run", "kill"}
-BOUNDARY_RE = re.compile(r"\b(do not use|don't use|not for|instead use|use .* instead|only when|only for)\b", re.I)
+BOUNDARY_RE = re.compile(r"\b(do not (?:use|call)|don['\u2019]t (?:use|call)|never use|not for|should not be used"
+                         r"|avoid (?:using|calling|this|it)|instead use|use .* instead|only when|only for)\b", re.I)
 
 
 @dataclass
@@ -64,7 +68,10 @@ def words(text: str) -> set[str]:
 
 
 def name_parts(name: str) -> set[str]:
-    return {p for p in re.split(r"[_\-.\s]+|(?<=[a-z])(?=[A-Z])", name.lower()) if p}
+    # Split camelCase before lowercasing, or the case boundary is gone.
+    # Also split an acronym from the word after it: HTTPDelete -> HTTP, Delete.
+    return {p.lower() for p in re.split(r"[_\-.\s]+|(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", name)
+            if p}
 
 
 def jaccard(a: set[str], b: set[str]) -> float:
@@ -97,7 +104,7 @@ def lint(tools: Sequence[dict[str, Any]], overlap: float = 0.5) -> tuple[list[Fi
                                     "side-effect name with no annotations (destructiveHint / idempotentHint / openWorldHint)"))
     def_tokens = sum(len(json.dumps(t["raw"])) // 4 for t in ts)
     stats = {"tools": len(ts), "definition_tokens_est": def_tokens}
-    if len(ts) > 10 or def_tokens > 10_000:
+    if len(ts) >= 10 or def_tokens > 10_000:
         findings.append(Finding("catalog-size", [], f"{len(ts)} tools, ~{def_tokens:,} definition tokens: "
                                 "consider on-demand tool loading, keep the 3-5 most used always loaded"))
     # dedupe boundary findings

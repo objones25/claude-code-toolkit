@@ -45,11 +45,26 @@ def test_every_reference_file_is_listed_in_skill_md():
             assert f"references/{name}" in SKILL, name
 
 
+ARXIV_CITE = re.compile(
+    r"arxiv(?:\.org/(?:abs|pdf)/|[\s:#-]*(?:id|preprint)?[\s:#-]*)(\d{4}\.\d{4,5})", re.I)
+
+
+def test_arxiv_citation_pattern_matches_common_spellings():
+    for spelling in ("arXiv 2411.00640", "arXiv:2411.00640", "arxiv 2411.00640", "ARXIV:2411.00640",
+                     "arXiv preprint 2411.00640", "arXiv-2411.00640", "https://arxiv.org/abs/2411.00640",
+                     "arxiv.org/pdf/2411.00640"):
+        assert ARXIV_CITE.findall(spelling) == ["2411.00640"], spelling
+    for near_miss in ("version 2411.00640 of the data", "arxiv-sanity 2411.00640", "arXiv listing, see 2411.00640"):
+        assert ARXIV_CITE.findall(near_miss) == [], near_miss
+
+
 def test_every_arxiv_id_cited_is_in_sources():
-    cited = set()
+    cited = set(ARXIV_CITE.findall(SKILL))
     for name, text in REFS.items():
         if name != "sources.md":
-            cited |= set(re.findall(r"arXiv (\d{4}\.\d{4,5})", text))
+            cited |= set(ARXIV_CITE.findall(text))
+    for p in (ROOT / "examples").glob("*.md"):
+        cited |= set(ARXIV_CITE.findall(p.read_text()))
     registered = set(re.findall(r"arxiv\.org/abs/(\d{4}\.\d{4,5})", SOURCES))
     missing = sorted(cited - registered)
     assert not missing, f"cited but not in sources.md: {missing}"
@@ -71,6 +86,13 @@ def test_versioned_arxiv_citation_matches_the_version_in_sources():
         if not re.search(rf"\bv{version}\b", rows.get(arxiv_id, ""))
     ]
     assert not mismatched, f"version differs from sources.md: {mismatched}"
+
+
+def test_scripts_with_a_shebang_are_executable():
+    import os
+    bad = [p.name for p in (ROOT / "scripts").glob("*.py")
+           if p.read_text().startswith("#!") and not os.access(p, os.X_OK)]
+    assert not bad, f"shebang but not executable: {bad}"
 
 
 def test_evals_well_formed():

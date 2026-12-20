@@ -6,15 +6,15 @@
 
 Either can do it. The deciding requirement is that a run must pause for a day and resume in another process, so pick on how each serializes paused state and lets you put it in your own database, then on whether you want vendor lock-in for hosted tools.
 
-## How the requirement maps (versions as of 2026-11-16, `frameworks.md`)
+## How the requirement maps (versions as of 2026-12-18, `frameworks.md`)
 
-| Need | LangGraph 1.2 / LangChain 1.5 | OpenAI Agents SDK 0.24 |
+| Need | LangGraph 1.3 / LangChain 1.7 | OpenAI Agents SDK 0.28 |
 |---|---|---|
 | Pause for approval | `interrupt()` in a node, or `HumanInTheLoopMiddleware` | `needs_approval` on the tool; run returns `interruptions` |
-| Survive a day and a restart | Checkpointer (e.g. Postgres) keyed by `thread_id`; resume with `Command(resume=...)` | `result.to_state().to_json()` stored by you; `RunState.from_json()`, `approve(i)`, `Runner.run(agent, state)` |
+| Survive a day and a restart | Checkpointer (e.g. Postgres) keyed by `thread_id`; resume with `Command(resume=...)` | `result.to_state().to_json()` stored by you; `await RunState.from_json(agent, stored)`, `approve(i)`, `Runner.run(agent, state)` |
 | Gotcha | The interrupted node re-runs from its start on resume, so side effects before `interrupt()` repeat unless idempotent | Deserialize state only from trusted storage (the docs warn about this) |
 | Loop cap default | `recursion_limit` 10,007 super-steps; set it | `max_turns` 10; raise deliberately |
-| Model choice | Any provider | Built around OpenAI models; other providers via adapters |
+| Model choice | Any provider | Provider-agnostic per its package metadata: built-in provider integration points and optional LiteLLM and Any-LLM adapters; some tool features may need OpenAI's Responses API |
 
 ## What would change the answer
 
@@ -24,4 +24,4 @@ Either can do it. The deciding requirement is that a run must pause for a day an
 
 ## Before committing
 
-Build the approval-and-resume path first, kill the process mid-pause in a test, and confirm the payout tool can't run twice (`testing.md`). That one test exercises the part the frameworks differ on most.
+Build the approval-and-resume path first, kill the process mid-pause in a test, and confirm the payout tool can't run twice (`testing.md`). That one test exercises resume, where the two work differently: LangGraph re-runs the interrupted node, and the OpenAI SDK resumes from a serialized `RunState`.

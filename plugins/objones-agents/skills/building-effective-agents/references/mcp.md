@@ -4,11 +4,11 @@ The Model Context Protocol (MCP) is a standard way for an agent host to discover
 
 ## When MCP is worth it
 
-Build an MCP server when more than one host or team will use the tools, or when you want the tools to live in a separate process with their own credentials. A tool used by one agent in one codebase is often simpler as a plain function in the harness. MCP adds a process boundary, a transport, auth, and versioning; take those on for reuse or isolation, not by default.
+Build an MCP server when more than one host or team will use the tools, or when you want the tools to live in a separate process, where the server can hold its own credentials out of the agent's process (the architecture page describes servers as local processes or remote services that each keep their own isolation; isolation of secrets is a design choice, not automatic). A tool used by one agent in one codebase is often simpler as a plain function in the harness. MCP adds a process boundary, a transport, auth, and versioning; take those on for reuse or isolation, not by default.
 
-## Spec 2026-07-28 (current as of 2026-12-04)
+## Spec 2026-07-28 (current as of 2026-12-19)
 
-The 2026-07-28 revision is still the latest released revision. The [draft changelog](https://modelcontextprotocol.io/specification/draft/changelog) lists two minor changes for the next one: the optional `_meta` field is restored on five request and result types that lost it in 2026-07-28, and the OAuth Client ID Metadata Document reference moves to draft-03. The 2026-07-28 revision itself changed enough that servers written against 2025 revisions need review.
+The 2026-07-28 revision is still the latest released revision (the site's index lists no later one on 2026-12-19, and the draft changelog still shows only the two changes below). The [draft changelog](https://modelcontextprotocol.io/specification/draft/changelog) lists two minor changes for the next one: the optional `_meta` field is restored on five request and result types that lost it in 2026-07-28, and the OAuth Client ID Metadata Document reference moves to draft-03. The 2026-07-28 revision itself changed enough that servers written against 2025 revisions need review.
 
 - **Stateless protocol.** Protocol sessions, the `Mcp-Session-Id` header, and the `initialize` handshake are gone. Each request carries the protocol version and client capabilities in `_meta`; servers implement `server/discover`. Keep cross-call state in server-minted handles passed as ordinary tool arguments.
 - **Handles are not credentials.** The security guidance replaces "session hijacking" with state handle hijacking: servers must not treat holding a handle as authentication, and should use random handles bound to the user.
@@ -21,17 +21,17 @@ The 2026-07-28 revision is still the latest released revision. The [draft change
 
 ## Designing MCP tools
 
-- Shape tools around workflows, not endpoints, and budget their output (`tools.md`). MCP hosts cap output too; Claude Code warns above 10,000 tokens and truncates at 25,000 by default.
+- Shape tools around workflows, not endpoints, and budget their output (`tools.md`). MCP hosts limit output too; Claude Code warns above 10,000 tokens and, past 25,000 by default, saves a text result to a file and replaces it with the file path (tools that declare `anthropic/maxResultSizeChars` use their own limit).
 - Parameter schemas steer selection more than people expect. In controlled single-factor edits across 5 models, schema changes moved tool selection more than name or description changes (Li et al., arXiv 2610.14334, Oct 2026, abstract only, effect sizes not reported there).
-- Most published descriptions are weak. Of 856 MCP tool descriptions studied, 97.1% had at least one defect and 56% didn't state their purpose clearly; augmenting descriptions raised success by a median 5.85 points but added steps and made 16.67% of cases worse (Hasan et al., arXiv 2602.14878). Rewrite descriptions against your own eval, not a checklist.
-- Retrieval over large catalogs is the bottleneck. In LiveMCPBench (70 servers, 527 tools), retrieval errors were nearly half of failures (Mo et al., arXiv 2508.01780). Prefer on-demand tool loading with a small always-loaded core.
+- Descriptions are often weak. Of 856 tool descriptions from 103 MCP servers studied (scored with an LLM jury), 97.1% had at least one defect and 56% didn't state their purpose clearly; augmenting descriptions raised success by a median 5.85 points but added steps and made 16.67% of cases worse (Hasan et al., arXiv 2602.14878). Rewrite descriptions against your own eval, not a checklist.
+- Retrieval over large catalogs can be the bottleneck. In LiveMCPBench (70 servers, 527 tools), retrieval errors were nearly half of failures, measured with the benchmark's own retrieval pipeline (Mo et al., arXiv 2508.01780). On-demand tool loading with a small always-loaded core is Anthropic's recommendation (`tools.md`).
 - Expect low consistency on real CRUD work. On MCPMark's 127 tasks the best model reached 52.56% pass@1 and 33.86% pass^4 (Wu et al., arXiv 2509.24002). Plan verification accordingly (`verification.md`).
 
 ## Safety: servers are code and text you didn't write
 
 Treat every third-party server as untrusted code that also writes text into your model's context.
 
-- **Tool poisoning.** Instructions hidden in tool descriptions or results steer the agent. MCPTox measured attack success up to 72.8% across 20 agents, with more capable models often more exposed and refusal rates under 3% (Wang et al., arXiv 2508.14925, template-generated attacks). Pin server versions and diff tool definitions on update, since a description can change after you approved it.
+- **Tool poisoning.** Instructions hidden in tool descriptions or results steer the agent. MCPTox measured attack success up to 72.8% across 20 agents, with more capable models often more exposed and refusal rates under 3% (Wang et al., arXiv 2508.14925, template-generated attacks). Anthropic notes a remote tool can change after you approved it, and the spec lets a server's tool list change at runtime. The skill's advice: pin versions of local servers and compare tool definitions when a server updates.
 - **Spec-named attacks** (2026-07-28 security best practices): confused deputy through OAuth proxies, token passthrough (servers must not accept tokens not issued for them), SSRF through planted discovery URLs, state handle hijacking, local server compromise through malicious startup commands, and authorization URL injection. Clients must show the full command before one-click local installs and should sandbox local servers.
 - **Credentials.** Keep OAuth tokens out of the agent's sandbox; route calls through a proxy that attaches them (`security.md`).
 - **Scopes.** Request minimal scopes and step up through `WWW-Authenticate` challenges rather than asking for everything up front.
@@ -40,5 +40,5 @@ Treat every third-party server as untrusted code that also writes text into your
 ## Testing an MCP server
 
 - Contract tests on the server alone: schemas validate, errors are instructive, outputs respect the size cap, tools list in a stable order.
-- Tool-selection evals through a real host and model on realistic multi-call tasks (`tools.md`).
-- A poisoning check: run the agent with a deliberately malicious description in a test server and confirm your approval gates and Rule of Two split hold (`security.md`).
+- Tool-selection evals on realistic multi-call tasks (`tools.md`). Anthropic recommends a simple loop over direct model API calls for these; a second pass through the host the tools ship to is this skill's suggested extra check, since a host can change what the model sees (for example Claude Code's output limits).
+- A poisoning check (this skill's own test design, not taken from a source): run the agent with a deliberately malicious description in a test server and confirm your approval gates and Rule of Two split hold (`security.md`).

@@ -2,13 +2,16 @@
 """Budget a tool result before it enters the model's context.
 
 Wrap any tool that can return large text or record lists. The wrapper:
-  1. caps the result at a token budget (rough estimate, see estimate_tokens),
+  1. caps the result at a token budget (rough estimate, see estimate_tokens); a single
+     line longer than the whole budget is cut, and the hint says so,
   2. pages by line or record with an explicit offset,
   3. appends a visible, actionable hint so the agent knows it saw a slice and
-     how to get the rest: "[showing lines 1-200 of 1,483; call again with offset=200]".
+     how to get the rest. Example format (numbers are illustrative):
+     "[showing lines 1-200 of 1,483; call again with offset=200]".
 
-Truncation the agent can't see is worse than none: the model treats the slice
-as the whole and reports that later data "doesn't exist".
+Why the hint: a slice with no marker can be read as the whole result, and the model may
+then report that later data does not exist. This is the skill's reasoning; no measurement
+of hidden versus visible truncation was found.
 
 Usage
   python tool_budget.py FILE [--offset N] [--max-tokens N]
@@ -41,26 +44,9 @@ def budget_text(text: str, offset: int = 0, max_tokens: int = 2_000, unit: str =
     """Return lines [offset, ...) that fit in max_tokens, plus a recovery hint."""
     lines = text.splitlines()
     total = len(lines)
-    if offset < 0 or (offset > total and total):
-        raise ValueError(f"offset {offset} outside 0..{total}")
-    out: list[str] = []
-    used = 0
-    i = offset
-    while i < total:
-        cost = estimate_tokens(lines[i]) + 1
-        if out and used + cost > max_tokens:
-            break
-        out.append(lines[i])
-        used += cost
-        i += 1
-    truncated = offset > 0 or i < total
-    nxt = i if i < total else None
-    body = "\n".join(out)
-    if truncated:
-        hint = f"[showing {unit} {offset + 1}-{i} of {total:,}"
-        hint += f"; {tool_hint.format(next=nxt)}]" if nxt is not None else "; end reached]"
-        body = f"{body}\n{hint}"
-    return Budgeted(body, truncated, nxt, total)
+    _check(offset, total, max_tokens)
+    out, stop, cut = _take(lines, offset, max_tokens, unit, number_from=1)
+    return _render(out, offset, stop, total, cut, unit, tool_hint)
 
 
 def budget_records(records: Sequence[dict[str, Any]], fields: Sequence[str] | None = None,
@@ -72,19 +58,60 @@ def budget_records(records: Sequence[dict[str, Any]], fields: Sequence[str] | No
     scan and cheap to parse back.
     """
     total = len(records)
+    _check(offset, total, max_tokens)
+    if limit < 1:
+        raise ValueError(f"limit must be at least 1, got {limit}")
     page = records[offset: offset + limit]
     if fields:
         page = [{f: r.get(f) for f in fields if f in r} for r in page]
-    rendered = "\n".join(json.dumps(r, ensure_ascii=False, default=str) for r in page)
-    b = budget_text(rendered, 0, max_tokens, unit="records")
-    shown = len(b.text.splitlines()) - (1 if b.truncated else 0)
-    end = offset + shown
-    truncated = offset > 0 or end < total
-    nxt = end if end < total else None
-    body = "\n".join(b.text.splitlines()[:shown])
+    # Keep one list entry per record. Splitting joined text would also split on the raw
+    # U+2028 and U+2029 that ensure_ascii=False leaves in strings, and miscount records.
+    rendered = [json.dumps(r, ensure_ascii=False, default=str) for r in page]
+    out, stop, cut = _take(rendered, 0, max_tokens, "records", number_from=offset + 1)
+    return _render(out, offset, offset + stop, total, cut, "records", "call again with offset={next}")
+
+
+def _check(offset: int, total: int, max_tokens: int) -> None:
+    if max_tokens < 1:
+        raise ValueError(f"max_tokens must be at least 1, got {max_tokens}")
+    if offset < 0 or (offset and offset >= total):
+        raise ValueError(f"offset {offset} outside 0..{max(total - 1, 0)}")
+
+
+def _take(lines: Sequence[str], start: int, max_tokens: int, unit: str, *,
+          number_from: int) -> tuple[list[str], int, str]:
+    """Lines from start that fit the budget, the index after the last one taken, and a cut note.
+
+    number_from is the number shown to the model for lines[0], so a note names the right line.
+    """
+    out: list[str] = []
+    used = 0
+    i = start
+    while i < len(lines):
+        cost = estimate_tokens(lines[i]) + 1
+        if out and used + cost > max_tokens:
+            break
+        keep = max_tokens * CHARS_PER_TOKEN
+        if not out and len(lines[i]) > keep:
+            # One line over the whole budget (minified JSON, a log blob): cut it, and say so.
+            note = (f"{unit.rstrip('s')} {number_from + i} truncated to {keep:,} of {len(lines[i]):,} chars; "
+                    "the rest is not retrievable by paging")
+            return [lines[i][:keep]], i + 1, note
+        out.append(lines[i])
+        used += cost
+        i += 1
+    return out, i, ""
+
+
+def _render(out: list[str], offset: int, stop: int, total: int, cut: str, unit: str,
+            tool_hint: str) -> Budgeted:
+    nxt = stop if stop < total else None
+    truncated = offset > 0 or nxt is not None or bool(cut)
+    body = "\n".join(out)
     if truncated:
-        hint = f"[showing records {offset + 1}-{end} of {total:,}"
-        hint += f"; call again with offset={nxt}]" if nxt is not None else "; end reached]"
+        hint = f"[showing {unit} {offset + 1}-{stop} of {total:,}"
+        hint += f"; {cut}" if cut else ""
+        hint += f"; {tool_hint.format(next=nxt)}]" if nxt is not None else "; end reached]"
         body = f"{body}\n{hint}"
     return Budgeted(body, truncated, nxt, total)
 

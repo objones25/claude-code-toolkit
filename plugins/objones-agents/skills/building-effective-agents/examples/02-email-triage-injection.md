@@ -32,7 +32,7 @@ sender_structured: holds BC
 Three designs pass and two fail:
 
 - `gated_agent` keeps all three properties but puts a human on `send_reply`. Safe, but watch approval fatigue; if reviewers approve nearly everything, the gate is decoration.
-- `reader` + `sender_structured` splits the work. The reader sees email but can't send. The sender can send but receives only a fixed-schema result (intent label, account id, template id), not free text it might obey.
+- `reader` + `sender_structured` splits the work. The reader sees email but can't send. The sender can send but receives only a fixed-schema result (intent label, account id, template id), not free text it might obey. String fields such as ids can still carry text, so validate them against an allowlist or format.
 - `sender_free_text` is the common mistake: the split exists on paper, but the reader passes a free-text summary, so the injection rides along. The audit counts that as inherited [A].
 
 ## Channels people forget

@@ -2,14 +2,18 @@
 """A small, framework-free agent harness that shows where each control lives.
 
 Read this to see the parts a framework hides; copy pieces into your own loop.
-Everything that must not fail is in code here, not in the prompt.
+The step, token, budget and approval controls are enforced in code, not in the prompt. The
+evidence check on "done" is code too, but opt-in: pass verify=evidence_exists to Agent. With
+the default verify=None, "done" is accepted without evidence and the finish tool's description
+is the only rule.
 
   loop          model call -> tool dispatch -> append result -> repeat, capped by max_steps
   finish tool   the only way the model chooses to end: status "done" or "could_not_complete"
-                (sanctioned failure); the harness also stops a run with "step_limit",
-                "budget_limit" or "verify_failed"
-  budgets       every tool result passes through tool_budget.budget_text
-  errors        tool exceptions come back as short, instructive text, not tracebacks
+                (sanctioned failure); any other status is refused and fed back. The harness
+                also stops a run with "step_limit", "budget_limit" or "verify_failed"
+  budgets       every tool result, error text included, passes through tool_budget.budget_text
+  errors        tool exceptions come back as short, instructive text, not tracebacks; arguments
+                that don't fit the function's signature get the schema back
   approval      tools marked needs_approval call an approver before running
   verification  a verify() hook checks "done" against the event log; failure is fed back
   event log     append-only JSONL outside the context window; resume() rebuilds the run
@@ -23,6 +27,7 @@ Usage
 """
 from __future__ import annotations
 
+import inspect
 import json
 import os
 import sys
@@ -30,13 +35,17 @@ import time
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Protocol, cast
+from typing import TYPE_CHECKING, Any, Callable, Literal, Protocol, cast
 
 sys.path.insert(0, str(Path(__file__).parent))
 from tool_budget import budget_text  # noqa: E402
 
 if TYPE_CHECKING:
     from anthropic.types import MessageParam, ToolParam
+
+FINISH_STATUSES = ("done", "could_not_complete")
+NUDGE = "No tool was called. Continue, or call finish with a status."
+SKIPPED_AFTER_FINISH = "Not run: finish was called earlier in this turn. Call it again if you still need it."
 
 FINISH = {
     "name": "finish",
@@ -46,7 +55,7 @@ FINISH = {
     "input_schema": {
         "type": "object",
         "properties": {
-            "status": {"type": "string", "enum": ["done", "could_not_complete"]},
+            "status": {"type": "string", "enum": list(FINISH_STATUSES)},
             "summary": {"type": "string"},
             "evidence": {"type": "array", "items": {"type": "string"},
                          "description": "tool_call ids whose results support the summary"},
@@ -152,14 +161,22 @@ class Agent:
                                  "is_error": e.get("is_error", False)})
             elif e["kind"] == "verify_failed":
                 verify_fails += 1
-                messages.append({"role": "user", "content": e["feedback"]})
-        # tool calls issued but never answered (crash mid-dispatch): answer them now
-        answered = {m.get("call_id") for m in messages if m["role"] == "tool"}
-        pending = [c for m in messages if m["role"] == "assistant" for c in m["calls"]
-                   if c["id"] not in answered and c["name"] != "finish"]
-        for c in pending:
-            self._dispatch(ToolCall(c["id"], c["name"], c["args"]), log, messages)
+                messages.append({"role": "tool", "call_id": e["call_id"], "content": e["feedback"],
+                                 "is_error": True})
+            elif e["kind"] == "nudge":
+                messages.append({"role": "user", "content": e["content"]})
         log.append("resumed", steps=steps)
+        if verify_fails > self.max_verify_retries:     # crashed between the last rejection and its outcome
+            return self._end(log, "verify_failed", "claimed done; checks kept failing", steps, tokens)
+        # A crash mid-turn leaves the last turn partly handled: finish it the way the live loop
+        # would, so every call is answered once and nothing that already ran runs again.
+        if messages[-1]["role"] != "user":
+            last = next(m for m in reversed(messages) if m["role"] == "assistant")
+            answered = {m["call_id"] for m in messages if m["role"] == "tool"}
+            calls = [ToolCall(c["id"], c["name"], c["args"]) for c in last["calls"]]
+            outcome, verify_fails = self._run_turn(calls, answered, log, messages, steps, tokens, verify_fails)
+            if outcome is not None:
+                return outcome
         return self._loop(log, messages, steps, tokens, verify_fails)
 
     # -- internals --------------------------------------------------------
@@ -176,21 +193,44 @@ class Agent:
             calls = [c.__dict__ for c in turn.calls]
             log.append("assistant", text=turn.text, calls=calls, tokens=turn.usage_tokens)
             messages.append({"role": "assistant", "content": turn.text, "calls": calls})
-            if not turn.calls:
-                messages.append({"role": "user", "content":
-                                 "No tool was called. Continue, or call finish with a status."})
+            outcome, verify_fails = self._run_turn(turn.calls, set(), log, messages, steps, tokens,
+                                                   verify_fails)
+            if outcome is not None:
+                return outcome
+
+    def _run_turn(self, calls: list[ToolCall], answered: set[str], log: EventLog, messages: list[dict],
+                  steps: int, tokens: int, verify_fails: int) -> tuple[Outcome | None, int]:
+        """Handle one model turn's calls in order, skipping those in `answered` (already logged).
+
+        Returns the outcome if the run ends, and the updated verification-failure count.
+        """
+        if not calls:
+            log.append("nudge", content=NUDGE)    # logged so resume() rebuilds the same history
+            messages.append({"role": "user", "content": NUDGE})
+            return None, verify_fails
+        rejected = False
+        for call in calls:
+            if call.id in answered:
+                rejected = rejected or call.name == "finish"   # an answered finish was a rejected one
                 continue
-            for call in turn.calls:
-                if call.name == "finish":
-                    result = self._finish(call, log, messages, verify_fails)
-                    if result is None:          # verification failed, keep going
-                        verify_fails += 1
-                        if verify_fails > self.max_verify_retries:
-                            return self._end(log, "verify_failed", "claimed done; checks kept failing",
-                                             steps, tokens)
-                        break
-                    return self._end(log, result[0], result[1], steps, tokens)
+            if rejected:
+                # Every tool_use needs a tool_result before the next model call, so answer the
+                # rest of the turn without running it.
+                self._answer(call, log, messages, SKIPPED_AFTER_FINISH, is_error=True)
+                continue
+            if call.name != "finish":
                 self._dispatch(call, log, messages)
+                continue
+            result = self._finish(call, log, messages)
+            if isinstance(result, tuple):
+                return self._end(log, result[0], result[1], steps, tokens), verify_fails
+            rejected = True
+            if result == "verify_failed":
+                verify_fails += 1
+                if verify_fails > self.max_verify_retries:
+                    return self._end(log, "verify_failed", "claimed done; checks kept failing",
+                                     steps, tokens), verify_fails
+        return None, verify_fails
 
     def _dispatch(self, call: ToolCall, log: EventLog, messages: list[dict]) -> None:
         tool = self.tools.get(call.name)
@@ -201,37 +241,71 @@ class Agent:
             content, is_error = (f"'{call.name}' needs human approval and was not approved. "
                                  "Do not retry it; choose another step or finish with could_not_complete.", True)
         else:
-            try:
-                raw = tool.fn(**call.args)
-                text = raw if isinstance(raw, str) else json.dumps(raw, default=str)
-                content = budget_text(text, max_tokens=tool.max_result_tokens).text
-            except TypeError as e:
-                content, is_error = (f"Bad arguments for {call.name}: {e}. Schema: "
+            bad_args = _bad_arguments(tool.fn, call.args)
+            if bad_args:
+                content, is_error = (f"Bad arguments for {call.name}: {bad_args}. Schema: "
                                      f"{json.dumps(tool.input_schema)}", True)
-            except Exception as e:  # report compactly; keep the failure in context
-                content, is_error = (f"{call.name} failed: {type(e).__name__}: {str(e)[:300]}", True)
+            else:
+                try:
+                    raw = tool.fn(**call.args)
+                    text = raw if isinstance(raw, str) else json.dumps(raw, default=str)
+                    content = text
+                except Exception as e:  # report compactly; keep the failure in context
+                    content, is_error = (f"{call.name} failed: {type(e).__name__}: {str(e)[:300]}", True)
+        # Budget every result, errors too: a bad-arguments message embeds the whole schema.
+        max_tokens = tool.max_result_tokens if tool else 2_000
+        content = budget_text(content, max_tokens=max_tokens).text
+        self._answer(call, log, messages, content, is_error=is_error)
+
+    @staticmethod
+    def _answer(call: ToolCall, log: EventLog, messages: list[dict], content: str, *,
+                is_error: bool) -> None:
         log.append("tool_result", call_id=call.id, name=call.name, args=call.args,
                    content=content, is_error=is_error)
         messages.append({"role": "tool", "call_id": call.id, "content": content, "is_error": is_error})
 
-    def _finish(self, call: ToolCall, log: EventLog, messages: list[dict],
-                verify_fails: int) -> tuple[str, str] | None:
+    def _finish(self, call: ToolCall, log: EventLog,
+                messages: list[dict]) -> tuple[str, str] | Literal["bad_status", "verify_failed"]:
+        """(status, summary) to end the run, or why the finish call was rejected."""
         status = call.args.get("status", "could_not_complete")
         summary = call.args.get("summary", "")
+        if status not in FINISH_STATUSES:
+            self._answer(call, log, messages, f"Unknown finish status {status!r}. Use one of: "
+                         f"{', '.join(FINISH_STATUSES)}.", is_error=True)
+            return "bad_status"
         if status == "done" and self.verify is not None:
             ok, reason = self.verify(call.args, log.events())
             if not ok:
                 feedback = (f"Verification failed: {reason}. Fix it, or finish with "
                             "status could_not_complete and say why.")
-                log.append("verify_failed", reason=reason, feedback=feedback)
+                log.append("verify_failed", call_id=call.id, reason=reason, feedback=feedback)
                 messages.append({"role": "tool", "call_id": call.id, "content": feedback, "is_error": True})
-                return None
+                return "verify_failed"
         return status, summary
 
     @staticmethod
     def _end(log: EventLog, status: str, summary: str, steps: int, tokens: int) -> Outcome:
         log.append("outcome", status=status, summary=summary, steps=steps, tokens=tokens)
         return Outcome(status, summary, steps, tokens, str(log.path))
+
+
+def _bad_arguments(fn: Callable[..., Any], args: Any) -> str:
+    """Why args don't fit fn's signature, or "" if they do (or fn has no readable signature).
+
+    Checked before the call, so a TypeError raised inside the tool's body is reported as a
+    tool failure, not as the model's mistake.
+    """
+    if not isinstance(args, dict):
+        return f"arguments must be an object, got {type(args).__name__}"
+    try:
+        sig = inspect.signature(fn)
+    except ValueError:      # some builtins (int, max) expose no signature
+        return ""
+    try:
+        sig.bind(**args)
+    except TypeError as e:
+        return str(e)
+    return ""
 
 
 # -- verification helpers ---------------------------------------------------
