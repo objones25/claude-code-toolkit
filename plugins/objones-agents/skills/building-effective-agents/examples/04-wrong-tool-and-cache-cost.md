@@ -20,7 +20,7 @@ $ python scripts/tool_lint.py tests/fixtures/tools_overlapping.json
 [write-unmarked] delete_customer: side-effect name with no annotations (destructiveHint / idempotentHint / openWorldHint)
 ```
 
-The overlap fails the ambiguity test (`tools.md`): an engineer couldn't say which to call either. Merge them into one search tool, or give each a disjoint job and a sentence saying when not to use it. Rename `user` to the value actually expected. Mark `delete_customer` destructive and gate it. The lint is a screen; confirm with a tool-selection eval on realistic multi-call tasks, since descriptions and schemas can move selection in ways a word-overlap score can't see.
+The overlap fails the ambiguity test (`tools.md`): an engineer couldn't say which to call either. Merge them into one search tool, or give each a disjoint job and a sentence saying when not to use it. Rename `user` to the value actually expected. Mark `delete_customer` destructive and gate it. The lint is a screen; confirm with a tool-selection eval on realistic multi-call tasks, since descriptions and schemas can move selection in ways a word-overlap score doesn't measure.
 
 ## Bill went up: check cache reuse
 
@@ -35,4 +35,4 @@ LOW call 2->3: 4% shared; diverges in tools: tool order changed: list tools in a
      ...'[{"name": "search"}, {"name": "read"}]' -> ...'[{"name": "read"}, {"name": "search"}]'
 ```
 
-A timestamp with seconds near the top changes every call, so nothing after it is reused. Tool lists built from a dict or set can reorder between calls with the same effect; MCP's 2026-07-28 spec asks servers to list tools in a deterministic order for this reason. Fix both, then measure hit rate from the provider's usage fields before and after.
+A timestamp with seconds near the top changes every call, so nothing after it is reused. A tool list built from a set or another unordered source can reorder between runs with the same effect (Python sets are hash-randomized per process; a dict keeps insertion order); MCP's 2026-07-28 spec asks servers to list tools in a deterministic order for this reason. Fix both, then measure hit rate from the provider's usage fields before and after.

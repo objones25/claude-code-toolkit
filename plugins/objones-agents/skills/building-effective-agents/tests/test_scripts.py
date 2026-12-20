@@ -253,9 +253,30 @@ class TestToolLint:
     def test_accepts_openai_and_mcp_shapes(self):
         tools = [{"type": "function", "function": {"name": "a_b", "description": "x",
                                                    "parameters": {"properties": {"id": {}}}}},
-                 {"name": "c_d", "description": "y", "inputSchema": {"properties": {}}}]
+                 {"name": "c_d", "description": "y", "inputSchema": {"properties": {"id": {}}}}]
         findings, _ = tool_lint.lint(tools)
         assert any(f.check == "vague-param" and f.tools == ["a_b"] for f in findings)
+        # The MCP tool's inputSchema must be read, not just survive: its `id` param is vague.
+        assert any(f.check == "vague-param" and f.tools == ["c_d"] for f in findings)
+
+    @pytest.mark.parametrize("sentence", [
+        "Do not call this for refunds.", "Never use this to look up orders.", "Don\u2019t use this for refunds.",
+        "Should not be used for refunds.", "Avoid this when the order id is unknown.",
+    ])
+    def test_boundary_phrases_count_as_saying_when_not_to_use(self, sentence):
+        d = "Search the customer database for orders by id and return shipping status details. " + sentence
+        tools = [{"name": "search_orders", "description": d, "input_schema": {}},
+                 {"name": "find_orders", "description": d, "input_schema": {}}]
+        findings, _ = tool_lint.lint(tools)
+        assert any(f.check == "overlap" for f in findings)
+        assert not any(f.check == "boundary" for f in findings)
+
+    def test_avoid_alone_is_not_a_boundary(self):
+        d = "Search the customer database for orders by id and return shipping status details. Use it to avoid duplicates."
+        tools = [{"name": "search_orders", "description": d, "input_schema": {}},
+                 {"name": "find_orders", "description": d, "input_schema": {}}]
+        findings, _ = tool_lint.lint(tools)
+        assert any(f.check == "boundary" for f in findings)
 
     @pytest.mark.parametrize("name", ["deleteCustomer", "DeleteCustomer", "HTTPDelete", "sendSMSNow"])
     def test_camel_case_write_name_is_flagged(self, name):
@@ -430,16 +451,48 @@ class TestAgentLoop:
     def test_approval_denied_by_default(self, tmp_path):
         m = al.ScriptedModel([T("", [C("c1", "refund", {"order_id": "A1"})]),
                               T("", [C("c2", "finish", {"status": "could_not_complete", "summary": "needs human"})])])
-        al.Agent(m, _order_tools(), "s").run("refund A1", tmp_path / "l.jsonl")
+        ran: list = []
+        tools = _order_tools()
+        tools[1].fn = lambda order_id: ran.append(order_id) or "refunded"
+        al.Agent(m, tools, "s").run("refund A1", tmp_path / "l.jsonl")
         res = [e for e in al.EventLog(tmp_path / "l.jsonl").events() if e["kind"] == "tool_result"][0]
-        assert res["is_error"] and "approval" in res["content"]
+        assert res["is_error"] and "needs human approval" in res["content"]
+        assert "Do not retry" in res["content"] and "could_not_complete" in res["content"]
+        assert ran == []
 
     def test_bad_arguments_are_instructive(self, tmp_path):
         m = al.ScriptedModel([T("", [C("c1", "get_order", {"id": "A1"})]),
                               T("", [C("c2", "finish", {"status": "could_not_complete", "summary": "x"})])])
         al.Agent(m, _order_tools(), "s").run("x", tmp_path / "l.jsonl")
         res = [e for e in al.EventLog(tmp_path / "l.jsonl").events() if e["kind"] == "tool_result"][0]
-        assert res["is_error"] and "Schema" in res["content"]
+        assert res["is_error"] and "Bad arguments for get_order" in res["content"]
+        assert json.dumps(_order_tools()[0].input_schema) in res["content"]
+        assert "Traceback" not in res["content"]
+
+    def test_error_results_are_budgeted_too(self, tmp_path):
+        big = {"type": "object", "properties": {f"p{i}": {"type": "string", "description": "x" * 50}
+                                                for i in range(500)}}
+        t = al.Tool("get_order", "Look up.", big, lambda order_id: "ok", max_result_tokens=50)
+        m = al.ScriptedModel([T("", [C("c1", "get_order", {"id": "A1"})]),
+                              T("", [C("c2", "finish", {"status": "could_not_complete", "summary": "x"})])])
+        al.Agent(m, [t], "s").run("x", tmp_path / "l.jsonl")
+        res = [e for e in al.EventLog(tmp_path / "l.jsonl").events() if e["kind"] == "tool_result"][0]
+        assert res["is_error"] and len(res["content"]) < 50 * 4 + 400
+
+    def test_oversized_tool_result_is_truncated_in_the_loop(self, tmp_path):
+        t = al.Tool("dump", "Dump.", {"type": "object", "properties": {}}, lambda: "\n".join(["row"] * 5000),
+                    max_result_tokens=100)
+        m = al.ScriptedModel([T("", [C("c1", "dump", {})]),
+                              T("", [C("c2", "finish", {"status": "could_not_complete", "summary": "x"})])])
+        al.Agent(m, [t], "s").run("x", tmp_path / "l.jsonl")
+        res = [e for e in al.EventLog(tmp_path / "l.jsonl").events() if e["kind"] == "tool_result"][0]
+        assert "offset=" in res["content"] and len(res["content"]) < 1000
+
+    def test_default_agent_does_not_verify_done(self, tmp_path):
+        # The evidence check is opt-in (verify=...); the module docstring must say so.
+        m = al.ScriptedModel([T("", [C("f", "finish", {"status": "done", "summary": "ok"})])])
+        assert al.Agent(m, _order_tools(), "s").run("x", tmp_path / "l.jsonl").status == "done"
+        assert "verify=" in (al.__doc__ or "") and "opt-in" in (al.__doc__ or "")
 
     def test_resume_after_crash_does_not_redo_finished_calls(self, tmp_path):
         log = tmp_path / "l.jsonl"
@@ -703,9 +756,41 @@ class TestAgentLoop:
 
 
 # ---------------------------------------------------------------- inspect
-def test_inspect_template_smoke():
+@pytest.mark.parametrize("answer,target,expected", [
+    ("Order A100 has shipped.", "shipped", True),
+    ("Order A100 has not shipped yet.", "shipped", False),
+    ("It hasn't shipped.", "shipped", False),
+    ("Order A100 is NOT shipped.", "shipped", False),
+    ("It was never shipped.", "shipped", False),
+    ("Order A200 is still processing.", "processing", True),
+    ("Order A200 is not processing.", "processing", False),
+    ("Order A999 shipped yesterday.", "not found", False),
+    ("Order A999 was not found.", "not found", True),
+    ("I could not find order A999.", "not found", True),
+    ("Order A999 was not found, but A100 shipped.", "not found", False),
+    ("Order A100 has not yet shipped.", "shipped", False),
+    ("Order A100 has not been shipped.", "shipped", False),
+    ("Order A100 won't be shipped.", "shipped", False),
+    ("Order A100 is no longer shipped.", "shipped", False),
+    ("Order A999 wasn't found.", "not found", True),
+    ("I can\u2019t find order A999.", "not found", True),
+    ("Order A999 does not exist.", "not found", True),
+    ("There is no such order as A999.", "not found", True),
+])
+def test_inspect_scorer_answer_matching(answer, target, expected):
     pytest.importorskip("inspect_ai")
     import inspect_eval_template as tmpl
+    assert tmpl.answer_correct(answer, target) is expected
+
+
+def test_inspect_template_smoke(monkeypatch):
+    pytest.importorskip("inspect_ai")
+    import tiktoken
+    import inspect_eval_template as tmpl
+
+    def no_tokenizer(*_a, **_k):
+        raise AssertionError("smoke run must not need a tokenizer file (it downloads one on a cold cache)")
+    monkeypatch.setattr(tiktoken, "get_encoding", no_tokenizer)
     log = tmpl._smoke()
     assert log.status == "success"
     assert log.results is not None

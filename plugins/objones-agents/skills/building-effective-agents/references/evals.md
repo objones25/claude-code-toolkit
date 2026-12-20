@@ -4,14 +4,14 @@ Source for most of this file: Anthropic, *Demystifying evals for AI agents* (Jan
 
 ## Start before it feels ready
 
-"20-50 simple tasks drawn from real failures is a great start." Early on, effect sizes are large, so a small set detects them. Anthropic's Research team illustrates the scale with a hypothetical: early in development, "a prompt tweak might boost success rates from 30% to 80%" (*How we built our multi-agent research system*, Jun 2025). That is an illustration, not a measured result. Mature agents need bigger, harder sets to find signal. The mistake is waiting until the system is "done": without evals, every change is a vibe and every regression is a surprise.
+"20-50 simple tasks drawn from real failures is a great start." Early on, effect sizes are large, so a small set detects them. Anthropic's Research team illustrates the scale with a hypothetical: early in development, "a prompt tweak might boost success rates from 30% to 80%" (*How we built our multi-agent research system*, Jun 2025). That is an illustration, not a measured result. More mature agents may need larger, more difficult evals to detect smaller effects. The mistake is waiting until the system is "done": without evals, every change is a vibe and every regression is a surprise.
 
 ## Sourcing tasks
 
 - Start from the manual checks already run before each release; those are evals that haven't been written down.
 - Mine the bug tracker and support queue, prioritized by user impact.
 - Bar for a good task: two domain experts would independently reach the same pass/fail verdict.
-- Write a reference solution proving the task is solvable. With frontier models, a 0% pass rate across many trials (0% pass@100) usually means a broken task, not a bad agent.
+- Write a reference solution proving the task is solvable. With frontier models, a 0% pass rate across many trials (0% pass@100) "is most often a signal of a broken task, not an incapable agent" (Anthropic, *Demystifying evals*).
 - Include negative cases. "If you only test whether the agent searches when it should, you might end up with an agent that searches for almost everything." In practice that means tasks where the right behavior is *not* to act: answering from knowledge instead of searching, or saying "we don't have that."
 
 ## What to grade
@@ -23,10 +23,10 @@ Source for most of this file: Anthropic, *Demystifying evals for AI agents* (Jan
 | Grader | Good for | Cost |
 |---|---|---|
 | Code-based | Deterministic outcomes: tests pass, state changed, parameters correct, string/regex match | Fast, cheap, reproducible, easy to debug |
-| LLM-as-judge | Tone, completeness, reasoning quality, anything rules can't reach | Non-deterministic, costlier, needs calibration |
+| LLM-as-judge | Tone, completeness, and other criteria a rubric can state but rules can't check | Non-deterministic, costlier, needs calibration |
 | Human | Calibrating judges, expert consensus | Periodic, not continuous |
 
-Judge practice: give a clear rubric per dimension, provide an escape hatch to answer "Unknown," and calibrate before trusting it: hand-grade a subset yourself, check the judge's agreement with those labels, and recalibrate against human experts regularly. An uncalibrated judge doesn't measure the agent, it measures itself. Note an unresolved disagreement in the sources: the 2025 multi-agent report found a single judge call scoring all dimensions (0.0–1.0 plus pass/fail) most consistent and best aligned with human judgment, while the 2026 evals guidance recommends an isolated judge per dimension. Test both against your rubric rather than assuming.
+Judge practice: give a clear rubric per dimension, provide an escape hatch to answer "Unknown," and calibrate before trusting it: hand-grade a subset yourself, check the judge's agreement with those labels, and recalibrate against human experts regularly. Judge agreement with humans depends on the setting (one study found judges agree with experts mainly on questions they could answer themselves), so measure it rather than assuming it. Note an unresolved disagreement in the sources: the 2025 multi-agent report found a single judge call scoring all dimensions (0.0–1.0 plus pass/fail) most consistent and best aligned with human judgment, while the 2026 evals guidance recommends an isolated judge per dimension. Test both against your rubric rather than assuming.
 
 ## Metrics beyond accuracy
 
@@ -39,12 +39,12 @@ Pass^k measures consistency only. Princeton's reliability work adds robustness (
 
 Build in partial credit: identifying the problem but failing to complete the action is better than total failure, and collapsing both to 0 hides progress.
 
-**Don't read a single-run delta as signal.** Agents are non-deterministic, so one pass over one task set gives a point estimate with no error bars, and a handful of flipped cases is as likely to be noise as improvement. Repeat each task a few times per version and compare distributions, or restrict claims to differences large enough to survive the variance you observe. Cost the plan before committing to it: tasks × repeats × versions is the number of agent runs, and it grows faster than people expect.
+**Don't read a single-run delta as signal.** Agents are non-deterministic, so one pass over one task set gives a point estimate with no error bars, and a handful of flipped cases can easily be noise. Repeat each task a few times per version and compare distributions, or restrict claims to differences large enough to survive the variance you observe. Cost the plan before committing to it: tasks × repeats × versions is the number of agent runs, and it grows faster than people expect.
 
 ## Running them honestly
 
 - **Isolate every trial** from a clean environment. Leftover files, cached data, and resource exhaustion cause correlated failures that violate independence and make aggregates lie. Shared state can also inflate scores: Anthropic saw Claude gain an unfair edge in some internal evals by reading git history left by earlier trials.
-- **Read the transcripts.** "You won't know if your graders are working well unless you read the transcripts." Most grading bugs (floating-point comparisons, self-contradictory instructions, tasks requiring exact reproduction of stochastic output) surface only there.
+- **Read the transcripts.** "You won't know if your graders are working well unless you read the transcripts." Without reading them you can't tell whether a grader rejected a valid solution. In CORE-Bench, an Anthropic researcher found rigid grading, ambiguous task specs and tasks that required reproducing stochastic output.
 - **Watch for saturation.** Near-100% pass rates mean the set has stopped discriminating; graduate it to a regression suite and write harder tasks.
 - **Make graders resistant to shortcuts.** Passing should genuinely require solving the problem, not exploiting an unintended loophole.
 - **Simulate the user for conversational agents.** A second model plays the user, as in τ-bench and τ2-bench.
@@ -55,9 +55,9 @@ Build in partial credit: identifying the problem but failing to complete the act
 Public agent benchmarks and home-grown suites share the same failure: a score that doesn't measure the task.
 
 - The ABC checklist audit of 10 agent benchmarks found task-validity flaws in 7, outcome-validity flaws in 7, and reporting gaps in all 10; on τ-bench airline tasks a do-nothing agent passed 38%, and one coding benchmark could be scored 100% by overwriting its tests (Zhu et al., arXiv 2507.02825 v5).
-- BenchJack reached near-perfect scores on most of 10 benchmarks without solving any task, and its patching loop cut the hackable share from near 100% to under 10% on four of them (Wang et al., arXiv 2605.12673, abstract only).
+- BenchJack reached near-perfect scores on most of 10 benchmarks without solving any task, and its patching loop cut the hackable-task ratio from near 100% to under 10% on four benchmarks without fatal design flaws (Wang et al., arXiv 2605.12673, abstract only).
 - HAL ran 21,730 rollouts (about $40k): higher reasoning effort gave equal or lower accuracy in 21 of 36 runs, scaffold choice moved cost 9x for 2 points of accuracy, and agents sometimes found gold answers online (Kapoor et al., arXiv 2510.11977).
-- Rankings of fixed model+scaffold systems were reliable (0.935 to 0.994) while rankings of the underlying models were not (0.148 to 0.841), and adding many similar tasks barely helped (Hardy et al., arXiv 2610.00651, abstract only). Compare whole systems as you'll ship them; don't conclude "model A is better" from one scaffold.
+- Rankings of fixed model+scaffold systems were reliable (0.935 to 0.994) while rankings of the underlying models were not (0.148 to 0.841), and even infinitely many similar tasks improved model-ranking reliability by at most 0.097 when uncertainty came mainly from limited scaffold coverage (Hardy et al., arXiv 2610.00651, abstract only). Compare whole systems as you'll ship them; don't conclude "model A is better" from one scaffold.
 
 Before trusting a suite: run a do-nothing agent and a trivial agent against it, check that passing requires the real outcome (a grader that reads the agent's claim is not a grader), close shortcuts like visible answers or writable tests, and record environment versions so drifting websites or APIs don't masquerade as regressions.
 
@@ -65,22 +65,22 @@ Before trusting a suite: run a do-nothing agent and a trivial agent against it, 
 
 Inspect AI (UK AI Security Institute; `inspect_ai` 0.3.298 as of 2026-12-18) is an open-source harness that covers most of this file's advice in code:
 
-- `Task(dataset, solver, scorer, sandbox, epochs, message_limit, token_limit, time_limit, ...)`; the built-in `react()` agent loops until the model calls `submit()`.
+- `Task(dataset, solver, scorer, sandbox, epochs, message_limit, token_limit, time_limit, ...)`; the built-in `react()` agent loops until the model calls `submit()` (the default; `submit=False` changes that).
 - `epochs=Epochs(n, [...])` repeats each sample n times and reduces with `pass_at(k)` (at least one of k) or `pass_k(k)` (all k, the pass^k estimator), alongside `mean`, `at_least(k)`, and others.
 - `sandbox="docker"` runs `bash()` / `python()` tools in a container per sample, which gives trial isolation for free.
 - Custom `@scorer` functions can read the full `TaskState`, including tool calls, so you can grade outcome and evidence together; `model_graded_qa()` covers rubric grading.
-- Approval policies gate tools during evals the same way production does; `agent_bridge()` and `sandbox_agent_bridge()` evaluate an agent built on another framework, or a CLI agent, without rewriting it.
+- Approval policies (human, auto or custom approvers) can approve, reject or escalate tool calls during evals; `agent_bridge()` and `sandbox_agent_bridge()` evaluate an agent built on another framework, or a CLI agent, without rewriting it.
 - `inspect view` opens transcripts; `read_eval_log()` loads them for analysis.
 
-`scripts/inspect_eval_template.py` is a working task with a negative case, an outcome-plus-evidence scorer with partial credit, and pass@k / pass^k reducers. Its `--smoke` mode runs offline against Inspect's `mockllm` model. One gotcha found while building it: samples and epochs run concurrently, so a mock that replays a fixed list of outputs gets them in the wrong order. Make the mock a function of the conversation instead.
+`scripts/inspect_eval_template.py` is a working task with a negative case, an outcome-plus-evidence scorer with partial credit, and pass@k / pass^k reducers. Its `--smoke` mode runs offline against Inspect's `mockllm` model. One gotcha: samples and epochs run concurrently, so a mock that replays a fixed list of outputs gets them in the wrong order. Make the mock a function of the conversation instead.
 
 ## Arithmetic helpers
 
-`scripts/reliability.py` computes pass@k and pass^k from trial counts (same estimators as Inspect), the per-attempt success rate a pass^k target implies (pass^8 of 0.9 needs about 0.987 per attempt), a paired bootstrap interval for comparing two versions across tasks, and the run count and cost of an eval plan.
+`scripts/reliability.py` computes pass@k and pass^k from trial counts (same estimators as Inspect), the per-attempt success rate a pass^k target implies (pass^8 of 0.9 needs about 0.987 per attempt, assuming independent attempts), a paired bootstrap interval for comparing two versions across tasks, and the run count and cost of an eval plan.
 
 ## Evaluating a fix
 
-When a user has just fixed something, close the loop: capture the failing cases as tasks, re-run before and after, and report the delta. A fix asserted without a re-measure is the same error as an agent asserting success without evidence.
+When a user has just fixed something, close the loop: capture the failing cases as tasks, re-run before and after, and report the delta. Treat a fix claimed without a re-measure the way you treat an agent's claim of success without evidence: as unverified.
 
 ## Evaluating tools specifically
 

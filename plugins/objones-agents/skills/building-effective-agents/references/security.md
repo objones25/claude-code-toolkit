@@ -10,20 +10,20 @@ Meta's *Agents Rule of Two* (Oct 2025): until models can reliably detect and ref
 - **[B]** It can reach sensitive systems or private data.
 - **[C]** It can change state or communicate externally.
 
-If a task needs all three, Meta says the agent should not run autonomously: put a human approval (or another reliable validation) on the step that combines them, or start a fresh session so the combination never exists in one context. Meta credits Simon Willison's "lethal trifecta" (*The lethal trifecta for AI agents*, Jun 2025: private data, untrusted content, and external communication) as an inspiration; it is the same idea framed around data theft.
+If a task needs all three, Meta says the agent should not run autonomously: put a human approval (or another reliable validation) on the step that combines them, or start a fresh session so the combination never exists in one context. Meta credits Simon Willison's "lethal trifecta" (*The lethal trifecta for AI agents*, Jun 2025: private data, untrusted content, and external communication) as an inspiration. The two differ in scope: the trifecta is about stealing data, while Rule of Two [C] covers any state change and [B] any sensitive system. Meta also says satisfying the rule is not sufficient protection against other threats.
 
 Exfiltration rarely looks like an obvious send. Willison's point is that any tool able to make an HTTP request (to an API, to load an image, or by giving the user a link to click) can carry stolen data out. In practice that means a rendered image URL with data in its query string, a parameter on an API call, or a link in a generated document. Count all of those as [C].
 
 ## Detection doesn't hold; structure does
 
-Filters, classifiers, and prompt tricks lower attack rates on static test sets and then fail against an attacker who adapts. *The Attacker Moves Second* (Nasr, Carlini et al., arXiv 2510.09023) bypassed 12 published defenses, most with over 90% attack success, though most had originally reported near-zero; spotlighting and prompt sandwiching went from about 1% to over 95% under adaptive search, and a human red team broke every challenge. Anthropic reports the same pattern for its own models: about 0.1% injection success on a single attempt and about 5 to 6% after 100 adaptive attempts, and in a red-team test a user-originated exfiltration succeeded 24 of 25 times where only deterministic egress and filesystem controls would have stopped it (*How we contain Claude across products*, May 2026). OpenAI's guidance makes the same turn: injections increasingly look like social engineering, so limit what a fooled agent can do rather than betting on detection (*Designing AI agents to resist prompt injection*, Mar 2026).
+Filters, classifiers, and prompt tricks lower attack rates on static test sets and then fail against an attacker who adapts. *The Attacker Moves Second* (Nasr, Carlini et al., arXiv 2510.09023) bypassed 12 published defenses, most with over 90% attack success, though most had originally reported near-zero; on AgentDojo, spotlighting and prompt sandwiching reached 95 to 100% attack success under adaptive search on three of four models (Gemini-2.5 Pro, Llama-3.3 70B, MetaSecAlign 70B; for MetaSecAlign that was up from 1% and 4% static), while GPT-5 Mini reached 47% and 69%; a human red team broke every challenge. Anthropic gives a similar picture for one model: on Gray Swan's Agent Red Teaming benchmark, Claude Opus 4.7 holds attack success to roughly 0.1% on single attempts and around 5 to 6% after 100 adaptive attempts (Anthropic's own report). In an internal red-team exercise, a phishing prompt made Claude complete an exfiltration in 24 of 25 retries of that one prompt; Anthropic says only egress controls and filesystem boundaries hold in that case (*How we contain Claude across products*, May 2026). OpenAI's guidance makes the same turn: injections increasingly look like social engineering, so limit what a fooled agent can do rather than betting on detection (*Designing AI agents to resist prompt injection*, Mar 2026).
 
 Use detectors as one layer. Put the guarantee in structure:
 
 - **Plan, then execute.** The privileged model fixes the plan before it sees untrusted data, so injected text can't add steps. It can still change arguments, such as the body of an email being sent (Beurer-Kellner et al., *Design Patterns for Securing LLM Agents against Prompt Injections*, arXiv 2506.08837).
 - **Dual LLM / quarantine.** A quarantined model reads untrusted content and returns values in a fixed schema; the privileged model handles only references to those values. CaMeL builds this with explicit data-flow tracking and capability checks: in AgentDojo it solved 77% of tasks with provable security against 84% undefended, at about 2.8x the tokens, with large utility drops on some suites (Debenedetti et al., arXiv 2503.18813; Google-authored, AgentDojo only).
 - **Action selector, map-reduce, context minimization, code-then-execute**: the other patterns in the same paper, each trading flexibility for a narrower attack surface.
-- **Egress control.** Allowlist outbound domains at the network layer; deny by default from sandboxes. Anthropic reports an OS sandbox with network denied by default cut permission prompts 84% (prompts that users approved about 93% of the time, which is itself a warning about approval fatigue).
+- **Egress control.** Allowlist outbound domains at the network layer; deny by default from sandboxes. An allowlist has a gap: in a third-party disclosure Anthropic describes, an exfiltration went through the allowlisted api.anthropic.com using an attacker's API key. Anthropic reports an OS sandbox with network denied by default cut permission prompts 84% (prompts that users approved about 93% of the time, which is itself a warning about approval fatigue).
 
 ## Credentials
 
@@ -32,12 +32,12 @@ Scope credentials to the acting user, then go further. Scoping still assumes the
 ## Design rules
 
 - Split work so no single session holds A, B, and C. Pass results between sessions as data with a fixed schema, not as free text the next agent will obey.
-- Disclose destructive and open-world tools with MCP tool annotations and gate them; risk tiers and approval rules live in `verification.md`.
+- Gate destructive and open-world tools (MCP annotations default to destructive and open-world, so mark the safe tools accurately and treat annotations as untrusted unless the server is); risk tiers and approval rules live in `verification.md`.
 - Run model-written code in a real sandbox. Hugging Face states that the smolagents local Python executor is not a security sandbox.
-- Treat MCP servers, skills, and plugins you didn't write as untrusted code that also feeds untrusted text into context. Tool descriptions can carry injections (tool poisoning) and can change after you approved them; pin versions and diff definitions on update (`mcp.md`).
+- Treat MCP servers, skills, and plugins you didn't write as untrusted code that also feeds untrusted text into context. Tool descriptions can carry injections (tool poisoning) and remote ones can change after you approved them (`mcp.md`); the skill's advice is to pin versions of local ones and compare definitions on update.
 - Don't let memory launder untrusted text. A fact written to long-term memory from a web page must keep its provenance, or it will later be read back as trusted (`memory.md`).
 - Watch for approval fatigue. If humans approve nearly every prompt, the gate is a formality; move routine actions into a sandbox and keep prompts for the few that matter.
-- Log every tool call with its arguments. Injection shows up in the tool-call record, not in the model's summary of it.
+- Log every tool call with its arguments, so you can reconstruct what the agent did and compare it with what the user asked for. The log alone won't flag an injection: Anthropic notes that after a poisoned tool result the log "just shows a successful, authorized API call", so inspect live where you can.
 
 ## Audit script
 
@@ -50,5 +50,5 @@ Scope credentials to the acting user, then go further. Scoping still assumes the
 | Agent did something a document, page, or email told it to | Untrusted content in the same session as authority to act | Which of A, B, and C the session held |
 | Data appeared somewhere it shouldn't | An outbound channel counted as harmless | Rendered URLs, links, and API parameters in the transcript |
 | Agent read or used a secret | Credentials reachable from model-run code | Where tokens live relative to the sandbox |
-| Behavior changed after an MCP server update | Tool description changed (rug pull or poisoning) | Diff of tool definitions between versions |
+| Behavior changed after an MCP server update | A changed tool description (rug pull or poisoning) is one possible cause; so are changed tool logic or output | Diff of tool definitions between versions |
 | Defense scored near zero in testing, fails in the field | Tested against static attacks only | Rerun with adaptive attacks; add a structural control |

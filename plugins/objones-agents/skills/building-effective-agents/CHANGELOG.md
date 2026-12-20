@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.4.0, 2026-12-19: fixes from the 2026-12-18 audit
+
+Every change answers a finding of the 2026-12-18 audit-skill run (see `AUDIT.md`). Coverage line, verbatim: "Checked 1591 of 1605 items (99%): 1306 confirmed, 45 wrong, 14 stale, 171 disputed, 55 could not be verified. Independent review: stopped at the 3-round cap; 171 item(s) disputed."
+
+### Scripts (each test watched failing on the 1.3.0 scripts)
+
+| Item | Problem | Fix | Test |
+|---|---|---|---|
+| I-W5-0005 | Error results skipped the token budget: a bad-arguments error embedding the schema came back at 60,189 characters with `max_result_tokens=50` | `agent_loop.py` budgets error text too. A tool with `max_result_tokens=0` now raises `ValueError` from the run instead of being reported to the model as a tool error | `test_error_results_are_budgeted_too` |
+| I-W5-0001 | The docstring said every control that must not fail is in code, but the evidence check on "done" only runs with `verify=` | Docstring says the check is opt-in; the default is unchanged | `test_default_agent_does_not_verify_done` |
+| I-W5-0049 | Scripts had a shebang but were not executable | Mode set to 755 on every script with a shebang | `test_scripts_with_a_shebang_are_executable` |
+| I-W5-0072 | `tool_lint` missed "Do not call", "Never use", "should not be used", "Avoid" and a curly apostrophe as when-not-to-use phrases | Phrases added ("avoid" only as "avoid using/calling/this/it", so "use it to avoid duplicates" is not a boundary); the docstring says detection is a fixed phrase list | `test_boundary_phrases_count_as_saying_when_not_to_use`, `test_avoid_alone_is_not_a_boundary` |
+| Audit suggestion | The Inspect template scored "Order A100 has NOT shipped." as correct | `answer_correct()` matches whole words and rejects a status within two words after a negation ("not yet", "won't be", "no longer"); "not found" also accepts "wasn't found", "can't find", "does not exist" and "no such order". A negation elsewhere in the sentence is still not detected | `test_inspect_scorer_answer_matching` |
+| I-W1-0086 | `--smoke` downloaded a tokenizer file on a cold cache, so it was not offline | The mock outputs carry fixed usage, so `mockllm` never calls tiktoken | `test_inspect_template_smoke` (passes with `tiktoken.get_encoding` made to raise) |
+
+### Tests that passed whatever the code did
+
+- `test_accepts_openai_and_mcp_shapes` asserted nothing about the MCP tool; with `inputSchema` support removed, all tests passed (I-F1-SCR3-001). It now checks a finding on the MCP tool.
+- The approval test checked only the word "approval"; it now checks the denial wording and that the gated tool never ran (I-C-0252). The bad-arguments test checked only the word "Schema"; it now checks the schema JSON, the tool name and that no traceback appears (I-C-0253). Removing `budget_text` from the loop now fails a test (I-C-0248).
+- The arXiv integrity test matched only `arXiv NNNN.NNNNN` in `references/` (I-W1-0090). It now matches `arXiv:ID`, arxiv.org links and case variants, and also scans `SKILL.md` and the examples; near-miss strings are tested not to match.
+
+### Documents
+
+- Wrong and stale claims corrected so they say what their source says, with its conditions: attack-success figures with their model and benchmark (I-W3-0059, I-C-0283, I-C-0285, I-C-0286), the SWE-Bench-only gap (I-W3-0197), the HAL 9x figure as a scaffold comparison (I-F1-SRC4-001), "largely removed" for Opus 4.5 (I-C-0143), the ACON latency with its Qwen3-14B setup (I-C-0162), guardrails "by default" (I-W1-0221), the MAST figures from v3 (I-C-0053, I-W2-0211), poka-yoke making mistakes "harder" (I-R1-N028), the tool-call record not showing an injection (I-C-0321), OpenAI Sessions not being long-term memory (I-R1-0002), the OpenAI Agents SDK being provider-agnostic (I-C-0062), Claude Code saving over-limit MCP output to a file, tool results that "can dominate" context (I-W1-0111), vendors as half of the sources (I-W3-0005), and the April postmortem's tested-and-evaluated change (I-W1-0060).
+- Versions moved to PyPI's latest on 2026-12-19 (crewai 1.15.54, pydantic-ai 2.83.0, mcp 2.4.0, claude-agent-sdk 0.2.200, pydantic-ai-harness 0.83.0) with their defaults re-read; google-adk 2.17.1's deprecation of Sequential, Parallel and Loop agents in favor of Workflow added (I-W2-0193). `frameworks.md` now says what each framework does with OpenTelemetry.
+- Claims no source supports are hedged, marked as this skill's own advice, or removed (90 hedged, 3 removed across all files). `SKILL.md`'s claims about itself now hold: figures name their source, `sources.md` gives a date or version, and the reference table loads "usually one" file (I-W1-0004, I-W1-0023, I-R1-N005, I-W1-0260).
+- `testing.md` names the script each test pattern runs against; the 1.3.0 note that it covered every pattern through `agent_loop.py` was wrong (I-C-0248).
+- Eval expectations in cases 1, 2, 6, 8, 10, 14, 15, 19, 20 and 22 follow the corrected text; three trigger evals added.
+
+Not done: the 121 disputes with no wrong or stale verdict beyond the decisions recorded in the run folder; the `AnthropicModel` adapter against the live API; evals were not rerun; the tool-result paging hint ("call again with offset=N") still appears on cut error messages and on tools that take no offset, unchanged from 1.3.0.
+
+Independent review: a fresh agent mutated the new code and tests and checked a sample of the changed claims against the latest packages and the papers (arXiv 2510.09023, 2508.21433, 2510.00615). It found no wrong claim in its sample. Its code findings are fixed above: the scorer missed "won't be", "no longer" and several not-found phrasings, a bare "avoid" counted as a boundary, and the arXiv test had no near-miss negative case. The Anthropic blog figures, most papers, and the eval expectations were outside its sample.
+
+Tests: 131 passed on 2026-12-19 on macOS arm64 with Python 3.13.2 (pytest 9.2.0, inspect-ai 0.3.298, anthropic 2.23.0); without inspect-ai, 111 passed and 20 skipped. `check_skill.py --strict`: 0 errors, 0 warnings.
+
 ## 1.3.0, 2026-12-18: fixes from the 2026-12-17 audit
 
 Every fix answers a finding of the 2026-12-17 audit-skill run (risk scope, aimed at the scripts, tests, `frameworks.md` and `testing.md`). Coverage line, verbatim: "Checked 144 of 1215 items (12%): 114 confirmed, 4 wrong, 11 stale, 15 disputed. Independent review: stopped at the 3-round cap; 15 item(s) disputed." Item ids refer to that report (`audits/building-effective-agents/2026-12-17.md` in the My_Skills repo). An independent review of these fixes then found that resume still mishandled a turn cut off mid-way, plus some budget edge cases; those are fixed here too (last group of rows).
@@ -23,7 +58,7 @@ Every fix answers a finding of the 2026-12-17 audit-skill run (risk scope, aimed
 
 ### Tests that were missing (I-C-0118 to I-C-0122, I-C-0248)
 
-New tests for the token-budget stop and its exact boundary, the CLI exit codes of `tool_lint`, `rule_of_two_audit` and `cache_prefix_check`, `{"ok": false}` / `{"success": false}` bodies in `triage_transcripts`, edited history in `cache_prefix_check`, the `fields` filter, resume's step, token and verification-failure counts, and resuming a finished run. `testing.md`'s claim that the tests cover every listed pattern now holds.
+New tests for the token-budget stop and its exact boundary, the CLI exit codes of `tool_lint`, `rule_of_two_audit` and `cache_prefix_check`, `{"ok": false}` / `{"success": false}` bodies in `triage_transcripts`, edited history in `cache_prefix_check`, the `fields` filter, resume's step, token and verification-failure counts, and resuming a finished run. (The 2026-12-18 audit found the budget, cache and security patterns are tested against their own scripts and not through `agent_loop.py`; 1.4.0 corrects `testing.md`.)
 
 Mutation scores (killed / mutants, audit-skill's `mutate_check.py`, each script against its own test class, 2026-12-18). The mutant count changes with the code, so compare the rates:
 
@@ -37,7 +72,7 @@ Mutation scores (killed / mutants, audit-skill's `mutate_check.py`, each script 
 | `cache_prefix_check.py` | 29/71 | 36/71 |
 | `reliability.py` (unchanged) | 80/92 | 80/92 |
 
-Every survivor the audit named is now killed. Most remaining survivors change only the printed text, help paths or heuristic thresholds.
+The survivors the audit named in the `fields` filter, the CLI exit codes, the `ok: false` branch and resume's counts are killed. `tool_budget`'s `estimate_tokens` mutants and its cap-arithmetic mutants (`+` to `-`, `>` to `>=`) still survive. The remaining survivors were not classified; many change behaviour.
 
 ### Documents
 

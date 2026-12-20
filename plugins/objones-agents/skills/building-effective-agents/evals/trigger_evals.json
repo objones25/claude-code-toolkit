@@ -17,5 +17,8 @@
   {"query": "add pytest tests for this tax calculation module, including property-based tests", "should_trigger": false},
   {"query": "rewrite this product description prompt so the output is shorter and friendlier", "should_trigger": false},
   {"query": "write a Claude Code hook that runs ruff every time a python file is edited", "should_trigger": false},
-  {"query": "fine-tune a small open model on our 5,000 labeled support tickets for classification", "should_trigger": false}
+  {"query": "fine-tune a small open model on our 5,000 labeled support tickets for classification", "should_trigger": false},
+  {"query": "I call Claude once per support ticket to tag it as billing, bug or feature request. How do I make the tags more consistent across runs?", "should_trigger": false},
+  {"query": "What's a good retry and backoff policy for HTTP 429s from our LLM provider in a plain Python client?", "should_trigger": false},
+  {"query": "we run third-party MCP servers next to our agent and one changed its tool descriptions after an update. how do we notice and limit the damage?", "should_trigger": true}
 ]

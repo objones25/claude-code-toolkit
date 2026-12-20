@@ -2,13 +2,16 @@
 """A small, framework-free agent harness that shows where each control lives.
 
 Read this to see the parts a framework hides; copy pieces into your own loop.
-Everything that must not fail is in code here, not in the prompt.
+The step, token, budget and approval controls are enforced in code, not in the prompt. The
+evidence check on "done" is code too, but opt-in: pass verify=evidence_exists to Agent. With
+the default verify=None, "done" is accepted without evidence and the finish tool's description
+is the only rule.
 
   loop          model call -> tool dispatch -> append result -> repeat, capped by max_steps
   finish tool   the only way the model chooses to end: status "done" or "could_not_complete"
                 (sanctioned failure); any other status is refused and fed back. The harness
                 also stops a run with "step_limit", "budget_limit" or "verify_failed"
-  budgets       every tool result passes through tool_budget.budget_text
+  budgets       every tool result, error text included, passes through tool_budget.budget_text
   errors        tool exceptions come back as short, instructive text, not tracebacks; arguments
                 that don't fit the function's signature get the schema back
   approval      tools marked needs_approval call an approver before running
@@ -246,9 +249,12 @@ class Agent:
                 try:
                     raw = tool.fn(**call.args)
                     text = raw if isinstance(raw, str) else json.dumps(raw, default=str)
-                    content = budget_text(text, max_tokens=tool.max_result_tokens).text
+                    content = text
                 except Exception as e:  # report compactly; keep the failure in context
                     content, is_error = (f"{call.name} failed: {type(e).__name__}: {str(e)[:300]}", True)
+        # Budget every result, errors too: a bad-arguments message embeds the whole schema.
+        max_tokens = tool.max_result_tokens if tool else 2_000
+        content = budget_text(content, max_tokens=max_tokens).text
         self._answer(call, log, messages, content, is_error=is_error)
 
     @staticmethod

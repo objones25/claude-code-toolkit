@@ -2,9 +2,11 @@
 
 Evals (`evals.md`) ask whether the agent does the task. Tests ask whether the code around the model does what you think: the loop stops at its cap, a denied approval is not retried, a crash resumes without repeating a payment, an oversized tool result gets truncated with a hint. These are deterministic properties of your code, so test them deterministically, with the model replaced by a script.
 
-Anthropic's April 2026 Claude Code postmortem is the case for doing both. Three separate harness changes (a lower default effort, a bug that cleared thinking on every turn, one added system-prompt line about verbosity) looked to users like one broad quality drop; the thinking bug had passed unit tests, end-to-end tests, and review, and the prompt line cost about 3% on an eval. The lessons they drew: run per-model evals and ablations on every prompt change, roll out gradually with soak time, and have staff use the public build (*An update on recent Claude Code quality reports*, Apr 23, 2026). Tests catch the code bugs; evals catch the behavior shifts; neither catches both.
+Anthropic's April 2026 Claude Code postmortem is the case for doing both. Three separate harness changes (a lower default effort, a bug that cleared thinking on every turn, one added system-prompt line about verbosity) looked to users like one broad quality drop; the thinking bug had passed unit tests, end-to-end tests, and review, and the prompt line cost about 3% on an eval. The lessons they drew: run per-model evals and ablations on every prompt change, roll out gradually with soak time, and have staff use the public build (*An update on recent Claude Code quality reports*, Apr 23, 2026). Tests pin the properties you thought to write down, and evals measure what the agent does; each can miss what the other would catch, and the thinking bug passed the tests. Treat both as partial.
 
 ## Layers
+
+The "When it runs" column is this skill's advice, not a measured or sourced rule: cheap deterministic layers on every commit, the costly real-model layers less often. Anthropic's eval guide says automated evals can run in CI on each agent change; how often to pay for real-model trials is a cost judgment.
 
 | Layer | Model | What it checks | When it runs |
 |---|---|---|---|
@@ -14,7 +16,7 @@ Anthropic's April 2026 Claude Code postmortem is the case for doing both. Three 
 | Replay | Recorded real transcripts | That a harness change doesn't alter how recorded runs are processed (parsing, truncation, logging) | Every commit |
 | Smoke eval | Mock or cheapest model | The eval plumbing works: tasks load, scorers score, logs write | Every commit |
 | Eval | Real model, several trials | Task success, pass^k, cost, latency | Before merge or nightly |
-| Production | Real traffic | Leading indicators, sampled transcripts | Continuously |
+| Production | Real traffic | Error and cost rates, sampled transcripts; these show problems after users hit them | Continuously |
 
 ## Scripted models
 
@@ -22,18 +24,18 @@ A scripted model is a callable that returns pre-written turns (text plus tool ca
 
 Two rules learned the hard way:
 
-- **Make the script a function of the input when anything runs concurrently.** A fixed queue of outputs breaks as soon as samples or epochs interleave; the outputs arrive at the wrong conversation. This happened while building `scripts/inspect_eval_template.py`.
+- **Make the script a function of the input when anything runs concurrently.** A fixed queue of outputs breaks as soon as samples or epochs interleave; the outputs arrive at the wrong conversation. `scripts/inspect_eval_template.py` decides each reply from the conversation for this reason.
 - **Assert on the event log, not on the model's text.** The test should check which tools ran with which arguments, whether an approval was requested, and what outcome was recorded.
 
 ## What to test, concretely
 
-`tests/test_scripts.py` in this skill implements each of these against `scripts/agent_loop.py`; copy the patterns.
+`tests/test_scripts.py` in this skill implements each of these. Stops, sanctioned failure, verification, approval, errors and resume run against `scripts/agent_loop.py`; budgets also run against `scripts/tool_budget.py` directly, and the loop has its own test that an oversized tool or error result is truncated. Cache stability runs against `scripts/cache_prefix_check.py` and security invariants against `scripts/rule_of_two_audit.py`. Copy the patterns.
 
 - **Stops.** A model that never calls finish ends at `max_steps` with a distinct status; a token budget ends the run too.
 - **Sanctioned failure.** `could_not_complete` is accepted and recorded as a normal outcome.
-- **Verification.** "Done" with no evidence is rejected and fed back; repeated false "done" ends in a distinct failure status instead of looping forever.
+- **Verification.** With a `verify` hook set (it is opt-in in `agent_loop.py`; the default accepts "done" as is), "done" with no evidence is rejected and fed back; repeated false "done" ends in a distinct failure status instead of looping forever.
 - **Approval.** A gated tool is denied by default, the denial reaches the model as an instructive error, and the tool never ran.
-- **Errors.** Bad arguments return the schema and a hint, not a traceback.
+- **Errors.** Bad arguments return the schema and a hint, not a traceback, and error text is budgeted like any result because the schema can be large.
 - **Resume.** Kill the run after a tool call, resume from the log, and assert the tool did not run twice and the model saw the earlier result. Also test a log that ends with a tool call issued but never answered, and that the resumed model sees exactly the messages the live run would have sent.
 - **Budgets.** A huge tool result arrives truncated with an offset hint; paging through returns every line exactly once. A single line over the whole budget (minified JSON) is cut, and the hint says so.
 - **Cache stability.** Consecutive logged requests share their prefix; `scripts/cache_prefix_check.py` flags timestamps, tool reordering, and edited history.
@@ -41,10 +43,12 @@ Two rules learned the hard way:
 
 ## Property and fuzz tests worth having
 
-- Random tool-result sizes and contents never produce a context over budget.
+These are the skill's suggestions; `tests/test_scripts.py` has no property tests.
+
+- Random tool-result sizes and contents never produce a result over its token budget. (The sample loop caps each result, not the whole context; bound the whole context separately if you need it.)
 - Random interleavings of crash points always resume to the same final event sequence, with side-effecting tools run at most once (use idempotency keys and check them).
 - Random tool-call argument mutations (missing fields, wrong types) always return an instructive error, never an exception that kills the loop.
 
 ## Testing changes to prompts and tool descriptions
 
-These are code changes with stochastic effects. Run the eval suite with several trials per task on both versions and compare with a paired interval (`scripts/reliability.py compare`), not a single run. Keep a changelog of prompt and description edits next to eval results so a later regression can be bisected.
+These are code changes with stochastic effects. Run the eval suite with several trials per task on both versions and compare with a paired interval (`scripts/reliability.py compare`), not a single run. A changelog of prompt and description edits kept next to eval results lets you bisect a later regression; this is the skill's suggestion. `compare` resamples tasks, not trials within a task, so give it several tasks.

@@ -6,10 +6,12 @@ Wrap any tool that can return large text or record lists. The wrapper:
      line longer than the whole budget is cut, and the hint says so,
   2. pages by line or record with an explicit offset,
   3. appends a visible, actionable hint so the agent knows it saw a slice and
-     how to get the rest: "[showing lines 1-200 of 1,483; call again with offset=200]".
+     how to get the rest. Example format (numbers are illustrative):
+     "[showing lines 1-200 of 1,483; call again with offset=200]".
 
-Truncation the agent can't see is worse than none: the model treats the slice
-as the whole and reports that later data "doesn't exist".
+Why the hint: a slice with no marker can be read as the whole result, and the model may
+then report that later data does not exist. This is the skill's reasoning; no measurement
+of hidden versus visible truncation was found.
 
 Usage
   python tool_budget.py FILE [--offset N] [--max-tokens N]

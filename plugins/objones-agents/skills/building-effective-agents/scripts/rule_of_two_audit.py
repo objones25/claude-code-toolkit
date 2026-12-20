@@ -26,7 +26,9 @@ A session holding A+B+C passes only if every C tool it holds is gated.
 `inputs_from` marks free-text flowing from another session; if that session
 held A, directly or inherited through any chain of free-text handoffs, this one
 inherits A unless "structured_handoff": true (fixed schema, no free text), which
-is the point of splitting.
+is the point of splitting. The script only reads the flag; it cannot check the schema, and
+a schema with string fields can still carry attacker-chosen text. Meta's post says a new
+session with a fresh context window can split A, B and C; fixed schemas are this skill's design.
 
 Usage
   python rule_of_two_audit.py manifest.json

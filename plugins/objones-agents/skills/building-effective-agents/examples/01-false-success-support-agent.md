@@ -8,7 +8,7 @@ Stop editing the prompt. This is a harness problem: nothing checks the claim aga
 
 ## Candidate causes
 
-All look identical from the user's side, and each needs a different fix (`verification.md`):
+All look identical from the user's side, and each needs a different fix (`verification.md`). They are candidates to test, not measured frequencies:
 
 1. The model narrated a call it never made.
 2. The call ran and failed inside a 200 response (GraphQL-style `errors` array), and the client only checked the status code.
@@ -30,13 +30,13 @@ empty_result       1   e.g. r5
 verified           1   e.g. r6
 ```
 
-The fixture has one run per bucket for demonstration. On real data, one bucket usually dominates, and that decides the fix.
+The fixture has one run per bucket for demonstration. On real data the split will differ from one agent to the next, so count your own failures and fix the biggest bucket first.
 
 ## Fixes by bucket
 
-- `never_called`: the final answer may only cite tool results. Give the agent a `finish` tool whose `evidence` field must list tool-call ids, and reject "done" whose evidence isn't a successful call (`scripts/agent_loop.py`, `evidence_exists`).
+- `never_called`: the final answer may only cite tool results. Give the agent a `finish` tool whose `evidence` field must list tool-call ids, and reject "done" whose evidence isn't a successful call (`scripts/agent_loop.py`: pass `verify=evidence_exists`, since the check is off by default).
 - `silent_failure`: parse response bodies and raise on error payloads before the model sees "success".
-- `wrong_id`: render ids from the API response into the reply template; never let the model compose them.
+- `wrong_id`: where you can, render ids from the API response into the reply template instead of letting the model write them (the skill's advice).
 - `partial_retry`: idempotency keys on create calls, then reconcile duplicates.
 - `empty_result`: a sanctioned `could_not_complete` outcome the harness treats as normal, so "not found" is an acceptable answer.
 

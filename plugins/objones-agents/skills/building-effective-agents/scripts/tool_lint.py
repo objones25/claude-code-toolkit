@@ -7,8 +7,11 @@ Accepts a JSON file holding a list of tool definitions in Anthropic
 
 Checks
   overlap        pairs of tools whose names or descriptions share most content words
-                 (the "would two engineers pick the same tool?" test, approximated)
-  boundary       overlapping tools whose descriptions never say when NOT to use them
+                 (a word-overlap proxy for the "would two engineers pick the same tool?" test; it
+                 misses synonyms and flags opposite actions that share wording)
+  boundary       overlapping tools whose descriptions match none of a fixed list of phrases
+                 for saying when NOT to use them (see BOUNDARY_RE); a description that says
+                 it in other words is flagged too
   thin-desc      descriptions under 15 words
   vague-param    parameter names like `id`, `user`, `data` that invite the wrong value
   write-unmarked tools whose names suggest side effects but carry no MCP annotations
@@ -37,7 +40,8 @@ as use used using call returns return get given into via when your you can will 
 VAGUE_PARAMS = {"id", "user", "data", "value", "input", "item", "obj", "object", "thing", "args", "info"}
 WRITE_WORDS = {"delete", "remove", "send", "create", "update", "write", "post", "drop",
                "pay", "refund", "transfer", "deploy", "merge", "publish", "execute", "run", "kill"}
-BOUNDARY_RE = re.compile(r"\b(do not use|don't use|not for|instead use|use .* instead|only when|only for)\b", re.I)
+BOUNDARY_RE = re.compile(r"\b(do not (?:use|call)|don['\u2019]t (?:use|call)|never use|not for|should not be used"
+                         r"|avoid (?:using|calling|this|it)|instead use|use .* instead|only when|only for)\b", re.I)
 
 
 @dataclass
