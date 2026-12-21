@@ -118,9 +118,10 @@ def check_handler(rep, where, event, group, handler, project_dir, plugin_root, s
             rep.add("ERROR", where, f"onFailure must be \"continue\" or \"block\", got {on_failure!r}")
         if event in hs.ONFAILURE_NO_EFFECT or is_async:
             rep.add("WARN", where, f"onFailure has no effect on {event if not is_async else 'async'} hooks")
-        if htype not in ("command", "http"):
-            rep.add("WARN", where, "onFailure is documented for command and http hooks only")
-        rep.add("INFO", where, "onFailure requires Claude Code v2.1.295 or later; check `claude --version`")
+        if htype not in ("command", "http", "mcp_tool"):
+            rep.add("WARN", where, "onFailure is documented for command, http and mcp_tool hooks only")
+        version = "v2.1.328" if htype == "mcp_tool" else "v2.1.295"
+        rep.add("INFO", where, f"onFailure requires Claude Code {version} or later on {htype} hooks; check `claude --version`")
     if handler.get("once") is not None:
         rep.add("WARN", where, "`once` is only honored in skill frontmatter; ignored in settings files")
     if is_async and event in (hs.EXIT2_BLOCKS | {"PermissionRequest"}):
@@ -164,7 +165,7 @@ def check_handler(rep, where, event, group, handler, project_dir, plugin_root, s
         if "${CLAUDE_PLUGIN_ROOT}" in str(path) or "${CLAUDE_PLUGIN_DATA}" in str(path):
             continue
         if not path.exists():
-            rep.add("ERROR", where, f"script not found: {path}. The hook errors on every run; whether that blocks depends on the launcher's exit code (python3 exits 2, sh exits 127, node exits 1)")
+            rep.add("ERROR", where, f"script not found: {path}. The hook errors on every run; whether that blocks depends on the launcher's exit code (a missing script run directly exits 127, python3 exits 2, node exits 1)")
             continue
         if needs_exec and not os.access(path, os.X_OK):
             rep.add("ERROR", where, f"script is not executable: {path} (chmod +x, or run it through an interpreter in exec form)")
@@ -182,10 +183,12 @@ def check_source(rep, where, event, handler, src):
     if event in {"PreToolUse", "UserPromptSubmit", "PermissionRequest"} and guard \
             and handler.get("onFailure") != "block" and not handler.get("async"):
         rep.add("WARN", where, "looks like a guard but fails open: if it crashes, can't start, or times out, the action goes ahead. Add \"onFailure\": \"block\"")
-    if exits_1 and event in hs.EXIT2_BLOCKS:
+    fails_on_any_exit = event in hs.ANY_NONZERO_FAILS or (
+        handler.get("onFailure") == "block" and event not in hs.ONFAILURE_NO_EFFECT and not handler.get("async"))
+    if exits_1 and event in hs.EXIT2_BLOCKS and not fails_on_any_exit:
         rep.add("WARN", where, "script exits 1 somewhere; exit 1 does NOT block (non-blocking error). Use exit 2 to block")
     if event == "PermissionRequest" and re.search(r"exit\s+2|exit\(2\)", src):
-        rep.add("WARN", where, "PermissionRequest ignores exit 2 and discards stderr; deny with hookSpecificOutput.decision.behavior = \"deny\"")
+        rep.add("WARN", where, "PermissionRequest ignores exit 2; deny with hookSpecificOutput.decision.behavior = \"deny\"")
     if event in {"Stop", "SubagentStop"} and re.search(r"exit\s+2|exit\(2\)|[\"']block\\?[\"']", src) \
             and "stop_hook_active" not in src:
         rep.add("WARN", where, "Stop hook can block but never reads stop_hook_active; it may loop until the 8-continuation cap")
@@ -266,7 +269,7 @@ def check_file(rep, path, project_dir):
             if close:
                 rep.add("ERROR", where, f"unknown event {event!r}; did you mean {close[0]!r}?")
             else:
-                rep.add("WARN", where, f"event {event!r} is not in this script's table, transcribed {hs.TRANSCRIBED}. "
+                rep.add("WARN", where, f"event {event!r} is not in this script's table, transcribed {hs.TRANSCRIBED} and last checked {hs.CHECKED}. "
                                        "Check the live reference with fetch_reference.py before treating it as a typo.")
             continue
         if gi is None:

@@ -1,6 +1,6 @@
 # Recipes
 
-Settings snippets for common project hooks. Each handler script is in `assets/templates/`; copy it into the project's `.claude/hooks/`, adapt the constants at the top, then merge the snippet into `.claude/settings.json`. Merge means: each event is one key inside the single top-level `"hooks"` object; don't replace an existing `"hooks"` block.
+Settings snippets for common project hooks. Each recipe's handler script is in `assets/templates/`, except `check_migration_target.py` in the last recipe, which is an illustrative example with no template; copy a template into the project's `.claude/hooks/`, adapt the constants at the top, then merge the snippet into `.claude/settings.json`. Merge means: each event is one key inside the single top-level `"hooks"` object; don't replace an existing `"hooks"` block.
 
 All handlers use exec form (`command` is the interpreter, `args` holds the script path), so the path needs no quoting, and since `python3` runs the script it doesn't need an execute bit. They need `python3` on PATH. Note that if the script path is wrong, `python3` exits 2, which blocks on PreToolUse; run `scripts/check_hooks.py` after copying.
 
