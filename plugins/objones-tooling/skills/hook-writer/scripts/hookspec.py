@@ -1,14 +1,17 @@
 """Event tables and matcher semantics shared by check_hooks.py and dry_run.py.
 
 Transcribed from the Claude Code hooks reference on 2026-10-25
-(https://code.claude.com/docs/en/hooks.md). If the reference adds events or
-changes these tables, update this file; fetch_reference.py --section
-"Exit code 2 behavior per event" and --section "Prompt-based hooks" are
-the sources.
+(https://code.claude.com/docs/en/hooks.md). On 2026-12-20 the tables were
+re-checked against a saved copy of that page (Claude Code 2.1.353) and
+extended with PreSkillShellCommand (added in 2.1.332) and Interrupt (added in
+2.1.335). If the reference adds events or changes these tables, update this
+file; fetch_reference.py --section "Exit code 2 behavior per event" and
+--section "Prompt-based hooks" are the sources.
 """
 import re
 
 TRANSCRIBED = "2026-10-25"
+CHECKED = "2026-12-20"
 
 EVENTS = [
     "SessionStart", "Setup", "UserPromptSubmit", "UserPromptExpansion", "PreToolUse",
@@ -18,9 +21,13 @@ EVENTS = [
     "InstructionsLoaded", "ConfigChange", "CwdChanged", "DirectoryAdded", "FileChanged",
     "WorktreeCreate", "WorktreeRemove", "PreCompact", "PostCompact", "PreModelSwitch",
     "PostModelSwitch", "Elicitation", "ElicitationResult", "SessionEnd",
+    "PreSkillShellCommand", "Interrupt",
 ]
 
-TOOL_EVENTS = {"PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionRequest", "PermissionDenied"}
+# Events whose input carries tool_name and that accept an `if` rule. PreSkillShellCommand
+# gets the tool that runs a skill's injected command (Bash or PowerShell).
+TOOL_EVENTS = {"PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionRequest", "PermissionDenied",
+               "PreSkillShellCommand"}
 
 NO_MATCHER = {
     "UserPromptSubmit", "PostToolBatch", "Stop", "TeammateIdle", "TaskCreated", "TaskCompleted",
@@ -36,7 +43,7 @@ MATCHER_FIELD.update({
     "StopFailure": "error", "InstructionsLoaded": "load_reason", "FileChanged": "file_path",
     "Elicitation": "mcp_server_name", "ElicitationResult": "mcp_server_name",
     "UserPromptExpansion": "command_name", "DirectoryAdded": "source",
-    "PreModelSwitch": "to_model", "PostModelSwitch": "to_model",
+    "PreModelSwitch": "to_model", "PostModelSwitch": "to_model", "Interrupt": "source",
 })
 
 ALL_TYPES = {"command", "http", "mcp_tool", "prompt", "agent"}
@@ -60,15 +67,35 @@ def allowed_types(event):
 EXIT2_BLOCKS = {
     "PreToolUse", "UserPromptSubmit", "UserPromptExpansion", "Stop", "SubagentStop", "TeammateIdle",
     "TaskCreated", "TaskCompleted", "ConfigChange", "PostToolBatch", "PreCompact", "PreModelSwitch",
-    "Elicitation", "ElicitationResult", "WorktreeCreate", "WorktreeRemove",
+    "Elicitation", "ElicitationResult", "WorktreeCreate", "WorktreeRemove", "PreSkillShellCommand",
 }
 EXIT2_FEEDBACK_ONLY = {"PostToolUse", "PostToolUseFailure"}  # stderr shown to Claude, nothing blocked
 EXIT2_USER_ONLY = {"SubagentStart", "SessionStart", "SessionEnd", "CwdChanged", "FileChanged", "PostCompact", "PostModelSwitch"}
 EXIT2_IGNORED = {"PermissionRequest", "StopFailure", "PermissionDenied", "Notification", "Setup",
-                 "InstructionsLoaded", "MessageDisplay", "DirectoryAdded"}
+                 "InstructionsLoaded", "MessageDisplay", "DirectoryAdded", "Interrupt"}
 
 # Plain-text stdout on exit 0 is added to Claude's context only on these.
 PLAIN_STDOUT_TO_CONTEXT = {"UserPromptSubmit", "UserPromptExpansion", "SessionStart", "PostModelSwitch"}
+
+# Plain-text stdout on exit 0 that goes somewhere other than the debug log or Claude's context.
+PLAIN_STDOUT_SPECIAL = {
+    "PreCompact": "instructions for the compaction summary",
+    "WorktreeCreate": "read as the worktree path",
+}
+
+# Exit 2 on a blocking event: who sees stderr. Events not listed here give it to Claude.
+EXIT2_STDERR_TO = {
+    "PreModelSwitch": "the user", "PreCompact": "the user", "UserPromptExpansion": "the user",
+    "UserPromptSubmit": "the user", "ConfigChange": "nobody", "Elicitation": "nobody",
+    "ElicitationResult": "nobody",
+}
+
+# Any non-zero exit code, not only 2, makes these fail.
+ANY_NONZERO_FAILS = {"WorktreeCreate", "WorktreeRemove"}
+
+# Exit 2 with blank stdout and a missing-file message on stderr is a non-blocking error here.
+# UserPromptSubmit counts only for a plugin's hook.
+MISSING_SCRIPT_EXIT2_NONBLOCKING = {"Stop", "SubagentStop", "TaskCompleted", "TeammateIdle"}
 
 # onFailure is ignored on these (and on async hooks).
 ONFAILURE_NO_EFFECT = {"Stop", "SubagentStop", "TaskCompleted", "TeammateIdle"}
@@ -77,7 +104,7 @@ ONFAILURE_NO_EFFECT = {"Stop", "SubagentStop", "TaskCompleted", "TeammateIdle"}
 TOP_LEVEL_DECISION = {
     "UserPromptSubmit", "UserPromptExpansion", "PostToolUse", "PostToolUseFailure", "PostToolBatch",
     "Stop", "SubagentStop", "ConfigChange", "PreCompact", "TaskCreated", "PreModelSwitch",
-    "Elicitation", "ElicitationResult",
+    "Elicitation", "ElicitationResult", "TeammateIdle", "TaskCompleted", "PreSkillShellCommand",
 }
 
 UNIVERSAL_KEYS = {"continue", "stopReason", "suppressOutput", "systemMessage", "terminalSequence"}
@@ -93,7 +120,7 @@ def default_timeout(event, handler_type):
         return 30
     if handler_type == "agent":
         return 60
-    if event in {"UserPromptSubmit", "PreModelSwitch", "PostModelSwitch"}:
+    if event in {"UserPromptSubmit", "Interrupt", "PreModelSwitch", "PostModelSwitch"}:
         return 30
     if event == "MessageDisplay":
         return 10

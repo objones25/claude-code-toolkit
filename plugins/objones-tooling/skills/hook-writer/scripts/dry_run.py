@@ -84,6 +84,8 @@ def build_input(args, project_dir):
         ev.update(stop_hook_active=False, last_assistant_message="Done.", background_tasks=[], session_crons=[])
     elif args.event == "SessionStart":
         ev["source"] = args.source or "startup"
+    elif args.event == "Interrupt":
+        ev.update(source=args.source or "user", reason="stop", via="terminal")
     elif args.event == "SessionEnd":
         ev["reason"] = args.source or "other"
     elif args.event in ("PreCompact", "PostCompact"):
@@ -247,6 +249,9 @@ def json_verdict(event, obj, notes):
     """Return a decision tag and a description for a parsed JSON output."""
     unknown = set(obj) - hs.UNIVERSAL_KEYS - {"decision", "reason", "hookSpecificOutput"}
     misplaced = unknown & hs.HSO_ONLY_KEYS
+    if event in ("CwdChanged", "FileChanged"):
+        # The reference says these hooks "can return watchPaths" without saying where it nests.
+        misplaced -= {"watchPaths"}
     if misplaced:
         notes.append(f"{sorted(misplaced)} at top level are IGNORED; they belong inside hookSpecificOutput")
     if unknown - misplaced:
@@ -265,6 +270,15 @@ def json_verdict(event, obj, notes):
     if obj.get("continue") is False:
         return "stop", f"Claude stops entirely (continue: false). User sees: {obj.get('stopReason', '')}"
 
+    if event == "PreSkillShellCommand":
+        # Same format as PreToolUse, but the hook can only block: ask, defer and deny all block.
+        decision = hso.get("permissionDecision")
+        if decision is None and obj.get("decision") == "block":
+            decision = "deny"
+        reason = hso.get("permissionDecisionReason") or obj.get("reason") or ""
+        if decision in ("deny", "ask", "defer"):
+            return "deny", f"command blocked; the skill loads without its output. Claude reads: {first_line(reason)}"
+        return "none", "command runs (this hook can only block)"
     if event == "PreToolUse":
         decision = hso.get("permissionDecision")
         if decision is None and obj.get("decision") in ("approve", "block"):
@@ -304,7 +318,7 @@ def json_verdict(event, obj, notes):
     return "none", "no blocking decision"
 
 
-def interpret(event, handler, res):
+def interpret(event, handler, res, plugin=False):
     notes = []
     on_fail_block = (handler.get("onFailure") == "block" and event not in hs.ONFAILURE_NO_EFFECT
                      and not handler.get("async") and not handler.get("asyncRewake"))
@@ -331,22 +345,24 @@ def interpret(event, handler, res):
     if handler.get("async"):
         notes.append("async: Claude Code doesn't wait; decision fields are ignored and additionalContext/systemMessage arrive next turn")
 
-    if rc == 2 and kind == "empty" and event in ("Stop", "SubagentStop", "TaskCompleted") \
-            and "No such file" in res["err"]:
-        return "none", "exit 2 with a missing-file error on Stop/SubagentStop/TaskCompleted: treated as a NON-BLOCKING ERROR", notes
+    err_lower = res["err"].lower()
+    missing_script_event = event in hs.MISSING_SCRIPT_EXIT2_NONBLOCKING or (event == "UserPromptSubmit" and plugin)
+    if rc == 2 and kind == "empty" and missing_script_event and ("no such file" in err_lower or "can't open" in err_lower):
+        return "none", f"exit 2 with a missing-file error on {event}: treated as a NON-BLOCKING ERROR (assumed missing script)", notes
     if rc == 2:
         reason = first_line(res["err"])
-        if "can't open file" in res["err"] or "No such file" in res["err"]:
+        if "can't open" in err_lower or "no such file" in err_lower:
             notes.append("this exit 2 looks like the interpreter failing to find the script, not a deliberate block")
         if kind == "json":
             json_verdict(event, obj, notes)
             notes.append("exit 2 with JSON: still blocks; JSON can't override the block")
         if event == "PermissionRequest":
-            return "none", "exit 2 is IGNORED on PermissionRequest and stderr is discarded; use decision.behavior", notes
+            return "none", "exit 2 is IGNORED on PermissionRequest; use decision.behavior", notes
         if exit2_effect == "block":
             if event in ("Stop", "SubagentStop", "TeammateIdle", "TaskCompleted"):
-                return "block", f"exit 2: Claude keeps working instead of stopping. It reads stderr: {reason}", notes
-            return "block" if event != "PreToolUse" else "deny", f"BLOCKED by exit 2. Reason from stderr: {reason}", notes
+                return "block", f"exit 2: Claude keeps working instead of stopping. stderr goes to Claude: {reason}", notes
+            to = hs.EXIT2_STDERR_TO.get(event, "Claude")
+            return "block" if event != "PreToolUse" else "deny", f"BLOCKED by exit 2. stderr goes to {to}: {reason}", notes
         if exit2_effect == "feedback":
             return "feedback", f"stderr shown to Claude, but the tool already ran: {reason}", notes
         if event in hs.EXIT2_USER_ONLY:
@@ -364,6 +380,8 @@ def interpret(event, handler, res):
         if kind == "text":
             if event in hs.PLAIN_STDOUT_TO_CONTEXT:
                 return "context", f"plain stdout added to Claude's context ({len(res['out'].strip())} chars)", notes
+            if event in hs.PLAIN_STDOUT_SPECIAL:
+                return "context", f"plain stdout is {hs.PLAIN_STDOUT_SPECIAL[event]} ({len(res['out'].strip())} chars)", notes
             if res["out"].lstrip().startswith("{") or "{" in res["out"]:
                 notes.append("stdout has text around the JSON, so Claude Code treats it as plain text and ignores the fields (shell profile echo?)")
             return "none", "plain stdout goes to the debug log only; no decision", notes
@@ -372,9 +390,12 @@ def interpret(event, handler, res):
     if kind == "json" and not on_fail_block:
         tag, desc = json_verdict(event, obj, notes)
         return tag, f"exit {rc} ignored because stdout is valid JSON; {desc}", notes
-    tag, desc = failure(f"exit {rc}" + (f", stderr: {first_line(res['err'])}" if res["err"].strip() else ""))
-    if rc == 1:
-        notes.append("exit 1 never blocks; use exit 2 for a policy hook")
+    detail = f"exit {rc}" + (f", stderr: {first_line(res['err'])}" if res["err"].strip() else "")
+    if event in hs.ANY_NONZERO_FAILS:
+        return "block", f"{detail}; any non-zero exit makes {event} fail", notes
+    tag, desc = failure(detail)
+    if rc == 1 and not on_fail_block:
+        notes.append("exit 1 does not block here; use exit 2 for a policy hook (or set onFailure \"block\")")
     return tag, desc, notes
 
 
@@ -441,7 +462,7 @@ def main():
             not_run = True
             continue
         res = run_handler(handler, ev, project_dir)
-        tag, desc, notes = interpret(args.event, handler, res)
+        tag, desc, notes = interpret(args.event, handler, res, plugin=Path(source).name == "hooks.json")
         if args.event in ("Stop", "SubagentStop") and tag == "block":
             if ev.get("stop_hook_active"):
                 notes.append("still blocks with stop_hook_active=true: this loops until the 8-continuation cap")
