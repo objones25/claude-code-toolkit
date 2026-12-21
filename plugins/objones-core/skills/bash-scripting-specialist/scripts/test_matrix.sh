@@ -12,7 +12,7 @@
 # should be given relative to it. The images are Alpine with BusyBox tools, so GNU-only
 # flags fail there just as BSD tools would on macOS; treat that as a portability signal.
 # Exit status: 0 every run matched the first (exit code and output), 1 a run differed,
-# 2 usage error.
+# 2 usage error, or docker is missing or not running, so nothing was run.
 
 set -Eeuo pipefail
 shopt -s inherit_errexit 2>/dev/null || true
@@ -110,7 +110,7 @@ main() {
       || usage_error "docker not found; install it or pass --bash PATH for local bash binaries"
     if ! docker info >/dev/null 2>&1; then
       printf '%s: docker is installed but its daemon is not reachable; start it or use --bash PATH\n' "$SCRIPT_NAME" >&2
-      return 1
+      return 2
     fi
     for v in $versions; do
       run_one "bash:$v (docker)" docker run --rm -v "$PWD:/work" -w /work "bash:$v" bash "${cmd[@]}"

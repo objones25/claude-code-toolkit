@@ -16,10 +16,10 @@ reading alone.
    - where it runs: macOS (stock `/bin/bash` is 3.2.57), which Linux, containers (Alpine
      has no bash by default), cron/CI (minimal PATH, no terminal);
    - the oldest bash version it must support (`references/portability.md` has the table);
-   - whether it needs to be bash at all. Past ~100 lines of real logic, or when it needs
-     JSON, nested data, floating point, or unit-testable internals, say that Python fits
-     better (Google Shell Style Guide's threshold) and write bash only if the user still
-     wants it.
+   - whether it needs to be bash at all. Past ~100 lines or with complicated control flow
+     (Google Shell Style Guide's threshold), or when it needs JSON, nested data, floating
+     point, or unit-testable internals (this skill's own criteria), say that Python fits
+     better and write bash only if the user still wants it.
    Done when the target version and platforms are written in the script header and in a
    `# bash-target: X.Y` line.
 2. **Start from `assets/template.sh`.** It has the strict-mode header, logging to stderr,
@@ -108,7 +108,8 @@ exact fix.
 ## Gotchas confirmed by testing
 
 Tested October 2026 (machine not recorded) on bash 3.2.57, 4.3.30, 4.4.18, 5.2.21 and 5.3.20 (built from GNU
-sources), ShellCheck 0.11.0, shfmt 3.14.1, bats 1.13.0 and 1.14.0, zsh 5.9. Rerun 2026-11-03 on macOS arm64: only `scripts/tests` (24 passed); `test_matrix.sh` and bats were not rerun.
+sources), ShellCheck 0.11.0, shfmt 3.14.1, bats 1.13.0 and 1.14.0, zsh 5.9. Rerun 2026-11-03 on macOS arm64: only `scripts/tests` (24 passed); `test_matrix.sh` and bats were not rerun. The 2026-12-21 audit
+reran part of this on other bash builds; `AUDIT.md` says which.
 
 - `set -e` without `-E`: an ERR trap prints nothing for a failure inside a function; the
   script just exits.
@@ -153,6 +154,6 @@ sources), ShellCheck 0.11.0, shfmt 3.14.1, bats 1.13.0 and 1.14.0, zsh 5.9. Reru
 - `references/tooling.md`: ShellCheck config and codes, shfmt, bats, debugging with PS4.
 - `references/review-checklist.md`: ordered checklist for reviewing a script.
 
-Versions and distro facts were current on 2026-10-22 (latest bash 5.3 with patches
-through 5.3.20; ShellCheck 0.11.0; shfmt 3.14.1; bats-core 1.14.0). Check for newer
+Tool versions were current on 2026-12-21 (latest bash 5.3 with patches through 5.3.20;
+ShellCheck 0.12.0; shfmt 3.15.0; bats-core 1.14.0). Check for newer
 releases before stating them as current.

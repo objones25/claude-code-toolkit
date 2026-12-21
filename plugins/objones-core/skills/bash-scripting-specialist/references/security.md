@@ -25,9 +25,9 @@ Validate computed names before using them, even with `printf -v` or namerefs:
 **Arithmetic.** Every arithmetic context evaluates variable *values* as expressions, and
 an array subscript inside that expression runs command substitutions. Contexts:
 `$(( ))`, `(( ))`, `let`, array indexes, `${v:offset:len}`, `declare -i` assignments, and
-both sides of `[[ ... -eq/-ne/-lt/-le/-gt/-ge ... ]]` (Vidar Holen, "Security
-implications of arithmetic expansion in bash", 2018; NCC Group, 2020). Quoting does not
-help. *Tested on 3.2 through 5.3 (October 2026, machine not recorded):*
+both sides of `[[ ... -eq/-ne/-lt/-le/-gt/-ge ... ]]` (Vidar Holen, "Bash's
+white collar eval: [[ $var -eq 42 ]] runs arbitrary code too", 2018; NCC Group, 2020).
+Quoting does not help. *Tested on 3.2 through 5.3 (October 2026, machine not recorded):*
 
 ```bash
 x='a[$(echo INJECTED >&2)]'
@@ -51,12 +51,16 @@ that the remote shell parses again, so spaces and metacharacters are reinterpret
 (BashFAQ/096). Quote each argument for the remote side:
 
 ```bash
-ssh host "printf '%s\n' ${*@Q}"           # bash 4.4+, remote login shell must be bash
-printf -v q ' %q' "$@"; ssh host "cmd$q"  # bash 3.1+, same remote-bash caveat
+ssh host "printf '%s\n' ${*@Q}"           # bash 4.4+ on this side
+printf -v q ' %q' "$@"; ssh host "cmd$q"  # bash 3.1+ on this side
 ssh host 'bash -s' <<'EOF'                # or send a fixed script on stdin
 ...
 EOF
 ```
+
+Both quoted forms write control characters (tab, newline) as `$'...'`. bash and zsh read
+that back correctly as the remote login shell; dash does not, so with a plain `sh` on the
+other side use them only for arguments without control characters.
 
 With `find -exec` or `sh -c`, pass data as arguments, never inside the code string:
 `sh -c 'for f; do grep -q x "$f"; done' _ {} +`.

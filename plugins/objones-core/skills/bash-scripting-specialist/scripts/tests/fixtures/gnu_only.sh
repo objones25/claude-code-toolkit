@@ -15,3 +15,6 @@ sed -i '' 's/a/b/' "$f" # expect: B204
 find . -print0 | xargs -0 -r ls
 sort -V "$f"
 getopt -o ab: --long alpha -- "$@" # expect: B204
+find . -print0 | xargs -0 --no-run-if-empty ls # expect: B204
+base64 -w 0 "$f" # expect: B204
+flock /tmp/x.lock true # expect: B204

@@ -169,8 +169,8 @@ while ((running > 0)); do
 done
 ```
 
-For many small independent commands, `xargs -0 -P 4 -n 1 cmd` is simpler; it exits 123
-if any invocation failed. Output from parallel jobs interleaves; write each job's output
+For many small independent commands, `xargs -0 -P 4 -n 1 cmd` is simpler; if any
+invocation failed it exits non-zero (123 with GNU xargs, 1 on macOS). Output from parallel jobs interleaves; write each job's output
 to its own file in the temp directory if order matters.
 
 ## Locking (one instance at a time)
