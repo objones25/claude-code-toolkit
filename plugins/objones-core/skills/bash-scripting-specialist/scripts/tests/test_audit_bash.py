@@ -13,11 +13,13 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIXTURES = os.path.join(HERE, "fixtures")
 SCRIPT = os.path.join(HERE, "..", "audit_bash.py")
+TEST_MATRIX = os.path.join(HERE, "..", "test_matrix.sh")
 ASSETS = os.path.join(HERE, "..", "..", "assets")
 sys.path.insert(0, os.path.join(HERE, ".."))
 
@@ -157,6 +159,62 @@ class CliTests(unittest.TestCase):
         r = self.run_cli("--json", os.path.join(FIXTURES, "security.sh"))
         data = json.loads(r.stdout)
         self.assertTrue(all({"path", "line", "rule", "message", "severity"} <= d.keys() for d in data))
+
+
+class GnuOnlyMessageTests(unittest.TestCase):
+    """Messages the 2026-12-21 audit found out of date or wrong."""
+
+    def message(self, command: str) -> str:
+        src = SuppressionTests.HEAD + command + "\n"
+        (finding,) = [f for f in audit_bash.audit("x.sh", src, (4, 4), "any") if f.rule == "B204"]
+        return finding.message
+
+    def test_xargs_long_option_names_first_macos_that_has_it(self):
+        message = self.message("xargs --no-run-if-empty ls")
+        self.assertIn("macOS 14", message)
+        self.assertNotIn("GNU-only", message)
+
+    def test_base64_wrap_names_first_macos_that_has_it(self):
+        message = self.message("base64 -w 0 f")
+        self.assertIn("macOS 15", message)
+        self.assertNotIn("GNU-only", message)
+
+    def test_flock_is_not_called_util_linux_only(self):
+        message = self.message("flock f true")
+        self.assertNotIn("util-linux only", message)
+        self.assertIn("brew install flock", message)
+
+
+class TestMatrixExitCodeTests(unittest.TestCase):
+    """Exit 1 means a run differed, so a run that never happened must not return it."""
+
+    def run_with_docker(self, docker_body: str | None):
+        with tempfile.TemporaryDirectory() as folder:
+            script = os.path.join(folder, "s.sh")
+            with open(script, "w", encoding="utf-8") as fh:
+                fh.write("echo hi\n")
+            if docker_body is not None:
+                docker = os.path.join(folder, "docker")
+                with open(docker, "w", encoding="utf-8") as fh:
+                    fh.write("#!/bin/sh\n" + docker_body)
+                os.chmod(docker, 0o755)
+            env = {**os.environ, "PATH": f"{folder}:/usr/bin:/bin"}
+            return subprocess.run(["/bin/bash", os.path.abspath(TEST_MATRIX), "--", script],
+                                  capture_output=True, text=True, env=env, timeout=30)
+
+    def test_unreachable_docker_daemon_exits_2(self):
+        result = self.run_with_docker("exit 1\n")
+        self.assertIn("daemon is not reachable", result.stderr)
+        self.assertEqual(result.returncode, 2)
+
+    def test_differing_runs_exit_1(self):
+        # The fake docker prints its arguments, which include the image name.
+        result = self.run_with_docker('[ "$1" = info ] || echo "$@"\n')
+        self.assertEqual(result.returncode, 1, result.stderr)
+
+    def test_help_documents_the_case(self):
+        result = subprocess.run(["/bin/bash", TEST_MATRIX, "--help"], capture_output=True, text=True, timeout=30)
+        self.assertRegex(result.stdout, r"2 usage error, or docker is missing or not running")
 
 
 if __name__ == "__main__":

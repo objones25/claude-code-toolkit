@@ -1,9 +1,10 @@
 # Tooling: ShellCheck, shfmt, bats, debugging
 
-Versions current on 2026-10-22: ShellCheck 0.11.0 (2025-08-03), shfmt 3.14.1
-(2026-09-06), bats-core 1.14.0 (2026-07-21; npm's `bats` package is still 1.13.0),
-kcov v43. Sources: each project's CHANGELOG and the Homebrew formula API. Check for
-newer releases before pinning versions in CI.
+Versions current on 2026-12-21: ShellCheck 0.12.0 (2026-12-02), shfmt 3.15.0
+(2026-12-01), bats-core 1.14.0 (2026-07-21; npm's `bats` package is still 1.13.0),
+kcov v44 (2026-12-10). Sources: each project's changelog or GitHub releases, and the npm
+registry. What this page says it tested ran on ShellCheck 0.11.0 and shfmt 3.14.1. Check
+for newer releases before pinning versions in CI.
 
 `scripts/check.sh FILE...` runs `bash -n`, ShellCheck, shfmt and the audit in one go and
 skips (and says so) whatever is not installed.
@@ -108,8 +109,9 @@ run -2 --separate-stderr "$SCRIPT" --bogus   # assert exit 2, keep stderr in $st
 - To unit-test functions, source the script *in a child bash*:
   `run bash -c 'source "$1"; my_func arg' _ "$SCRIPT"`. Sourcing directly into the test
   shell imports the script's `set -e` and traps, and its function names can shadow bats
-  helpers. *Tested:* a template function named `run` replaced bats' `run` and silently
-  aborted the suite, which is why the template calls it `run_cmd`. This works only if
+  helpers. *Tested:* a template function named `run` replaced bats' `run`, and the
+  test that sourced it vanished from the results with only a warning that fewer tests ran
+  than expected, which is why the template calls it `run_cmd`. This works only if
   the script guards its entry point with `if [[ ${BASH_SOURCE[0]} == "$0" ]]; then main "$@"; fi`.
 - bats 1.14.0 breaking changes: `run` no longer suppresses a `set -e` that is already in
   effect inside the called code (for example a function that runs `set -e`, or one from a

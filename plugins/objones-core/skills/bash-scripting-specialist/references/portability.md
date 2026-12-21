@@ -127,7 +127,8 @@ running the replacement through quote removal (COMPAT file, item 52). Audit rule
 ## GNU vs BSD (macOS) commands
 
 macOS behavior read from Apple's source (text_cmds, shell_cmds, file_cmds, tagged
-2026-04-17); GNU from the man7.org/gnu.org pages; BusyBox tested on Alpine 3.24.3.
+2026-04-17); GNU from the man7.org/gnu.org pages; BusyBox tested on Alpine 3.24.3
+(October 2026; not rerun on later releases).
 
 | Need | GNU (Linux) | macOS | Portable choice |
 |---|---|---|---|

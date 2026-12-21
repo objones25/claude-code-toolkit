@@ -159,17 +159,17 @@ GNU_ONLY: list[tuple[str, str]] = [
     (r"\bdate\b[^|;]*\s(?:-d\b|--date\b)", "date -d is GNU-only (BSD: date -j -f FMT STR). Prefer printf '%(...)T' (bash 4.2+) for now, or EPOCHSECONDS (5.0+)."),
     (r"\bstat\s+(?:-\w+\s+)*-c\b|\bstat\s+--format", "stat -c is GNU-only (BSD: stat -f with different format letters)."),
     (r"\bgrep\s+(?:-\w+\s+)*-\w*P", "grep -P (PCRE) is GNU-only; use grep -E."),
-    (r"\bxargs\b[^|;]*--no-run-if-empty", "xargs --no-run-if-empty is GNU-only (macOS xargs accepts the short -r and skips empty input by default)."),
+    (r"\bxargs\b[^|;]*--no-run-if-empty", "xargs --no-run-if-empty needs macOS 14 or later; use the short -r, which older macOS accepts too (macOS xargs skips empty input anyway)."),
     (r"\bfind\b[^|;]*\s-printf\b", "find -printf is GNU-only; use -exec printf or stat."),
     (r"(?:^|[;&|(]\s*|\bthen\s+|\bdo\s+)timeout\s+", "timeout is not installed on macOS by default (Homebrew coreutils provides gtimeout)."),
-    (r"(?:^|[;&|(]\s*|\bthen\s+|\bdo\s+)flock\s+", "flock is util-linux only; macOS needs `brew install flock` or a mkdir lock."),
+    (r"(?:^|[;&|(]\s*|\bthen\s+|\bdo\s+)flock\s+", "flock is not installed on macOS; use a mkdir lock, or `brew install flock` (a separate implementation from util-linux)."),
     (r"\bgetopt\s+(?:-\w+\s+)*(?:-o|--options|-l|--long)\b", "enhanced getopt (-o/--long) is util-linux only; macOS getopt is the old BSD one. Parse with a while/case loop instead."),
     (r"\breadlink\s+(?:-\w+\s+)*-\w*[em]\b", "readlink -e/-m are GNU-only (macOS 12.3+ has only -f and -n); use `cd -P -- dir && pwd -P` for directories."),
     (r"\brealpath\s+(?:-\w+\s+)*-(?:[^q\s-]|-relative)", "realpath options other than -q are GNU-only (macOS realpath, on recent releases only, has just -q)."),
     (r"\bsed\s+(?:-[a-zA-Z]*\s+)*-i\s+(?:''|\"\")", "sed -i '' is the BSD form; GNU sed reads '' as the script. Portable: `sed -i.bak ... && rm file.bak`, or a temp file and mv."),
     (r"\b(?:cp|mv|ln|rm|mkdir)\s+[^|;]*--(?:parents|no-target-directory|target-directory|relative|verbose)\b", "long GNU coreutils options are not accepted by BSD tools."),
     (r"\bmktemp\s+(?:-\w+\s+)*-\w*t\b", "mktemp -t means different things in GNU (deprecated) and BSD; use `mktemp` or `mktemp -d \"${TMPDIR:-/tmp}/name.XXXXXX\"`."),
-    (r"\bbase64\s+(?:-\w+\s+)*-w\b", "base64 -w is GNU-only."),
+    (r"\bbase64\s+(?:-\w+\s+)*-w\b", "base64 -w needs macOS 15 or later; for one long line, pipe through `tr -d '\\n'` instead."),
 ]
 
 SECRET_FLAG = re.compile(

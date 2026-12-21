@@ -38,7 +38,10 @@ flag most of them, which is why `assets/shellcheckrc` enables both.
 
 ## Where `set -e` does not exit
 
-From the bash manual (The Set Builtin), all *tested*:
+All *tested*. The condition, list, `!`, function-body and pipeline rows are in the bash
+manual (The Set Builtin), and the `inherit_errexit` option is under The Shopt Builtin. The
+manual's list leaves out `echo "$(false)"`, `local x=$(false)` and `cmd <(failing)`;
+BashFAQ/105 and Jane Street's "When Bash Scripts Bite" describe those.
 
 | Construct | Why it does not exit | Fix |
 |---|---|---|
