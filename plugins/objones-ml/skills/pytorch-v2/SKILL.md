@@ -19,25 +19,25 @@ A smaller run or a stand-in reads like the real one. This holds for speed and me
 Done when each number has the command that produced it, that run finished, every difference from the requested model, data, metric and hyperparameters is stated beside the result, and what was not run is named.
 
 ### 2. The reported score comes from data that shaped nothing
-Split before anything is fitted or selected. Only the evaluation code reads validation labels, and test data is used once, after every choice is fixed.
-Do not use evaluation labels for training, tuning or calibration. A split whose score you report is evaluation data, so make choices on another one.
+Split before anything is fitted or selected. Make choices (early stopping, thresholds, calibration) on a validation split, and report from a test split that made none, used once after every choice is fixed.
+Do not use evaluation labels for training, tuning or calibration. Evaluation labels are those of the split kept for the report, so choosing on validation labels is allowed. If validation is the only held-out split, report its score and say that it chose the model.
 
-Done when you can name, for each fitted value and each choice, the split it came from, and none came from the reported one.
+Done when you can name the split behind each fitted value and each choice, and none is the reported split, except a choice made for lack of another split and reported as such.
 
 ### 3. Each parameter that should train is updated, from that step's gradients only
 A frozen layer or a leftover gradient still lets the loss fall, so show this before a long run with a new or changed training step.
 
-Done when `check_step.py` passes on the project's own step function and you have explained what it declared or left unchecked. Where it cannot run, a test of the real step shows the same.
+Done when `check_step.py` passes on the project's own step function, fed the same batch on every call, its stale-gradient check ran, and you have explained what it declared or left unchecked. Where it cannot run, a test of the real step shows the same.
 
 ### 4. A sample's output depends only on what it is allowed to see
-It stays the same whatever shares its batch, however it is padded, and whatever comes later in a sequence. Batched evaluation and generation break this without an error.
+It stays the same whatever shares its batch and, where the model takes sequences, however it is padded and whatever comes later. Batched evaluation and generation break this without an error.
 
-Done when `check_forward.py` passes on samples of unequal length, with `padded` for sequence models and `causal` for causal ones, and each declaration is one the design intends.
+Done when `check_forward.py` passes on different samples, of unequal length where the model takes sequences, with `padded` for sequence models and `causal` for causal ones, and each declaration is one the design intends.
 
 ### 5. Training code agrees with a slow, simple reference on uneven batches
 Right output shapes and a falling loss are smoke tests: wrong code passes both.
 
-Done when a test computes the loss or update one sample at a time without padding, matches the real code on unequal lengths and an uneven last accumulation window, and has failed with the bug it is meant to catch put in.
+Done when a test computes the loss or update one sample at a time without padding (a whole batch where the design mixes samples, such as batch norm in training or an in-batch contrastive loss), matches the real code on unequal lengths where the model takes sequences and on an uneven last window where the code accumulates, and has failed with the bug it is meant to catch put in.
 
 ### 6. Saved state comes back whole
 A partly loaded model runs with random weights. A checkpoint loads strictly, or the code asserts exactly which keys may be missing or extra, and a resumed run matches an uninterrupted one.
@@ -45,7 +45,7 @@ A partly loaded model runs with random weights. A checkpoint loads strictly, or 
 Done when a fresh model loaded from the file gives the same outputs and, where the code resumes, N steps equal k steps, save, load and N-k steps on a small model, with the device stated.
 
 ### 7. Errors stop the run, and a fix names the cause
-A skipped batch, a caught exception or a replaced NaN keeps the run going on wrong numbers.
+A skipped batch (beyond an occasional fp16 scaler overflow), a caught exception or a replaced NaN keeps the run going on wrong numbers.
 
 Done when a check failed before the fix and the same check passes after it, and you can name the line or operation at fault.
 

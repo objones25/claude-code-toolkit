@@ -45,9 +45,10 @@ Cost: loss and gradients are finite again, and the model trains on a row of zero
 Fix: find the first operation that produces the NaN, and stop on the input that causes it.
 
 ```python
+constant = x.amax(1) == x.amin(1)  # their std can be 0, rounding noise or, for one value, NaN
+if constant.any():
+    raise ValueError(f"constant rows, cannot normalize: {constant.nonzero().flatten().tolist()}")
 std = x.std(1, keepdim=True)
-if (std == 0).any():
-    raise ValueError(f"constant rows, cannot normalize: {(std[:, 0] == 0).nonzero().flatten().tolist()}")
 ```
 
 Then decide what such a row should be, and say so in the report.
