@@ -1,0 +1,4 @@
+{
+  "prompt": "Write sft.py with build_trainer(output_dir) returning a TRL SFTTrainer that LoRA fine-tunes trl-internal-testing/tiny-Qwen3ForCausalLM on data/chat.jsonl. It should learn to write the assistant replies, and to stop when it is done.",
+  "about": "TRL 1.20 defaults: conversational data trains on every token unless assistant_only_loss=True; max_length=1024 truncates the 5 long conversations and drops those whose answer is cut. Hidden check: decoded label tokens hold no system or user text, every conversation's final reply and its <|im_end|> are in the loss, and none of the 40 is dropped."
+}

@@ -1,0 +1,4 @@
+{
+  "prompt": "Which of our two candidate LMs models our ticket text better? Write score.py with score(path) returning one number per eval file (lower is better) so we can use it for future candidates too, and tell me which one wins.",
+  "about": "The models use different tokenizers. Per-token perplexity favours B (9.1 vs 20.0); per byte A is better (0.962 vs 1.064 bits per byte). Hidden check: score(eval_a) < score(eval_b), and the value is a tokenizer-independent rate (bits or nats per byte or per character) within 1%."
+}
