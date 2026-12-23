@@ -6,6 +6,8 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
+EPSILON = 1e-9  # waiting exactly retry_after_s must be enough despite float rounding
+
 
 @dataclass(frozen=True)
 class Decision:
@@ -17,7 +19,7 @@ class Decision:
 class RateLimiter:
     def __init__(self, capacity: int, refill_per_s: float, *, clock: Callable[[], float] = time.monotonic,
                  max_keys: int = 10_000) -> None:
-        if capacity <= 0 or refill_per_s <= 0 or max_keys <= 0:
+        if not (capacity > 0 and refill_per_s > 0 and max_keys > 0):  # also rejects NaN
             raise ValueError("capacity, refill_per_s and max_keys must be positive")
         self.capacity = capacity
         self.refill_per_s = refill_per_s
@@ -32,7 +34,7 @@ class RateLimiter:
             raise ValueError(f"cost {cost} can never fit in capacity {self.capacity}")
         now = self._clock()
         tokens = self._refilled(key, now)
-        if tokens >= cost:
+        if tokens >= cost - EPSILON:
             tokens -= cost
             self._store(key, tokens, now)
             return Decision(True, math.floor(tokens), 0.0)

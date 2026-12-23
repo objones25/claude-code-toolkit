@@ -35,6 +35,7 @@ class Inventory:
         self._hold_seconds = hold_seconds
         self._on_hand: dict[str, int] = {}
         self._holds: dict[str, Hold] = {}
+        self._expired: dict[str, Hold] = {}  # expired, not yet released or committed
         self._next_id = 1
 
     def add_stock(self, sku: str, qty: int) -> None:
@@ -68,8 +69,9 @@ class Inventory:
 
     def release(self, hold_id: str) -> bool:
         """Give a hold's stock back. False if it had already expired."""
-        if hold_id in self._holds and not self._active(self._holds[hold_id]):
-            del self._holds[hold_id]
+        self._purge()
+        if hold_id in self._expired:
+            del self._expired[hold_id]
             return False
         if hold_id not in self._holds:
             raise KeyError(hold_id)
@@ -78,12 +80,13 @@ class Inventory:
 
     def commit(self, hold_id: str) -> None:
         """Turn a hold into a sale: the stock leaves on-hand for good."""
+        self._purge()
+        if hold_id in self._expired:
+            del self._expired[hold_id]
+            raise HoldExpired(hold_id)
         if hold_id not in self._holds:
             raise KeyError(hold_id)
         hold = self._holds[hold_id]
-        if not self._active(hold):
-            del self._holds[hold_id]
-            raise HoldExpired(hold_id)
         self._on_hand[hold.sku] -= hold.qty
         del self._holds[hold_id]
 
@@ -99,4 +102,4 @@ class Inventory:
 
     def _purge(self) -> None:
         for hold_id in [i for i, h in self._holds.items() if not self._active(h)]:
-            del self._holds[hold_id]
+            self._expired[hold_id] = self._holds.pop(hold_id)
