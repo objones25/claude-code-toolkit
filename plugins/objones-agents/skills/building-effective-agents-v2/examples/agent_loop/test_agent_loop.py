@@ -6,7 +6,7 @@ model behaves, so do not copy them as an eval of an agent.
 
 import pytest
 
-from agent_loop import ModelError, OutcomeUnknown, Reply, Tool, run_agent
+from agent_loop import ModelError, OutcomeUnknown, Reply, Tool, ToolCall, call_tool, run_agent
 from fakes import (
     Bank,
     Raises,
@@ -393,3 +393,9 @@ def test_whole_number_is_accepted_where_a_float_is_declared():
 def test_float_parameter_still_refuses_what_is_not_a_number(value):
     result = one_call(lambda amount: "ok", params={"amount": float}, args={"amount": value})
     assert result.is_error and "takes" in result.content
+
+
+def test_number_too_large_for_float_is_an_error_result_and_not_a_crash():
+    tool = Tool("wait", "Wait.", {"seconds": float}, lambda seconds: "waited")
+    result = call_tool({"wait": tool}, ToolCall("1", "wait", {"seconds": 10**400}), {"wait": lambda a: True}, "r")
+    assert result.is_error and "too large" in result.content

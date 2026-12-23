@@ -48,7 +48,9 @@ class Tool:
     description: str
     params: dict[str, type]  # all required; the adapter builds the JSON schema
     run: Callable[..., str]  # says what it changed or found
-    writes: bool = False  # True: `run` also gets `key`, and must skip one it has applied
+    # True if it changes anything. `run` then also gets `key` and must do nothing for a key it has
+    # already applied: the loop promises the model that a repeat is safe.
+    writes: bool = False
 
 
 class ToolError(Exception):
@@ -110,12 +112,12 @@ def call_tool(tools: dict[str, Tool], call: ToolCall, allow: Rules, run_id: str)
     if not allowed(allow, call):
         return error(f"{call.name} is not allowed with these arguments. Do not retry it.")
 
-    # 5 and 5.0 must be one write
-    args = {k: float(v) if tool.params[k] is float else v for k, v in call.args.items()}
-    key = json.dumps([run_id, call.name, args], sort_keys=True)  # a repeat has a new call.id
     unknown = "Outcome unknown: the change may or may not have been made."
     look = "Check the state before calling it again."
     try:
+        args = {k: float(v) if tool.params[k] is float else v for k, v in call.args.items()}
+        # Not call.id: a repeat has a new one. `args`, because 5 and 5.0 are one write.
+        key = json.dumps([run_id, call.name, args], sort_keys=True)
         if not isinstance(out := tool.run(**args, **({"key": key} if tool.writes else {})), str):
             raise TypeError(f"the tool returned {type(out).__name__}, not text")
         return ToolResult(call.id, out or f"{call.name} returned nothing.")
