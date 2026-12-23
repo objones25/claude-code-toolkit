@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TITLE</title>
+<!-- Fonts: load every family the look uses, the mono included. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=FONTS&display=swap" rel="stylesheet">
+<style>
+/* Look: choose these per page with the page-direction skill. Everything below them is layout. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f7f4ee,#161513);--card:light-dark(#fdfbf7,#1c1a18);--raised:light-dark(#efe9df,#262421);
+--ink:light-dark(#1f1b16,#efe9de);--ink2:light-dark(#5e554a,#aaa398);--mute:light-dark(#7b7266,#8a847a);
+--line:light-dark(rgba(31,27,22,.1),rgba(239,233,222,.09));--accent:light-dark(#b0502c,#e38a62);
+--text:"Instrument Sans",system-ui,sans-serif;--head:Newsreader,Georgia,serif;--mono:"JetBrains Mono",ui-monospace,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 var(--text);overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:0 32px}
+header{padding:64px 0 48px;border-bottom:1px solid var(--line)}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:64px;align-items:center}
+.kicker{font:400 13px/20px var(--mono);color:var(--mute);margin:0 0 16px}
+h1{font:500 clamp(40px,5.4vw,64px)/1.04 var(--head);letter-spacing:-.02em;margin:0 0 20px}
+.lede{font-size:18px;line-height:28px;color:var(--ink2);max-width:34rem;margin:0 0 32px}
+.moment{margin:0}
+.note{font-size:13px;line-height:20px;color:var(--mute);margin:24px 0 0;max-width:40rem}
+code{font:400 .9em var(--mono);background:var(--raised);padding:1px 6px;border-radius:4px}
+
+.read{display:grid;grid-template-columns:240px minmax(0,1fr);gap:64px;padding:48px 0 96px}
+nav{position:sticky;top:24px;align-self:start;display:flex;flex-direction:column;gap:2px}
+nav p{font-size:13px;color:var(--mute);margin:0 0 8px}
+nav a{display:grid;grid-template-columns:48px minmax(0,1fr);gap:8px;padding:6px 8px;border-radius:8px;color:var(--ink2);text-decoration:none;font-size:14px;line-height:20px;transition:background-color .15s cubic-bezier(.22,1,.36,1),color .15s}
+nav a span{font:400 12px/20px var(--mono);color:var(--mute)}
+nav a:hover,nav a:focus-visible,nav a.on{background:var(--raised);color:var(--ink);outline:none}
+nav a.on span{color:var(--accent)}
+main{max-width:680px}
+section{margin-bottom:56px}
+section h2{font:500 clamp(26px,2.6vw,32px)/1.15 var(--head);margin:0 0 24px;display:flex;flex-direction:column;gap:8px}
+section h2 span{font:400 13px/20px var(--mono);color:var(--accent)}
+main p{margin:0 0 20px;display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;font-size:17px;line-height:1.7}
+a.t{justify-self:start;margin-top:4px;font:400 12px/20px var(--mono);color:var(--mute);background:var(--raised);border-radius:4px;padding:0 6px;text-decoration:none;height:20px;transition:color .15s,background-color .15s}
+a.t:hover,a.t:focus-visible{color:var(--accent);outline:none}
+main p:target a.t{background:var(--accent);color:var(--card)}
+footer{border-top:1px solid var(--line);padding:24px 0 48px;font-size:13px;color:var(--mute)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+@media(max-width:960px){.hero{grid-template-columns:minmax(0,1fr);gap:40px}.read{grid-template-columns:minmax(0,1fr);gap:24px;padding-top:24px}
+nav{position:sticky;top:0;z-index:2;flex-direction:row;overflow-x:auto;background:var(--bg);margin:0 -32px;padding:8px 32px;border-bottom:1px solid var(--line)}
+nav p{display:none}nav a{flex:none;grid-template-columns:auto auto;align-items:center;min-height:40px}}
+@media(max-width:600px){.wrap{padding:0 16px}header{padding:40px 0 32px}nav{margin:0 -16px;padding:8px 16px}main p{grid-template-columns:minmax(0,1fr);gap:4px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+<div class="wrap hero">
+<div>
+<p class="kicker">KIND · SPEAKER OR CHANNEL · LENGTH</p>
+<h1>TITLE</h1>
+<p class="lede">LEDE: the talk's argument in one or two sentences.</p>
+<!-- Takeaways go here, if the page has them. -->
+</div>
+<figure class="moment" aria-label="MOMENT LABEL">
+<!-- The moment: built from the transcript's own material (see page-direction). -->
+</figure>
+</div>
+<div class="wrap"><p class="note">From captions, {{WORDS}} words. CORRECTIONS NOTE. SOURCE OF CHAPTERS.</p></div>
+</header>
+<div class="wrap read">
+<nav aria-label="Chapters"><p>Chapters</p>{{LINKS}}</nav>
+<main>{{BODY}}</main>
+</div>
+<footer><div class="wrap">FOOTER: whose talk or video this is. Each timestamp marks where its paragraph starts.</div></footer>
+<script>
+{
+  const links = [...document.querySelectorAll('nav a')];
+  const secs = links.map(a => document.querySelector(a.getAttribute('href')));
+  const spy = new IntersectionObserver(es => {
+    for (const e of es) if (e.isIntersecting) {
+      const i = secs.indexOf(e.target);
+      links.forEach((a, j) => a.classList.toggle('on', j === i));
+    }
+  }, { rootMargin: '-20% 0px -70% 0px' });
+  secs.forEach(s => s && spy.observe(s));
+}
+</script>
+</body>
+</html>
