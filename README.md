@@ -9,7 +9,7 @@ I tested some of them by giving agents the same tasks with and without the skill
 | [objones-core](#objones-core) | 8 Python engineering skills and 12 [rules](#rules) | about 1,100 tokens |
 | [objones-ml](#objones-ml) | 5 machine learning and scientific computing skills | about 650 tokens |
 | [objones-tooling](#objones-tooling) | 2 skills, for writing hooks and setting up projects | about 130 tokens |
-| [objones-agents](#objones-agents) | 1 skill for designing and debugging AI agents | about 120 tokens |
+| [objones-agents](#objones-agents) | 1 skill for designing and debugging AI agents | about 110 tokens |
 | [objones-research](#objones-research) | 1 skill for writing and checking research papers, a reviewer agent, and a [hook](#hooks) that lints paper edits | about 330 tokens |
 
 The token counts are estimates from `claude plugin details`, as of 2026-12-17. They cover the skill descriptions Claude always sees. A skill's full text loads only when it is used.
@@ -85,7 +85,7 @@ Claude picks a skill when your request matches its description. You can also cal
 
 | Skill | What it does |
 | --- | --- |
-| [building-effective-agents](plugins/objones-agents/skills/building-effective-agents/) | Diagnoses and designs LLM agents and their harnesses, routing each symptom to a starting reference, with mostly stdlib scripts and an A/B eval set. |
+| [building-effective-agents-v2](plugins/objones-agents/skills/building-effective-agents-v2/) | Holds LLM agents to seven standards, with a script that runs your agent against a fake model and injects faults, and tested examples of an agent loop and an agent eval. |
 
 ### objones-research
 
@@ -124,7 +124,7 @@ Rules are instructions Claude Code loads from `~/.claude/rules/`. Claude can mis
 | [shell](plugins/objones-core/rules/shell.md) | With matching files | Shell scripts |
 | [test-writing](plugins/objones-core/rules/test-writing.md) | With matching files | How to write a test that can fail |
 
-They are my preferences, so read them before you use them. Some lines assume my setup: `workflow.md` refers to the superpowers plugin, and `agents.md` to the `building-effective-agents` skill.
+They are my preferences, so read them before you use them. Some lines assume my setup: `workflow.md` refers to the superpowers plugin, and `agents.md` to the `building-effective-agents-v2` skill.
 
 `/objones-core:install-rules` lists which files are new, changed or identical. It never replaces a file you changed unless you name it, keeps a copy of any file it replaces, and never deletes a rule. Uninstalling the plugin leaves the rules in place.
 

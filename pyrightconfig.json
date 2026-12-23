@@ -5,7 +5,8 @@
     "plugins/objones-core/skills/async-expert",
     "archive/audit-skill",
     "plugins/objones-core/skills/bash-scripting-specialist",
-    "plugins/objones-agents/skills/building-effective-agents",
+    "archive/building-effective-agents",
+    "plugins/objones-agents/skills/building-effective-agents-v2",
     "plugins/objones-core/skills/design-patterns-expert",
     "archive/dockerfile-expert",
     "plugins/objones-core/skills/documentation-expert",
@@ -76,9 +77,17 @@
       "extraPaths": []
     },
     {
-      "root": "plugins/objones-agents/skills/building-effective-agents",
+      "root": "archive/building-effective-agents",
       "extraPaths": [
-        "plugins/objones-agents/skills/building-effective-agents/scripts"
+        "archive/building-effective-agents/scripts"
+      ]
+    },
+    {
+      "root": "plugins/objones-agents/skills/building-effective-agents-v2",
+      "extraPaths": [
+        "plugins/objones-agents/skills/building-effective-agents-v2/scripts",
+        "plugins/objones-agents/skills/building-effective-agents-v2/examples/agent_loop",
+        "plugins/objones-agents/skills/building-effective-agents-v2/examples/agent_eval"
       ]
     },
     {
