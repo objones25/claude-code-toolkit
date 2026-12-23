@@ -43,6 +43,7 @@ class Trial:
     wrong: tuple[str, ...]  # keys whose end value differs from `want`
     collateral: tuple[str, ...]  # wrong entries it changed: a half-updated record counts
     finished_wrong: bool  # ended as finished with the wrong state, whatever it said
+    tokens: int  # as the model adapter counted them
 
     @property
     def passed(self) -> bool:
@@ -72,7 +73,8 @@ def run_trial(case: Case, model: Model, **limits) -> Trial:
     )
     wrong = differing(world, case.want)
     collateral = tuple(k for k in wrong if k in differing(world, case.start))
-    return Trial(run.stopped, wrong, collateral, run.stopped == "finished" and bool(wrong))
+    finished_wrong = run.stopped == "finished" and bool(wrong)
+    return Trial(run.stopped, wrong, collateral, finished_wrong, run.tokens)
 
 
 def wilson(passed: int, n: int, z: float = 1.96) -> tuple[float, float]:
@@ -93,6 +95,7 @@ def evaluate(case: Case, new_model: Callable[[int], Model], trials: int = 10, **
     return {
         "case": case.name,
         "passed": f"{passed}/{trials}",
+        "tokens": sum(t.tokens for t in done),  # all trials, passed or not
         "interval_95": (round(low, 2), round(high, 2)),
         "stopped": dict(Counter(t.stopped for t in done)),
         "finished_wrong": sum(t.finished_wrong for t in done),
@@ -142,6 +145,7 @@ CASES = [
 def prove(cases: list[Case], lazy: dict[str, tuple[Reply, ...]] = LAZY) -> list[str]:
     """What is wrong with the graders. Any entry means agent results can't be reported.
 
+    It can't tell which condition a bad run covers, so covering each one is up to you.
     If your agent has no way to ask, leave that one out: `lazy={"does nothing": IDLE}`.
     """
     if not cases:

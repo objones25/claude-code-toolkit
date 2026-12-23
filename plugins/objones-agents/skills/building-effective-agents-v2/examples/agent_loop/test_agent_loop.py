@@ -69,8 +69,8 @@ def test_claim_without_action_is_sent_back_then_reported():
 
 
 def test_model_can_fix_a_rejected_claim():
-    out = run(Scripted(say("Done."), calls(cancel("O1")), say()))
-    assert out.succeeded
+    out = run(Scripted(say("Done."), calls(cancel("O1")), say("Now it is.")))
+    assert out.succeeded and out.text == "Now it is."
 
 
 @pytest.mark.parametrize("stop", ["truncated", "refused"])
@@ -345,3 +345,51 @@ def test_check_that_raises_keeps_the_run_and_is_not_success(model, limits, stopp
     assert run.problem == "could not check: ConnectionError: database is down"
     assert result_texts(run) == ["O1: processing -> cancelled"]
     assert [m["role"] for m in run.messages].count("user") == 1
+
+
+def one_call(run_fn, writes=False, params=None, args=None):
+    """The only result of a run that calls one tool once."""
+    tool = Tool("cancel_order", "d", params or {"order_id": str}, run_fn, writes=writes)
+    call = ("cancel_order", args or {"order_id": "O1"})
+    [result] = results(run_orders(Scripted(calls(call), say()), tools=[tool]))
+    return result
+
+
+def test_empty_result_says_that_the_tool_returned_nothing():
+    result = one_call(lambda order_id: "")
+    assert (result.content, result.is_error) == ("cancel_order returned nothing.", False)
+
+
+@pytest.mark.parametrize("value", [None, 3, ["O1"]])
+def test_result_that_is_not_text_is_a_bug_in_the_tool(value):
+    result = one_call(lambda order_id: value)
+    assert result.is_error and "TypeError" in result.content and "partly run" in result.content
+
+
+def test_writing_tool_that_returns_no_text_does_not_claim_nothing_changed():
+    result = one_call(lambda order_id, *, key: None, writes=True)
+    assert result.is_error and "may or may not have been made" in result.content
+    assert "Nothing" not in result.content and "nothing was" not in result.content
+
+
+def test_whole_number_is_accepted_where_a_float_is_declared():
+    seen = []
+
+    def record(amount, *, key):
+        seen.append((amount, key))
+        return "ok"
+
+    tool = Tool("cancel_order", "d", {"amount": float}, record, writes=True)
+    model = Scripted(
+        calls(("cancel_order", {"amount": 5}), ("cancel_order", {"amount": 5.0})), say()
+    )
+    run = run_orders(model, tools=[tool])
+    assert result_texts(run) == ["ok", "ok"]
+    assert [type(amount) for amount, _ in seen] == [float, float]
+    assert seen[0][1] == seen[1][1]  # 5 and 5.0 are one write, not two
+
+
+@pytest.mark.parametrize("value", [True, "5"])
+def test_float_parameter_still_refuses_what_is_not_a_number(value):
+    result = one_call(lambda amount: "ok", params={"amount": float}, args={"amount": value})
+    assert result.is_error and "takes" in result.content

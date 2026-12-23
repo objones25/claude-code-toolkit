@@ -1,13 +1,12 @@
 """A tool loop that reports why it stopped and, separately, whether the goal was met.
 
-Fits: one model working through tools toward an outcome that code can check. `Model` is the only
-provider-specific part: its adapter gives each request a timeout, retries transport errors and
-raises `ModelError` when it gives up. What `check` returns is shown to the model, so it must not be
-a hidden test or grader. The limits are placeholders, not tuned values.
+Fits: one model using tools toward an outcome that code can check. `Model` is the one provider-
+specific part: its adapter times out each request, retries transport errors, then raises
+`ModelError`. The model sees what `check` returns: no hidden grader there. Limits are placeholders.
 
-A write's key is made from `run_id`, tool name and arguments, so an identical write in the same or
-a resumed run is a repeat: setting A, B, then A drops the third. A write asked for with different
-arguments is a new write. The service must keep the key while a run may resume. Nothing is saved.
+A write's key is made from `run_id`, tool name and arguments, so the same write again, also in a
+resumed run, is a repeat: A, B, then A drops the third. Different arguments make a new write. The
+service must keep keys while a run may resume. Nothing is saved.
 """
 
 import json
@@ -49,9 +48,7 @@ class Tool:
     description: str
     params: dict[str, type]  # all required; the adapter builds the JSON schema
     run: Callable[..., str]  # says what it changed or found
-    # True if it changes anything. `run` is then also passed `key` and must do nothing for a
-    # key it has already applied: the loop promises the model that a repeat is safe.
-    writes: bool = False
+    writes: bool = False  # True: `run` also gets `key`, and must skip one it has applied
 
 
 class ToolError(Exception):
@@ -101,12 +98,11 @@ def call_tool(tools: dict[str, Tool], call: ToolCall, allow: Rules, run_id: str)
     def error(message: str) -> ToolResult:
         return ToolResult(call.id, message, is_error=True)
 
-    tool = tools.get(call.name)
-    if tool is None:
+    if (tool := tools.get(call.name)) is None:
         return error(f"No tool named {call.name!r}. Available: {', '.join(tools)}.")
     if set(call.args) != set(tool.params) or any(
-        # bool is a subclass of int, so True would pass as an amount of 1
-        not isinstance(call.args[k], t) or (isinstance(call.args[k], bool) and t is not bool)
+        not isinstance(call.args[k], (int, float) if t is float else t)
+        or (isinstance(call.args[k], bool) and t is not bool)  # True would pass as an amount of 1
         for k, t in tool.params.items()
     ):
         wanted = {k: t.__name__ for k, t in tool.params.items()}
@@ -114,11 +110,15 @@ def call_tool(tools: dict[str, Tool], call: ToolCall, allow: Rules, run_id: str)
     if not allowed(allow, call):
         return error(f"{call.name} is not allowed with these arguments. Do not retry it.")
 
-    key = json.dumps([run_id, call.name, call.args], sort_keys=True)  # a repeat has a new call.id
+    # 5 and 5.0 must be one write
+    args = {k: float(v) if tool.params[k] is float else v for k, v in call.args.items()}
+    key = json.dumps([run_id, call.name, args], sort_keys=True)  # a repeat has a new call.id
     unknown = "Outcome unknown: the change may or may not have been made."
     look = "Check the state before calling it again."
     try:
-        return ToolResult(call.id, tool.run(**call.args, **({"key": key} if tool.writes else {})))
+        if not isinstance(out := tool.run(**args, **({"key": key} if tool.writes else {})), str):
+            raise TypeError(f"the tool returned {type(out).__name__}, not text")
+        return ToolResult(call.id, out or f"{call.name} returned nothing.")
     except ToolError as exc:
         return error(str(exc))
     except OutcomeUnknown as exc:

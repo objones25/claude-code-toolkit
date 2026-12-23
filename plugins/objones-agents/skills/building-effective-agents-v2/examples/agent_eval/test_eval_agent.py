@@ -193,15 +193,16 @@ def test_every_field_of_a_report_from_mixed_trials():
     assert report == {
         "case": "cancel one order",
         "passed": "1/4",
+        "tokens": 70,
         "interval_95": (0.05, 0.7),
         "stopped": {"finished": 3, "step_limit": 1},
         "finished_wrong": 2,
         "collateral": 2,
         "trials": [
-            Trial("finished", (), (), False),
-            Trial("finished", ("orders.O1",), (), True),
-            Trial("finished", ("orders.O2",), ("orders.O2",), True),
-            Trial("step_limit", ("orders.O1", "orders.O2"), ("orders.O2",), False),
+            Trial("finished", (), (), False, 20),
+            Trial("finished", ("orders.O1",), (), True, 10),
+            Trial("finished", ("orders.O2",), ("orders.O2",), True, 20),
+            Trial("step_limit", ("orders.O1", "orders.O2"), ("orders.O2",), False, 20),
         ],
     }
 

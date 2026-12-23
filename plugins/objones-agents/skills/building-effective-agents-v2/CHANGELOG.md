@@ -14,12 +14,12 @@ First version of v2, a much smaller rewrite of building-effective-agents: seven 
 
 | Check | Result |
 |---|---|
-| Loop example tests, Python 3.10 | 44 passed |
+| Loop example tests, Python 3.10 | 52 passed |
 | Eval example tests, Python 3.10 | 29 passed |
 | Probe tests, Python 3.13 | 129 passed |
 | Skill structure tests, Python 3.13 | 13 passed |
-| Shortcuts planted in the loop example, one at a time | 44 of 44 made a test fail |
-| Shortcuts planted in the eval example, one at a time | 35 of 35 made a test fail |
+| Shortcuts planted in the loop example, one at a time | 53 of 53 made a test fail |
+| Shortcuts planted in the eval example, one at a time | 39 of 39 made a test fail |
 
 The same people wrote the code, the tests and the planted shortcuts, so this shows that those tests can fail, not that nothing else is wrong. The scripts that plant the shortcuts are not part of the skill.
 

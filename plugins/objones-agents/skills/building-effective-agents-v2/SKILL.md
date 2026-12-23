@@ -19,7 +19,7 @@ Done when: a check reads the files, records or calls made, and a scripted model 
 
 ### 2. Every run ends inside limits set in code and returns why it stopped
 Because a cut-off run otherwise looks like a finished one.
-Done when: finished, limit reached, cut-off reply and failed model call each give the caller a different status, and a tool call from a cut-off reply was not run.
+Done when: finished, limit reached, a cut-off reply that ends the run and a failed model call each give the caller a different status, and a tool call from a cut-off reply was not run.
 
 ### 3. A write that is repeated or resumed takes effect once, and an unknown outcome is reported as unknown
 Because a lost reply looks the same as a failed write.
@@ -61,7 +61,8 @@ python3 <skill folder>/scripts/probe_agent.py --tool NAME --args '{...}' --fail-
 - Confirm first that the agent takes its model address from the environment (the probe's `--help` says how). One that ignores it, or reads a key from a file, can reach the real service.
 - Exit 0 is a pass, 1 findings, 2 could not check. Exit 2 with a "Not checked" list is a normal, honest result, and a full run without `--tool` cannot exit 0.
 - Read every NOTE and the clean run's tool result printed at the end: where the request format has no error flag, wrong `--args` can still pass.
-- A pass is not proof. It can't check whether the task was done, what a real model would do, streaming, or history that a server holds.
+- A pass is not proof. It can't check whether the task was done, what a real model would do, streaming, history that a server holds, or whether a tool ran when the run then stopped without sending a result. A repeat detector passes as a turn limit.
+- A `stable_prefix` finding means earlier content changed between requests (lost cache hits, dropped content). Declare deliberate trimming with `--expect`; it is then fine.
 - `--expect CHECK=REASON` accepts a behavior the user chose on purpose, and prints the reason.
 
 ## Examples
