@@ -11,23 +11,17 @@ PLUGINS = REPO / "plugins"
 EXPECTED = {
     "objones-core": {
         "async-expert", "bash-scripting-specialist", "design-patterns-expert", "documentation-expert",
-        "install-rules", "negative-space-programming", "observability-expert", "pytest-expert", "scriptify",
+        "install-rules", "negative-space-programming", "observability-expert", "pytest-expert-v2", "scriptify",
     },
     "objones-ml": {
         "massively-parallel-rl", "pytorch", "robot-learning-expert", "scientific-computing",
         "transformer-architecture",
     },
-    "objones-tooling": {"audit-skill", "hook-writer", "setup", "skill-builder"},
+    "objones-tooling": {"hook-writer", "setup"},
     "objones-agents": {"building-effective-agents"},
     "objones-research": {"paper-writing"},
 }
 HOOKS = {
-    ("PreToolUse", "Bash", "hooks/bash_guard.py"),
-    ("PreToolUse", "Write|Edit|MultiEdit|Bash", "hooks/prose_guard.py"),
-    ("PreToolUse", "Edit|Write|Bash", "hooks/weakening_edit_guard.py"),
-    ("PostToolUse", "Edit|Write", "hooks/ruff_on_edit.py"),
-    ("Stop", None, "hooks/test_weakening_guard.py"),
-    ("Stop", None, "hooks/prose_guard.py"),
     ("SessionStart", None, "skills/scriptify/hooks/session_index.py"),
 }
 RESEARCH_HOOKS = {
@@ -100,22 +94,11 @@ def test_only_core_and_research_have_hooks():
     assert {p.parent.parent.name for p in PLUGINS.glob("*/hooks/hooks.json")} == {"objones-core", "objones-research"}
 
 
-def test_hook_scripts_exist_and_only_the_git_guard_blocks_on_failure():
+def test_core_hook_scripts_exist_and_never_block_on_failure():
     for _, _, hook in core_hooks():
         script = script_of(hook)
         assert (PLUGINS / "objones-core" / script).is_file(), script
-        assert hook["timeout"] > 0
-        assert (hook.get("onFailure") == "block") == (script == "hooks/bash_guard.py"), script
-
-
-def test_the_by_hand_settings_match_the_plugins_hooks():
-    guide = (PLUGINS / "objones-core/hooks/README.md").read_text(encoding="utf-8")
-    [settings] = [block for block in re.findall(r"```json\n(.*?)```", guide, re.DOTALL) if '"PreToolUse"' in block]
-    by_hand = {(event, group.get("matcher"), Path(hook["command"].rstrip('"')).name, hook["timeout"], hook.get("onFailure"))
-               for event, groups in json.loads(settings)["hooks"].items() for group in groups for hook in group["hooks"]}
-    plugin = {(event, matcher, Path(script_of(hook)).name, hook["timeout"], hook.get("onFailure"))
-              for event, matcher, hook in core_hooks() if event != "SessionStart"}
-    assert by_hand == plugin
+        assert hook["timeout"] > 0 and "onFailure" not in hook
 
 
 def test_skills_do_not_claim_another_licence():
@@ -126,7 +109,6 @@ def test_skills_do_not_claim_another_licence():
 
 def test_agent_paths_in_manifests_exist():
     agents = {plugin: manifest(plugin).get("agents", []) for plugin in EXPECTED}
-    assert agents["objones-tooling"] == ["./skills/skill-builder/agents/skill-grader.md"]
     assert agents["objones-research"] == ["./skills/paper-writing/agents/paper-reviewer.md"]
     for plugin, paths in agents.items():
         for path in paths:

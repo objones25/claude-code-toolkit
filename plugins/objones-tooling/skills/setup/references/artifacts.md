@@ -130,7 +130,7 @@ Add one only for a real need. The best-practices page: "Handing the same task to
 
 ## Project skills
 
-`.claude/skills/<name>/SKILL.md`; every frontmatter field is optional and `description` is recommended. Use `disable-model-invocation: true` for procedures with side effects (deploy, release) so only the user starts them. For a small project procedure, write it directly. For a skill with scripts, tests or evals, hand off to the `skill-builder` skill. Each listed skill costs context on every turn, so a project should have few.
+`.claude/skills/<name>/SKILL.md`; every frontmatter field is optional and `description` is recommended. Use `disable-model-invocation: true` for procedures with side effects (deploy, release) so only the user starts them. Write it directly. Each listed skill costs context on every turn, so a project should have few.
 
 ```markdown
 ---

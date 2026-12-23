@@ -8,7 +8,7 @@
     {
       "name": "objones-core",
       "source": "./plugins/objones-core",
-      "description": "Python engineering skills (testing, design, async, logging, docs, bash, repeat tasks), hooks that guard git, tests and wording, and a skill that installs my rules."
+      "description": "Python engineering skills (testing, design, async, logging, docs, bash, repeat tasks) and a skill that installs my rules."
     },
     {
       "name": "objones-ml",
@@ -18,7 +18,7 @@
     {
       "name": "objones-tooling",
       "source": "./plugins/objones-tooling",
-      "description": "Skills for extending Claude Code: build and audit skills, write hooks, and set up a project."
+      "description": "Skills for extending Claude Code: write hooks and set up a project."
     },
     {
       "name": "objones-agents",

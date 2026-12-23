@@ -1,6 +1,6 @@
 # Writing
 
-For chat replies, docs, comments, commit messages and PR descriptions. The `prose_guard` hook checks word choice; these are the things it can't judge.
+For chat replies, docs, comments, commit messages and PR descriptions.
 
 - Write for a reader who hasn't seen this session or your machine. In anything other people will read, leave out private branches, local paths, run ids and internal labels, or explain them.
 - Say the specific fact. "Added retry with 3 attempts and exponential backoff" beats "improved reliability." Make no claims about significance or impact unless asked.

@@ -3,7 +3,7 @@ name: setup
 description: "Interview the user, then set up or re-tune a project for Claude Code: a lean CLAUDE.md, rules, permissions, hooks, subagents, project skills and .mcp.json, with unneeded plugins, skills and MCP servers switched off. Use when starting a project, adopting a cloned repo, or checking an existing setup. Not for only generating CLAUDE.md from code (/init)."
 disable-model-invocation: true
 metadata:
-  version: 0.1.2
+  version: 0.1.3
   test-command: "uv run --no-project --with pytest python -m pytest tests"
 ---
 
@@ -30,7 +30,7 @@ The rule that decides close calls: **write the smallest configuration that chang
 3. **Interview for the gaps.** Follow `references/interview.md`: rounds of up to 4 AskUserQuestion questions, ranked by impact times uncertainty, a recommended option first, and no question the repo already answers. Greenfield needs about three rounds; an existing repo usually needs one or two, focused on verification, no-touch areas, git, autonomy, never-do rules and what Claude gets wrong here. Ask about context last (step 4).
    *Done when:* every category that would change a file is answered or recorded as open, or the user said stop.
 
-4. **Choose what to trim.** Show the inventory as a short table of what is on and unrelated to this project, with your recommendation, and let the user choose (multi-select). Never offer to turn off `hook-writer`, `skill-builder` or this skill while step 5 still needs them. Map each choice to a per-project switch from `references/context.md` and add it to the step 5 proposal; write nothing yet. Never uninstall anything. User, plugin and claude.ai MCP servers have no settings switch: list them as `/mcp` toggles for the user, because that choice lives in `~/.claude.json`, which Claude Code manages.
+4. **Choose what to trim.** Show the inventory as a short table of what is on and unrelated to this project, with your recommendation, and let the user choose (multi-select). Never offer to turn off `hook-writer` or this skill while step 5 still needs them. Map each choice to a per-project switch from `references/context.md` and add it to the step 5 proposal; write nothing yet. Never uninstall anything. User, plugin and claude.ai MCP servers have no settings switch: list them as `/mcp` toggles for the user, because that choice lives in `~/.claude.json`, which Claude Code manages.
    *Done when:* the user picked a list, and each item is either a line in the proposal or a `/mcp` step for the user.
 
 5. **Propose, then write.** Route each decision with the table in `references/artifacts.md`, then show the user the list of files you will create or change, with one line on each and the full text of CLAUDE.md. Get approval, then write. Edit existing files instead of replacing them, and keep what the user wrote.
@@ -38,7 +38,7 @@ The rule that decides close calls: **write the smallest configuration that chang
    - `.claude/rules/*.md` with `paths:` for area conventions.
    - `.claude/settings.json` (team) and `.claude/settings.local.json` (personal, gitignored): permissions, `$schema`, switches from step 4.
    - Hooks: load the `hook-writer` skill and give it each automation the interview produced. Do not hand-write hooks here.
-   - `.claude/agents/*.md` and `.claude/skills/*/SKILL.md` only for needs the interview named. A skill with scripts or tests goes to `skill-builder`.
+   - `.claude/agents/*.md` and `.claude/skills/*/SKILL.md` only for needs the interview named.
    - `.mcp.json` only for services with no usable CLI, with `${VAR}` for every secret.
    - Memory: team facts go in CLAUDE.md. Personal project notes go in `CLAUDE.local.md` (note: its presence stops Claude Code reading `AGENTS.md`). Save personal facts about the user to auto memory only if this session's system prompt describes a memory directory and format; otherwise put them in `CLAUDE.local.md`.
    - Greenfield: also write `SPEC.md` with goal, non-goals, acceptance criteria and first milestones.
@@ -91,7 +91,7 @@ The scripts use only the standard library. Run this skill's tests with `uv run -
 1. A new check: add a failing test with a fixture in `tests/test_check_setup.py`, give it the next `ST` code in `check_setup.py`, and add the code to the Scripts table above.
 2. A new per-project switch or config file: confirm it on the Claude Code docs page, add it to `references/context.md` or `references/artifacts.md`, add the page and date to `references/sources.md`, and teach `inventory.py` to read it with a test first.
 3. A new interview category: add a row to the question bank in `references/interview.md` with where the answer lands.
-4. After any change: run the tests, then skill-builder's `check_skill.py --strict` and `package_skill.py`.
+4. After any change: run the tests.
 
 ## Reporting
 
