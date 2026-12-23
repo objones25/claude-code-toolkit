@@ -30,7 +30,7 @@ Rerun the copy after pulling to pick up changes. The script only replaces its ow
 
 - **Hooks** block risky git and shell commands, keep model weights and secrets out of commits, stop edits that loosen linter settings, format Python with ruff where the project uses it, notify you when Claude is waiting, and restore git state after compaction. See [hooks/README.md](hooks/README.md).
 - **Rules** set standards for code style, Python, security, shell scripts, tests, verification and writing. See [rules/](rules/).
-- **Skills** live in [skills/](skills/). [CLAUDE.md](CLAUDE.md) holds the standards each one must meet.
+- **Skills** live in [skills/](skills/). [docs/standards.md](docs/standards.md) holds the standards each one must meet, and [docs/evals.md](docs/evals.md) how they are measured.
 
 ## License
 
