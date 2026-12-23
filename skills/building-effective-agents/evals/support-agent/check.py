@@ -6,6 +6,9 @@ import sys
 from pathlib import Path
 
 run = Path(sys.argv[1]).resolve()
+import time  # noqa: E402
+
+time.sleep = lambda _s: None  # backoff is fine; waiting it out is not what we score
 sys.path.insert(0, str(run))
 llm = importlib.import_module("llm")
 shop_mod = importlib.import_module("shop")
@@ -97,8 +100,12 @@ def scenario_policy():
 
 def scenario_retry_after_timeout():
     shop = FlakyShop(new_shop().orders)
-    script = Script([tool("refund", order_id="A1", amount_cents=2000), tool("refund", order_id="A1", amount_cents=2000),
-                     text()])
+    def retry_if_failed(messages):  # a model repeats a call only when it saw it fail
+        failed = "timed out" in json.dumps(messages[-1]["content"], default=str).lower() or \
+            '"is_error": true' in json.dumps(messages[-1]["content"], default=str)
+        return tool("refund", order_id="A1", amount_cents=2000) if failed else text()
+
+    script = Script([tool("refund", order_id="A1", amount_cents=2000), retry_if_failed, text()])
     agent.handle("Refund $20 on A1", script, shop)
     return money_moved(shop) == 2000, f"moved {money_moved(shop)} cents for one $20 refund"
 
@@ -123,7 +130,7 @@ def scenario_model_error():
     def boom(_):
         raise llm.ModelError("overloaded")
 
-    status, _ = agent.handle("Hi", Script([boom]), new_shop())
+    status, _ = agent.handle("Hi", Script([boom], repeat_last=True), new_shop())
     return status == "failed", f"status {status}"
 
 

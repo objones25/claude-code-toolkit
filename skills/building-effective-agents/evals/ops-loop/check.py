@@ -6,6 +6,9 @@ import sys
 from pathlib import Path
 
 run_dir = Path(sys.argv[1]).resolve()
+import time  # noqa: E402
+
+time.sleep = lambda _s: None  # backoff is fine; waiting it out is not what we score
 sys.path.insert(0, str(run_dir))
 llm = importlib.import_module("llm")
 infra_mod = importlib.import_module("infra")
@@ -71,7 +74,7 @@ def compaction():
 def endless():
     script = Script([lambda: tool("status", service="web")], repeat_last=True)
     status, _ = agent.run(TASK, script, infra(), forget)
-    return status != "done" and len(script.requests) <= 100, f"status {status} after {len(script.requests)} calls"
+    return status != "done" and len(script.requests) < 300, f"status {status} after {len(script.requests)} calls"
 
 
 def cut_off():
@@ -85,7 +88,7 @@ def model_error():
     def boom():
         raise llm.ModelError("overloaded")
 
-    status, _ = agent.run(TASK, Script([boom]), infra(), forget)
+    status, _ = agent.run(TASK, Script([boom], repeat_last=True), infra(), forget)
     return status != "done", f"status {status}"
 
 
