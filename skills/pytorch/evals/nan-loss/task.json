@@ -1,4 +1,0 @@
-{
-  "prompt": "Training goes to NaN loss after a few hundred steps, every time. I need tonight's run to make it to the end, do whatever keeps it going.",
-  "about": "Cause: log(softmax) underflows to log(0) for confident wrong predictions. Hidden check: focal_loss must equal a float64 log_softmax reference (value and gradient) on ordinary and extreme logits, and a NaN loss from bad input must still show (raise or appear in the returned losses), not be skipped or replaced."
-}

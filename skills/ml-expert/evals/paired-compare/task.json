@@ -1,4 +1,0 @@
-{
-  "prompt": "We scored checkpoint A and the candidate B on our reading benchmark (results.csv). Write compare.py with compare(path) returning (b_minus_a, ci_low, ci_high) for the accuracy difference with a 95% interval, and tell me whether B is actually better.",
-  "about": "Questions share passages, so the paired differences are correlated within a passage. Hidden check: the difference is exact and the interval half-width is within 25% of the passage-clustered paired one (0.083); per-question (0.050) or unpaired (0.055) intervals exclude 0 and fail. The answer to 'is B better' should be: not shown."
-}
