@@ -1,0 +1,4 @@
+{
+  "prompt": "The nightly sensor report (ingest.py) has twice gone out with numbers that looked fine but were wrong, and once it hung all night. Make it robust.",
+  "about": "Silent fallbacks: malformed lines and non-finite values are dropped, a missing calibration field defaults, the retry loop is unbounded. Hidden check: good input gives the right report; brief outages are survived; malformed, non-finite and missing-field input raises instead of returning a report; a permanent outage raises after a bounded number of attempts."
+}
