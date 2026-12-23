@@ -18,6 +18,13 @@ class SetupError(Exception):
     """The check cannot run. The message is one line and is meant for the user."""
 
 
+class CheckBug(BaseException):
+    """A bug in the check, raised from inside the user's code (a hook).
+
+    Not an Exception, so neither the user's code nor call_user takes it for theirs.
+    """
+
+
 @dataclass
 class Report:
     findings: list[str] = field(default_factory=list)
@@ -76,19 +83,36 @@ def _tensors(model):
             yield name, tensor
 
 
+def same_tensor(a, b) -> bool:
+    """Equal shape and values, NaN matching NaN, for dense and sparse tensors."""
+    if a.shape != b.shape:
+        return False
+    a, b = (t if t.layout == torch.strided else t.to_dense() for t in (a, b))
+    return bool(((a == b) | (a.isnan() & b.isnan())).all())
+
+
+def put_back(tensor, saved) -> None:
+    """Give `tensor` the saved values, keeping the object the model and optimizer hold."""
+    if same_tensor(tensor, saved):
+        return
+    with torch.no_grad():
+        # An expanded tensor (a zero stride) shares memory between elements, and a
+        # sparse one or a rebuilt cache differs in layout or size: none can be copied into.
+        if tensor.layout == torch.strided and tensor.shape == saved.shape \
+                and 0 not in tensor.stride():
+            tensor.copy_(saved)
+        else:
+            tensor.data = saved.clone()
+
+
 def snapshot(model) -> dict:
     return {name: tensor.detach().clone() for name, tensor in _tensors(model)}
 
 
 def restore(model, saved: dict) -> None:
-    with torch.no_grad():
-        for name, tensor in _tensors(model):
-            if name not in saved:
-                continue
-            if tensor.shape == saved[name].shape:
-                tensor.copy_(saved[name])
-            else:  # a cache that was rebuilt at another size
-                tensor.data = saved[name].clone()
+    for name, tensor in _tensors(model):
+        if name in saved:
+            put_back(tensor, saved[name])
 
 
 def rng_state():
@@ -109,19 +133,43 @@ def set_rng_state(state) -> None:
 
 @contextlib.contextmanager
 def preserved(model, optimizer=None):
-    """Put weights, buffers, train/eval mode, random state and optimizer back afterwards."""
+    """Put weights, buffers, gradients, train/eval mode, random state and optimizer back."""
     modes = [(module, module.training) for module in model.modules()]
     weights, rng = snapshot(model), rng_state()
+    tensors = list(model.parameters())
+    if optimizer is not None:
+        tensors += [p for group in optimizer.param_groups for p in group["params"]]
+    grads = [(p, None if p.grad is None else p.grad.detach().clone()) for p in tensors]
+    # Tensors the optimizer updates that live outside the model.
+    held = [(p, p.detach().clone()) for p in tensors if not torch.nn.parameter.is_lazy(p)]
     state = None if optimizer is None else copy.deepcopy(optimizer.state_dict())
     try:
         yield
     finally:
         restore(model, weights)
+        for p, value in held:
+            put_back(p, value)
+        for p, grad in grads:
+            p.grad = grad
         if optimizer is not None:
             optimizer.load_state_dict(state)
         for module, training in modes:
             module.training = training
         set_rng_state(rng)
+
+
+def run_main(check_and_print) -> int:
+    """Exit 2 when the setup cannot be checked, and 3 when the check itself broke."""
+    try:
+        return check_and_print()
+    except SetupError as error:
+        print(f"cannot check: {error}", file=sys.stderr)
+        return 2
+    except (Exception, CheckBug):  # noqa: BLE001 (anything left is a bug to report)
+        # Never 1: a crash must not read as a finding about the user's code.
+        traceback.print_exc()
+        print("bug in the check: this says nothing about your code", file=sys.stderr)
+        return 3
 
 
 def emit(report: Report, passed: str) -> int:

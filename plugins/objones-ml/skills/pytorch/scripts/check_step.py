@@ -14,8 +14,10 @@ setup() returns (model, optimizer, step) or (model, optimizer, step, expected).
              gradient, e.g. {"experts.*": "not every expert is used in each batch"}.
 
 step() really runs, about 8 times or more, so leave out logging and checkpoint writes.
+Weights, buffers, gradients, the optimizer and random state are put back afterwards, but
+schedulers, GradScaler and objects outside `model` are left advanced.
 
-Exit 0 pass, 1 findings, 2 could not check.
+Exit 0 pass, 1 findings, 2 could not check, 3 bug in the check.
 """
 
 import argparse
@@ -26,18 +28,22 @@ import sys
 
 import torch
 from _load import (
+    CheckBug,
     Report,
     SetupError,
     call_user,
     emit,
     load_setup,
     preserved,
+    put_back,
     restore,
     rng_state,
+    run_main,
     set_rng_state,
     shorten,
     snapshot,
 )
+from torch.optim.optimizer import register_optimizer_step_pre_hook
 
 WARMUP_STEPS_MAX = 1000
 # A GradScaler skips optimizer.step while it lowers its scale, so try a few times.
@@ -123,23 +129,32 @@ def unregistered(model):
     return hidden
 
 
+def grads_of(optimizer) -> dict:
+    return {p: None if p.grad is None else p.grad.detach().to_dense().clone()
+            for group in optimizer.param_groups
+            for p in group["params"]}
+
+
+def set_lr(optimizer, lr) -> None:
+    for group in optimizer.param_groups:
+        if torch.is_tensor(group["lr"]):
+            group["lr"].fill_(lr)
+        else:
+            group["lr"] = lr
+
+
 @contextlib.contextmanager
 def watching(optimizer, lr=None):
     """Record the gradients each optimizer.step call sees, after clipping and unscaling."""
     seen = []
 
     def before_step(opt, args, kwargs):
-        if lr is not None:  # here, so it wins over a schedule that step() applies itself
-            for group in opt.param_groups:
-                if torch.is_tensor(group["lr"]):
-                    group["lr"].fill_(lr)
-                else:
-                    group["lr"] = lr
-        seen.append({
-            p: None if p.grad is None else p.grad.detach().to_dense().clone()
-            for group in opt.param_groups
-            for p in group["params"]
-        })
+        try:
+            if lr is not None:  # here, so it wins over a schedule that step() applies itself
+                set_lr(opt, lr)
+            seen.append(grads_of(opt))
+        except Exception as error:
+            raise CheckBug("the check's optimizer hook failed") from error
 
     handle = optimizer.register_step_pre_hook(before_step)
     try:
@@ -148,19 +163,45 @@ def watching(optimizer, lr=None):
         handle.remove()
 
 
+@contextlib.contextmanager
+def watching_others(optimizer):
+    """Collect every other optimizer that steps meanwhile."""
+    others = []
+
+    def before_step(opt, args, kwargs):
+        if opt is not optimizer and opt not in others:
+            others.append(opt)
+
+    handle = register_optimizer_step_pre_hook(before_step)
+    try:
+        yield others
+    finally:
+        handle.remove()
+
+
+def params_of(optimizers) -> list:
+    return [p for opt in optimizers for group in opt.param_groups for p in group["params"]]
+
+
 class Trial:
     """The state just before one step, so that step can be run again from it."""
 
-    def __init__(self, model, optimizer, step):
+    def __init__(self, model, optimizer, step, others):
         self.model, self.optimizer, self.step = model, optimizer, step
         self.weights = snapshot(model)
         self.state = copy.deepcopy(optimizer.state_dict())
         self.rng = rng_state()
-        tensors = [*model.parameters(), *(p for g in optimizer.param_groups for p in g["params"])]
-        self.grads = {p: None if p.grad is None else p.grad.detach().clone() for p in tensors}
+        held = [*params_of([optimizer]), *params_of(others)]
+        # What the optimizers update outside the model has to be rewound too.
+        inside = {id(p) for p in model.parameters()}
+        self.outside = {p: p.detach().clone() for p in held if id(p) not in inside}
+        self.grads = {p: None if p.grad is None else p.grad.detach().clone()
+                      for p in [*model.parameters(), *held]}
 
     def rewind(self, keep_grads=True):
         restore(self.model, self.weights)
+        for p, value in self.outside.items():
+            put_back(p, value)
         self.optimizer.load_state_dict(copy.deepcopy(self.state))
         set_rng_state(self.rng)
         for p, grad in self.grads.items():
@@ -211,8 +252,10 @@ def stale_gradients(trial, report, warmup_steps, name_of) -> None:
     clean, left, left_again, clean_again = runs
     if not (same_grads(clean, clean_again) and same_grads(left, left_again)):
         report.not_checked.append(
-            "stale gradients: step() gives other gradients when run again from the same state "
-            "(a new batch each call, unseeded randomness or a counter); pass one fixed batch")
+            "stale gradients: step() gives other gradients when run again from the same weights "
+            "and optimizer state. A new batch each call, unseeded randomness, a counter, or "
+            "something outside `model` that step() changes (a target network, a loss module) "
+            "would do this; pass one fixed batch and put such modules in `model`")
         return
     changed = [name_of.get(p, "?") for p in clean if not same_grads({p: clean[p]}, {p: left[p]})]
     if changed:
@@ -223,7 +266,7 @@ def stale_gradients(trial, report, warmup_steps, name_of) -> None:
 
 def check(model, optimizer, step, expected: dict[str, str], warmup_steps: int = 3) -> Report:
     validate(model, optimizer, step, expected, warmup_steps)
-    with preserved(model, optimizer):
+    with preserved(model, optimizer), watching_others(optimizer) as others:
         for _ in range(warmup_steps):
             # Zero-initialised layers block gradient on the first step, and a warmup
             # schedule may start at lr=0, so a later step is judged.
@@ -232,7 +275,7 @@ def check(model, optimizer, step, expected: dict[str, str], warmup_steps: int = 
             raise SetupError("lazy parameters have no shape yet: use --warmup-steps 1 or more")
         report = Report()
         excuses = Excuses(expected, [n for n, _ in model.named_parameters()])
-        _inspect(model, optimizer, step, warmup_steps, report, excuses)
+        _inspect(model, optimizer, step, warmup_steps, others, report, excuses)
     report.declared += excuses.lines()
     report.not_checked.append(
         "whether the loss, its scaling, the learning-rate schedule and the clipping value are "
@@ -241,111 +284,174 @@ def check(model, optimizer, step, expected: dict[str, str], warmup_steps: int = 
     return report
 
 
-def _inspect(model, optimizer, step, warmup_steps, report, excuses) -> None:
-    named = dict(model.named_parameters())
-    name_of = {p: n for n, p in named.items()}
-    lr_of = {p: float(g["lr"]) for g in optimizer.param_groups for p in g["params"]}
+class Judged:
+    """One step of the model's parameters: what they were given and what became of them."""
 
-    def finding(names, seen, cause):
-        if names := excuses.drop(names):
-            report.findings.append(f"{seen}: {shorten(names)}. {cause}")
+    def __init__(self, model, optimizer, others, report, excuses):
+        self.named = dict(model.named_parameters())
+        self.name_of = {p: n for n, p in self.named.items()}
+        self.lr_of = {p: float(g["lr"]) for g in optimizer.param_groups for p in g["params"]}
+        self.report, self.excuses = report, excuses
+        # Parameters another optimizer updates cannot be judged from this one.
+        self.elsewhere = {p for p in params_of(others) if p not in self.lr_of}
+        if names := [n for n, p in self.named.items() if p in self.elsewhere]:
+            kinds = shorten(sorted({type(o).__name__ for o in others}))
+            report.not_checked.append(
+                f"parameters stepped by another optimizer inside step() ({kinds}): "
+                f"{shorten(names)}. Check that optimizer in its own run")
 
-    finding(unregistered(model), "layers held in a plain list or dict are not registered",
-            "Likely nn.ModuleList, nn.ModuleDict or nn.ParameterList is missing")
-    finding([n for n, p in named.items() if p.requires_grad and p not in lr_of],
-            "trainable parameters the optimizer does not hold",
-            "Likely left out of the parameter groups, or replaced after the optimizer was built. "
-            "If they should not train, set requires_grad=False")
-    if foreign := [str(tuple(p.shape)) for p in lr_of if p not in name_of]:
-        report.findings.append(
-            f"optimizer holds tensors that are not parameters of the model, shapes "
-            f"{shorten(foreign)}. Likely a layer was replaced or converted after the optimizer "
-            "was built; a trained loss module belongs in the returned model")
-    frozen = [n for n, p in named.items() if not p.requires_grad]
+    def finding(self, names, seen, cause):
+        if names := self.excuses.drop(names):
+            self.report.findings.append(f"{seen}: {shorten(names)}. {cause}")
 
-    trial = Trial(model, optimizer, step)
+
+def check_structure(model, judged) -> None:
+    judged.finding(unregistered(model),
+                   "layers held in a plain list or dict are not registered",
+                   "Likely nn.ModuleList, nn.ModuleDict or nn.ParameterList is missing")
+    judged.finding(
+        [n for n, p in judged.named.items()
+         if p.requires_grad and p not in judged.lr_of and p not in judged.elsewhere],
+        "trainable parameters the optimizer does not hold",
+        "Likely left out of the parameter groups, or replaced after the optimizer was built. "
+        "If they should not train, set requires_grad=False")
+
+
+def check_outside(grads, judged) -> None:
+    """Tensors the optimizer holds that are not in the model."""
+    trained, idle, bad = [], [], []
+    for p, grad in grads.items():
+        if p in judged.name_of:
+            continue
+        shape = str(tuple(p.shape))
+        if grad is None or not grad.any():
+            idle.append(shape)
+        elif grad.isfinite().all():
+            trained.append(shape)
+        else:
+            bad.append(shape)
+    if bad:
+        judged.report.findings.append(
+            f"non-finite gradient reaches a tensor outside `model`, shapes {shorten(bad)}. "
+            "Likely an overflow, or a non-finite value earlier in the forward")
+    if idle:
+        judged.report.findings.append(
+            f"optimizer holds tensors that are not parameters of the model and get no gradient, "
+            f"shapes {shorten(idle)}. Likely a layer was replaced or converted after the "
+            "optimizer was built")
+    if trained:
+        judged.report.not_checked.append(
+            f"tensors outside `model` that get a gradient, shapes {shorten(trained)}: put their "
+            "module in the returned model to have them checked")
+
+
+def check_gradients(grads, loss, judged) -> list:
+    """Report what reached the optimizer. Return the names that got a usable gradient."""
+    none, zero, bad, usable = [], [], [], []
+    trained = [n for n, p in judged.named.items() if p.requires_grad and p in grads]
+    for name in trained:
+        grad = grads[judged.named[name]]
+        if grad is None:
+            none.append(name)
+        elif not torch.isfinite(grad).all():
+            bad.append(name)
+        elif not grad.any():
+            zero.append(name)
+        else:
+            usable.append(name)
+    if loss is not None and trained and len(zero) == len(trained) and float(loss.abs().max()) == 0:
+        raise SetupError("the loss is 0 and every gradient is zero, so there is nothing to check: "
+                         "use a harder batch or fewer --warmup-steps")
+    if bad:  # not something a declaration can excuse
+        judged.report.findings.append(
+            f"non-finite gradient reaches the optimizer: {shorten(bad)}. "
+            "Likely an overflow, or a non-finite value earlier in the forward")
+    judged.finding(none, "no gradient",
+                   "Likely unused in the loss, cut off by detach() or item(), or recreated in "
+                   "forward")
+    judged.finding(zero, "gradient is exactly zero",
+                   "Likely a dead activation, a zero multiplier or a mask that removes the "
+                   "whole path")
+    return usable
+
+
+def check_updates(usable, trial, judged) -> None:
+    """Did every parameter that got a gradient change?"""
+    named = judged.named
+    unchanged = [n for n in usable if torch.equal(trial.weights[n], named[n].detach())]
+    judged.finding([n for n in unchanged if judged.lr_of[named[n]] == 0],
+                   "gradient but no update because lr is 0",
+                   "Likely the schedule or parameter group sets it to 0")
+    if not (still := [n for n in unchanged if judged.lr_of[named[n]] != 0]):
+        return
+    trial.rewind()
+    trial.run(lr=PROBE_LR)
+    small = [n for n in still if not torch.equal(trial.weights[n], named[n].detach())]
+    if small:
+        judged.report.not_checked.append(
+            f"the update of {shorten(small)}: too small to show in this precision at the "
+            "current learning rate")
+    judged.finding([n for n in still if n not in small],
+                   "nonzero gradient but the value did not change",
+                   "Likely the optimizer skips it, or step() writes the old value back")
+
+
+def check_frozen(trial, judged) -> list:
+    """Report frozen parameters that changed. Return the names of all frozen ones."""
+    frozen = [n for n, p in judged.named.items()
+              if not p.requires_grad and p not in judged.elsewhere]
+    judged.finding([n for n in frozen
+                    if not torch.equal(trial.weights[n], judged.named[n].detach())],
+                   "parameters with requires_grad=False changed",
+                   "Likely weight decay on a leftover gradient, or code that writes to them "
+                   "(declare a moving-average target)")
+    return frozen
+
+
+def _inspect(model, optimizer, step, warmup_steps, others, report, excuses) -> None:
+    trial = Trial(model, optimizer, step, others)
     loss, seen = trial.run()
     for _ in range(ATTEMPTS_MAX - 1):
         if seen:
             break
-        trial = Trial(model, optimizer, step)
+        trial = Trial(model, optimizer, step, others)
         loss, seen = trial.run()
-    loss_is_number = isinstance(loss, (int, float)) or (torch.is_tensor(loss) and loss.numel() > 0)
-    if not loss_is_number:
+    if len(seen) > 1:
+        raise SetupError(f"step() called optimizer.step {len(seen)} times: wrap one inner update "
+                         "(one zero_grad, backward, optimizer.step) as step()")
+
+    judged = Judged(model, optimizer, others, report, excuses)
+    check_structure(model, judged)
+    if isinstance(loss, (int, float)) or (torch.is_tensor(loss) and loss.numel() > 0):
+        loss = torch.as_tensor(loss)
+        if not torch.isfinite(loss).all():
+            # Gradients can stay finite when the loss is not, e.g. log of a negative number.
+            report.findings.append("loss is not finite. Likely log, sqrt or a division on a "
+                                   "value outside its domain")
+    else:
         report.not_checked.append(f"whether the loss is finite: step() returned "
                                   f"{type(loss).__name__}, not a number or tensor")
-    elif not torch.isfinite(torch.as_tensor(loss)).all():
-        # Gradients can stay finite when the loss is not, e.g. log of a negative number.
-        report.findings.append("loss is not finite. Likely log, sqrt or a division on a value "
-                               "outside its domain")
-
-    if len(seen) != 1:
+        loss = None
+    if not seen:
         report.not_checked.append("gradients, updates and stale gradients: they are read from "
-                                  "exactly one optimizer.step call")
-        cause = ("Likely the call is missing, another optimizer is stepped, or a GradScaler "
-                 "skips every step on non-finite gradients" if not seen else
-                 "step() must be one optimizer step")
-        report.findings.append(f"step() called optimizer.step {len(seen)} times, not once. {cause}")
+                                  "an optimizer.step call")
+        report.findings.append(
+            "step() called optimizer.step 0 times. Likely the call is missing, another "
+            "optimizer is stepped, a GradScaler skips every step on non-finite gradients, or "
+            "gradient accumulation steps only every k calls (make one call step once)")
         return
-    grads = seen[0]
-    after = {n: p.detach().clone() for n, p in named.items()}
-    before = {n: trial.weights[n] for n in named}
 
-    none, zero, bad, lr_zero, still, moved = [], [], [], [], [], []
-    for name, p in named.items():
-        changed = not torch.equal(before[name], after[name])
-        if not p.requires_grad:
-            if changed:
-                moved.append(name)
-        elif p in grads:
-            grad = grads[p]
-            if grad is None:
-                none.append(name)
-            elif not torch.isfinite(grad).all():
-                bad.append(name)
-            elif not grad.any():
-                zero.append(name)
-            elif not changed:
-                (lr_zero if lr_of[p] == 0 else still).append(name)
-
-    trained = [n for n, p in named.items() if p.requires_grad and p in grads]
-    if loss_is_number and trained and len(zero) == len(trained) and float(
-            torch.as_tensor(loss).abs().max()) == 0:
-        raise SetupError("the loss is 0 and every gradient is zero, so there is nothing to check: "
-                         "use a harder batch or fewer --warmup-steps")
-
-    if bad:  # not something a declaration can excuse
-        report.findings.append(f"non-finite gradient reaches the optimizer: {shorten(bad)}. "
-                               "Likely an overflow, or a non-finite value earlier in the forward")
-    finding(none, "no gradient",
-            "Likely unused in the loss, cut off by detach() or item(), or recreated in forward")
-    finding(zero, "gradient is exactly zero",
-            "Likely a dead activation, a zero multiplier or a mask that removes the whole path")
-    finding(lr_zero, "gradient but no update because lr is 0",
-            "Likely the schedule or parameter group sets it to 0")
-
-    if still:
-        trial.rewind()
-        trial.run(lr=PROBE_LR)
-        small = [n for n in still if not torch.equal(before[n], named[n].detach())]
-        if small:
-            report.not_checked.append(
-                f"the update of {shorten(small)}: too small to show in this precision at the "
-                "current learning rate")
-        finding([n for n in still if n not in small],
-                "nonzero gradient but the value did not change",
-                "Likely the optimizer skips it, or step() writes the old value back")
-    finding(moved, "parameters with requires_grad=False changed",
-            "Likely weight decay on a leftover gradient, or code that writes to them "
-            "(declare a moving-average target)")
-
-    stale_gradients(trial, report, warmup_steps, name_of)
+    check_outside(seen[0], judged)
+    usable = check_gradients(seen[0], loss, judged)
+    check_updates(usable, trial, judged)
+    frozen = check_frozen(trial, judged)
+    stale_gradients(trial, report, warmup_steps, judged.name_of)
 
     excused = {n for used in excuses.used.values() for n in used}
     if left := [n for n in frozen if n not in excused]:
         report.not_checked.append(
-            f"{len(left)} of {len(named)} parameter tensors have requires_grad=False and were "
-            f"not expected to train: {shorten(left)}. Confirm that is intended")
+            f"{len(left)} of {len(judged.named)} parameter tensors have requires_grad=False and "
+            f"were not expected to train: {shorten(left)}. Confirm that is intended")
 
 
 def main(argv=None) -> int:
@@ -355,17 +461,17 @@ def main(argv=None) -> int:
     parser.add_argument("--warmup-steps", type=int, default=3,
                         help="steps run before the judged one (default 3)")
     args = parser.parse_args(argv)
-    try:
+
+    def check_and_print():
         setup = load_setup(args.target)
         if not isinstance(setup, tuple) or len(setup) not in (3, 4):
             raise SetupError("setup() must return (model, optimizer, step) or "
                              "(model, optimizer, step, expected)")
         model, optimizer, step, *rest = setup
         report = check(model, optimizer, step, rest[0] if rest else {}, args.warmup_steps)
-    except SetupError as error:
-        print(f"cannot check: {error}", file=sys.stderr)
-        return 2
-    return emit(report, "no findings for the parameters and gradients of this step")
+        return emit(report, "no findings for the parameters and gradients of this step")
+
+    return run_main(check_and_print)
 
 
 if __name__ == "__main__":

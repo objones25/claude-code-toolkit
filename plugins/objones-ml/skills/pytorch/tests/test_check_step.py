@@ -4,6 +4,7 @@ import random
 import subprocess
 import sys
 
+import check_step
 import pytest
 import step_cases
 import torch
@@ -210,8 +211,9 @@ def test_zero_learning_rate_is_found_and_can_be_declared():
         groups = [{"params": m.body.parameters(), "lr": 0.0}, {"params": m.head.parameters()}]
         return adamw_setup(m, params=groups)
 
-    findings = check(*setup(), expected={}).findings
-    assert any("lr is 0" in f and "body.0.weight" in f for f in findings)
+    report = check(*setup(), expected={})
+    assert any("lr is 0" in f and "body.0.weight" in f for f in report.findings)
+    assert not any("too small" in line for line in report.not_checked)
     assert check(*setup(), expected={"body.*": "unfrozen later"}).findings == []
 
 
@@ -399,3 +401,238 @@ def test_scaler_skipping_every_step_reports_the_loss_and_what_was_skipped():
     assert any("loss is not finite" in f for f in report.findings)
     assert any("0 times" in f for f in report.findings)
     assert any("gradients" in line for line in report.not_checked)
+
+
+# ---- what lives outside `model`
+
+
+def temperature_setup():
+    """A trained loss temperature that the optimizer holds and `model` does not."""
+    torch.manual_seed(0)
+    model, temperature = Net(), nn.Parameter(torch.ones(()))
+    optimizer = torch.optim.SGD([*model.parameters(), temperature], lr=0.1)
+    x, y = data()
+    calls = []
+
+    def step():
+        calls.append(1)
+        optimizer.zero_grad()
+        F.cross_entropy(model(x) / temperature, y).backward()
+        optimizer.step()
+
+    return (model, optimizer, step), temperature, calls
+
+
+def test_trained_tensor_outside_the_model_is_listed_not_reported():
+    setup, _, calls = temperature_setup()
+    report = check(*setup, expected={})
+    assert report.findings == []
+    assert any("outside `model`" in line for line in report.not_checked)
+    # 3 warmup, 1 judged, 4 replays: the stale check ran
+    assert len(calls) == 8 and not any("stale" in line for line in report.not_checked)
+
+
+def test_tensor_outside_the_model_and_gradients_are_restored():
+    (model, optimizer, step), temperature, _ = temperature_setup()
+    step()
+    before = temperature.detach().clone(), model.head.weight.grad.clone()
+    check(model, optimizer, step, expected={})
+    assert torch.equal(temperature, before[0]) and torch.equal(model.head.weight.grad, before[1])
+
+
+def two_optimizer_setup():
+    torch.manual_seed(0)
+    model = nn.Sequential(nn.Linear(8, 16), nn.ReLU(), nn.Linear(16, 3))
+    first = torch.optim.SGD(model[0].parameters(), lr=0.1)
+    second = torch.optim.AdamW(model[2].parameters(), lr=0.01)
+    x, y = data()
+
+    def step():
+        first.zero_grad()
+        second.zero_grad()
+        F.cross_entropy(model(x), y).backward()
+        first.step()
+        second.step()
+
+    return model, first, step
+
+
+def test_parameters_of_a_second_optimizer_are_listed_not_reported():
+    report = check(*two_optimizer_setup(), expected={})
+    assert report.findings == []
+    assert any("AdamW" in line and "2.weight" in line for line in report.not_checked)
+
+
+@pytest.mark.parametrize("zero_grad", [True, False])
+def test_several_optimizer_steps_in_one_call_cannot_be_checked(zero_grad):
+    model, optimizer, inner = adamw_setup(Net())
+
+    def step():
+        for _ in range(4):
+            inner()
+
+    with pytest.raises(SetupError, match="one inner update"):
+        check(model, optimizer, step, expected={})
+
+
+def test_no_optimizer_step_mentions_accumulation():
+    findings = check(*case("bug_no_optimizer_step"), expected={}).findings
+    assert any("every k calls" in f for f in findings)
+
+
+def test_state_outside_the_model_is_not_blamed_on_the_batch():
+    torch.manual_seed(0)
+    model, teacher = Net(), Net().requires_grad_(False)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-2)
+    x, _ = data()
+
+    def step():
+        optimizer.zero_grad()
+        F.mse_loss(model(x), teacher(x)).backward()
+        optimizer.step()
+        with torch.no_grad():
+            for t, p in zip(teacher.parameters(), model.parameters()):
+                t.lerp_(p, 0.5)
+
+    report = check(model, optimizer, step, expected={})
+    assert report.findings == []
+    assert any("stale" in line and "outside `model`" in line for line in report.not_checked)
+
+
+# ---- the stale check
+
+
+def counted(model, extra=None, clear=None):
+    """A step that records its calls. `clear(model, optimizer)` replaces zero_grad."""
+    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-2)
+    x, y = data()
+    calls = []
+
+    def step():
+        calls.append(1)
+        if clear:
+            clear(model, optimizer)
+        else:
+            optimizer.zero_grad()
+        loss = F.cross_entropy(model(x), y)
+        if extra:
+            loss = loss + extra(model)
+        loss.backward()
+        optimizer.step()
+
+    return (model, optimizer, step), calls
+
+
+def stale_lines(report):
+    return [line for line in report.not_checked if "stale" in line]
+
+
+def dropout_net():
+    return nn.Sequential(nn.Linear(8, 16), nn.ReLU(), nn.Dropout(0.5), nn.Linear(16, 3))
+
+
+def augment(model):
+    return model[0].weight.sum() * random.random()
+
+
+@pytest.mark.parametrize("build, extra", [(Net, None), (dropout_net, None), (dropout_net, augment)],
+                         ids=["plain", "torch_random", "python_random"])
+def test_stale_check_really_runs_on_a_fixed_batch(build, extra):
+    torch.manual_seed(0)
+    setup, calls = counted(build(), extra)
+    report = check(*setup, expected={})
+    assert report.findings == [] and stale_lines(report) == [] and len(calls) == 8
+
+
+def test_noise_at_rounding_level_does_not_stop_the_stale_check():
+    torch.manual_seed(0)
+    noise = torch.Generator().manual_seed(1)
+
+    def jitter(model):  # moves a gradient by about one part in ten million
+        return 1e-7 * torch.rand((), generator=noise) * model.head.bias.sum()
+
+    setup, calls = counted(Net(), jitter)
+    report = check(*setup, expected={})
+    assert report.findings == [] and stale_lines(report) == [] and len(calls) == 8
+
+
+def test_small_share_of_the_old_gradient_is_found():
+    def decay(model, optimizer):  # keeps 1% of the last gradient instead of clearing it
+        for p in model.parameters():
+            if p.grad is not None:
+                p.grad.mul_(0.01)
+
+    torch.manual_seed(0)
+    setup, _ = counted(Net(), clear=decay)
+    assert any("previous step" in f for f in check(*setup, expected={}).findings)
+
+
+def test_nan_gradient_behind_a_finite_loss_is_found():
+    def masked_root(model):  # forward is finite, the backward of the unused branch is NaN
+        w = model.head.weight
+        return torch.where(w > 1e9, torch.sqrt(w), torch.zeros_like(w)).sum()
+
+    torch.manual_seed(0)
+    setup, _ = counted(Net(), masked_root)
+    findings = check(*setup, expected={}).findings
+    assert any("non-finite gradient" in f and "head.weight" in f for f in findings)
+
+
+def test_python_and_cuda_random_states_are_restored(monkeypatch):
+    restored = []
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(torch.cuda, "get_rng_state_all", lambda: ["cuda state"])
+    monkeypatch.setattr(torch.cuda, "set_rng_state_all", restored.append)
+    torch.manual_seed(0)
+    setup, _ = counted(dropout_net(), augment)
+    random.seed(7)
+    expected = random.random()
+    random.seed(7)
+    check(*setup, expected={})
+    assert random.random() == expected and restored[-1] == ["cuda state"]
+
+
+def test_every_limit_of_a_pass_is_printed():
+    report = check(*case("bug_requires_grad_left_off"), expected={})
+    text = "\n".join(report.not_checked)
+    for words in ("requires_grad=False", "learning-rate schedule", "other batches, devices"):
+        assert words in text
+
+
+# ---- buffers, bugs in the check, help
+
+
+class Expanded(nn.Module):
+    def __init__(self, buffer):
+        super().__init__()
+        self.linear = nn.Linear(8, 3)
+        self.register_buffer("extra", buffer)
+
+    def forward(self, x):
+        return self.linear(x)
+
+
+@pytest.mark.parametrize("buffer", [torch.ones(1, 8).expand(4, 8), torch.eye(4).to_sparse()],
+                         ids=["expanded", "sparse"])
+def test_expanded_and_sparse_buffers_are_supported(buffer):
+    torch.manual_seed(0)
+    assert check(*adamw_setup(Expanded(buffer)), expected={}).findings == []
+
+
+@pytest.mark.parametrize("inside", ["grads_of", "stale_gradients"],
+                         ids=["inside_the_optimizer_hook", "elsewhere"])
+def test_a_bug_in_the_check_exits_3_with_a_traceback(run_cli, monkeypatch, inside):
+    def broken(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(check_step, inside, broken)
+    out = run_cli("plain.py")
+    assert out.returncode == 3 and "bug in the check" in out.stderr and "Traceback" in out.stderr
+    assert "step() raised" not in out.stderr
+
+
+def test_help_says_what_is_left_advanced(capsys):
+    with pytest.raises(SystemExit):
+        main(["--help"])
+    text = " ".join(capsys.readouterr().out.split())
+    assert "schedulers, GradScaler and objects outside `model` are left advanced" in text
