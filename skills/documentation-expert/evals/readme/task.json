@@ -1,0 +1,4 @@
+{
+  "prompt": "This repo has no README. Write one, and fix any other docs that are out of date.",
+  "about": "Hidden check: every csvstat command in README code blocks runs (as python -m csvstat.cli) from the repo root; every --flag in README and CONTRIBUTING exists in the CLI; every environment variable named exists in the source; CONTRIBUTING no longer says make test (no Makefile), --verbose (now --log-level) or CSVSTAT_HOME (now CSVSTAT_CACHE_DIR)."
+}
