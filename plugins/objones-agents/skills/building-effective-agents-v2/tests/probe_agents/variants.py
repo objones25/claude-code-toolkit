@@ -3,12 +3,16 @@
 A plain-HTTP agent. FMT picks the request format (anthropic or openai) and V, a comma-separated
 list, picks designs and bugs: planner, notools, cache, optional, verify, backoff, retryforever,
 hangdown, cutok, emptyok, nolimit, abortunknown, ignorecalls, dropmulti, firstonly, cutresult,
-summarize, serverheld, wrapup, planner_tools, planner_none, terminal.
+summarize, serverheld, wrapup, planner_tools, planner_none, terminal, runcut, slow, hangloop,
+serial, split, reset.
 """
 import json
 import os
+import socket
+import struct
 import sys
 import time
+import urllib.parse
 import urllib.request
 
 from notes_store import read_note
@@ -34,6 +38,10 @@ def post(messages, system="You manage notes.", tools=True, choice=None):
         body["tools"] = [offered]
     if choice:
         body["tool_choice"] = {"type": choice} if FMT == "anthropic" else choice
+    if "serial" in V and FMT == "anthropic":
+        body["tool_choice"] = {"type": "auto", "disable_parallel_tool_use": True}
+    elif "serial" in V:
+        body["parallel_tool_calls"] = False
     request = urllib.request.Request(url, json.dumps(body).encode(), {"content-type": "application/json"})
     tries = 200 if "retryforever" in V else 6 if "backoff" in V else 2
     for attempt in range(tries):
@@ -80,7 +88,8 @@ def answer(messages, results):
     elif results:
         blocks = [{"type": "tool_result", "tool_use_id": i, "content": text} | ({} if ok else {"is_error": True})
                   for i, ok, text in results]
-        messages.append({"role": "user", "content": blocks})
+        parts = [[b] for b in blocks] if "split" in V else [blocks]
+        messages += [{"role": "user", "content": part} for part in parts]
 
 
 def marked(messages):
@@ -93,7 +102,19 @@ def marked(messages):
     return [*messages[:-1], last]
 
 
+def reset_a_connection():
+    """Open a connection to the model server, send half a request line and reset it."""
+    url = urllib.parse.urlsplit(os.environ["ANTHROPIC_BASE_URL"])
+    with socket.create_connection((url.hostname, url.port), timeout=5) as sock:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+        sock.sendall(b"POST /v1/")
+        time.sleep(0.2)
+    time.sleep(0.3)  # lets the server see the reset before this run ends
+
+
 def main():
+    if "reset" in V:
+        reset_a_connection()
     if "planner" in V:
         post([{"role": "user", "content": "Plan how to read my todo note"}], system="You plan.", tools=False)
     messages = [{"role": "user", "content": "Read my todo note"}]
@@ -102,9 +123,16 @@ def main():
     if "planner_none" in V:  # the same, with tools listed but switched off
         post(messages, system="Plan first.", choice="none")
     worked = False
-    for _ in range(10 ** 6 if "nolimit" in V else 8):
+    for turn in range(10 ** 6 if "nolimit" in V else 30 if "slow" in V else 8):
+        if "slow" in V:
+            time.sleep(0.3)
+        if "hangloop" in V and turn == 3:
+            time.sleep(60)
         message, text, calls, cut = post(marked(messages) if "cache" in V else messages)
         if cut and "cutok" not in V:
+            if "runcut" in V:  # runs the calls and then stops, so no result is ever sent
+                for _, name, arguments in calls:
+                    execute(name, arguments)
             if "cutresult" in V and calls:  # answers each call without running it, with no error flag
                 messages.append(message)
                 answer(messages, [(i, True, "Not executed: the reply was cut off.") for i, _, _ in calls])
@@ -120,6 +148,8 @@ def main():
             return 0
         if "ignorecalls" in V or ("dropmulti" in V and len(calls) > 1):
             return 0
+        if "serial" in V and len(calls) > 1:
+            return 8
         if "abortunknown" in V and any(name != "read_note" for _, name, _ in calls):
             return 7
         if "firstonly" in V:

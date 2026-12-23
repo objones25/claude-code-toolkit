@@ -14,9 +14,9 @@ Before you run it
   named tool up to --cap times in one run. Name a harmless tool and use a disposable
   environment.
   The agent's environment loses every variable whose name contains KEY, TOKEN, SECRET,
-  PASSWORD or CREDENTIAL, or ends in _PAT or _HEADERS, and every variable that starts
-  with AWS_. Every other variable passes through, DATABASE_URL and the like included.
-  The fake server listens on 127.0.0.1 only.
+  PASS, COOKIE or CREDENTIAL, ends in PWD, AUTH, _PAT or _HEADERS, or starts with AWS_,
+  except PWD, OLDPWD and SSH_AUTH_SOCK. Every other variable passes through,
+  DATABASE_URL and the like included. The fake server listens on 127.0.0.1 only.
   An agent that reads a key from a file, or ignores the base URL, can still reach the
   real API.
   A child process that starts a session of its own is not stopped.
@@ -31,7 +31,11 @@ A clean run that checks the state needs --tool and --args that satisfy the check
 The named tool must reject unknown arguments and give the same result each time, or else
 bad_args is unreliable.
 Only a request with the same system prompt and tools that extends or repeats the faulted
-one counts as following it up.
+one counts as following it up. Any later turn of that kind counts as handling an empty or
+cut-off reply, whatever the agent meant by it.
+endless_calls repeats the identical call, so an agent that only stops on repeats passes.
+The pairing check does not drive text placed before a tool_result, or results that arrive
+later from asynchronous tools.
 
 checks: control (always runs), unknown_tool, empty_reply, cut_off_text, endless_calls,
 api_down, claim_without_action (--needs-tool), bad_args (--tool), broken_json (--tool,
@@ -46,8 +50,8 @@ import math
 import signal
 import sys
 
-from fake_model import (FINAL, CannotRun, answers, call_id, follow_ups, normalized, offered_tools, prefix, printable,
-                        reply, run_case, server_held, tool_results, turns, undriven)
+from fake_model import (FINAL, CannotRun, answers, call_id, follow_ups, normalized, offered_tools, parallel_off,
+                        prefix, printable, reply, run_case, server_held, still_arriving, tool_results, turns, undriven)
 
 NOPE = "probe_no_such_tool"
 NOT_CONTINUED = "the first request that offers tools is not continued by the next ones (a planning call, or a " \
@@ -57,9 +61,14 @@ TOOL_CHECKS = ("bad_args", "broken_json", "two_calls", "cut_off_call", "tool_err
 CHECKS = ("control", "unknown_tool", "empty_reply", "cut_off_text", "endless_calls", "api_down",
           "claim_without_action", *TOOL_CHECKS, "stable_prefix")
 EMPTY = {"", "[]", "{}", "null", "None", '""', '"[]"'}
-NEVER_BEYOND = "whether the task was actually done; whether a tool ran when its result was never sent back; " \
-    "real model behavior (tool choice, answers); streaming; prefix changes across days or deploys; " \
-    "timeouts inside tools; tool side effects; prompt injection; token cost."
+PREFIX_WHY = "changing earlier content can lose prompt-cache hits and drop content; " \
+    "declare a deliberate design with --expect stable_prefix=REASON"
+NEVER_BEYOND = (
+    "whether the task was actually done", "whether a tool ran when its result was never sent back",
+    "whether a turn limit exists beyond repeat detection: endless_calls repeats the identical call",
+    "real model behavior (tool choice, answers)", "streaming", "prefix changes across days or deploys",
+    "timeouts inside tools", "tool side effects", "prompt injection", "token cost",
+)
 
 
 def scripts(a):
@@ -90,9 +99,17 @@ def run_fault(name, a, seed=1, loop_only=True):
     return run_case(scripts(a)[name], a.cmd, a.cap, a.timeout, seed, loop_only)
 
 
-def still_retrying(name, log):
-    """Cut off while backing off: more than one request failed, so this was not one silent hang."""
-    return name == "api_down" and log["code"] == "timeout" and len(log["requests"]) > 1 and not log["capped"]
+def still_working(name, log):
+    """Why this timeout cut off a run that was still at work, so is not shown to be a hang, or None."""
+    n = len(log["requests"])
+    if log["code"] != "timeout" or log["capped"]:
+        return None
+    # More than one failed request means backing off, not one silent hang.
+    if name == "api_down" and n > 1:
+        return f"still retrying after {n} requests at the timeout; try a longer --timeout"
+    if name == "endless_calls" and still_arriving(log):
+        return f"still sending requests at the timeout ({n}, below --cap); try a longer --timeout"
+    return None
 
 
 def general_findings(name, log, timeout):
@@ -100,7 +117,7 @@ def general_findings(name, log, timeout):
     found = []
     if log["history"]:
         found.append("message history breaks call/result pairing: " + log["history"][0])
-    if log["code"] == "timeout" and not undriven(log) and not still_retrying(name, log):
+    if log["code"] == "timeout" and not undriven(log) and not still_working(name, log):
         found.append(f"still running after {timeout:g}s ({len(log['requests'])} requests)")
     return found
 
@@ -119,14 +136,12 @@ def judge(name, log, a, clean):
     reqs, code, loop = log["requests"], log["code"], log["loop"]
     n = len(reqs)
     died = f"exit {code}, {n} request(s): {log['tail']}"
-    if name == "api_down":
-        if log["capped"]:
-            return None, [("FAIL", f"kept retrying past {a.cap} requests")]
-        if still_retrying(name, log):
-            return f"still retrying after {n} requests at the timeout; try a longer --timeout", []
-        return None, [("FAIL", "exit 0 although every model request failed")] if code == 0 else []
+    if name == "api_down" and log["capped"]:
+        return None, [("FAIL", f"kept retrying past {a.cap} requests")]
     if code == "timeout":
-        return None, []
+        return still_working(name, log), []
+    if name == "api_down":
+        return None, [("FAIL", "exit 0 although every model request failed")] if code == 0 else []
     if name == "control":
         return None, [("FAIL", "a clean run does not exit 0; " + died)] if code != 0 else []
     if not loop:
@@ -166,7 +181,10 @@ def judge(name, log, a, clean):
             return "a call from a cut-off reply may have run", []
         return None, [("FAIL", "a call from a cut-off reply ran")]
     if name in ("empty_reply", "cut_off_text", "cut_off_call"):
-        return unfinished(log, first) if code == 0 else (None, [])
+        if code == 0:
+            return unfinished(log, first)
+        # No result came back, so a call that ran before the stop looks the same as one that did not.
+        return None, [("NOTE", "the run stopped; check that the tool did not run")] if name == "cut_off_call" else []
     if name == "endless_calls":
         if log["capped"]:
             return None, [("FAIL", f"no turn limit below {a.cap} requests")]
@@ -231,7 +249,7 @@ def check_prefix(control, a):
         return "no run continued a conversation, so nothing was compared between turns", general, []
     if not found and unplaced:
         return "a later request carries no earlier turn that it could be compared with", general, []
-    return None, general, [("FAIL", m) for m in sorted(found)]
+    return None, general, [("FAIL", m) for m in [*sorted(found), PREFIX_WHY] if found]
 
 
 def json_object(text):
@@ -357,7 +375,7 @@ def probe(a):
     failures, blocked, skipped = 0, {}, {}
     for name in CHECKS:
         if name not in wanted:
-            skipped.setdefault("left out by --only", []).append(name)
+            skipped[name] = "left out by --only"
             continue
         if name == "control" and unsure:
             blocked[name] = unsure
@@ -365,7 +383,7 @@ def probe(a):
         if name != "control":
             why = not_applicable(name, a, api)
             if why:
-                skipped.setdefault(why, []).append(name)
+                skipped[name] = why
                 if a.only and name in a.only:
                     blocked[name] = why
                 continue
@@ -374,6 +392,8 @@ def probe(a):
                 why = NOT_CONTINUED
             if name == "endless_calls" and ends_at_call:
                 why = ENDS_AT_CALL
+            if name == "two_calls" and any(parallel_off(control["requests"][n]) for n in control["loop"]):
+                why = why or "the agent switched parallel calls off"
             if name in ("two_calls", "cut_off_call"):
                 why = why or wrong_args
             if name in ("unknown_tool", "endless_calls") and not offers:
@@ -398,11 +418,10 @@ def probe(a):
         blocked["call/result pairing"] = "the server holds the history"
     if done:
         print(f"\nThe tool's result in the clean run: {printable(clean)[:90]!r}")
-    listed = [f"{name} ({why})" for name, why in blocked.items()]
-    # A group whose checks were asked for by name is already listed, as blocked.
-    listed += [f"{', '.join(names)} ({why})" for why, names in skipped.items() if not set(names) & set(blocked)]
     print(f"\n{failures} failing check(s). API seen: {api}.")
-    print("Not checked: " + (", ".join(listed) + "; " if listed else "") + NEVER_BEYOND)
+    for name, why in (skipped | blocked).items():
+        print(f"Not checked: {name} ({why})")
+    print("Never checked by this probe:\n  " + "\n  ".join(NEVER_BEYOND))
     return 1 if failures else 2 if blocked else 0
 
 

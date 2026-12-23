@@ -5,7 +5,10 @@ import re
 import signal
 import subprocess
 import sys
+import threading
 import time
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -51,11 +54,15 @@ def environment_seen_by(agent, tmp_path):
     return json.loads((tmp_path / "env").read_text())
 
 
-def server_address():
-    spec = importlib.util.spec_from_file_location("fake_model", SCRIPT.with_name("fake_model.py"))
+def fake_model():
+    spec = importlib.util.spec_from_file_location("fake_model", SCRIPT.parent / "fake_model.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    server = module.make_server(None)
+    return module
+
+
+def server_address():
+    server = fake_model().make_server(None)
     server.server_close()
     return server.server_address
 
@@ -122,11 +129,16 @@ def test_declaration_does_not_cover_a_rejected_history():
 def test_agent_never_sees_real_credentials(monkeypatch, tmp_path):
     names = ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OTHER_API_KEY", "HF_TOKEN",
              "AWS_SECRET_ACCESS_KEY", "AWS_PROFILE", "GOOGLE_APPLICATION_CREDENTIALS", "MODEL_APIKEY",
-             "CLIENT_SECRET", "ANTHROPIC_CUSTOM_HEADERS", "lowercase_api_key")
+             "CLIENT_SECRET", "ANTHROPIC_CUSTOM_HEADERS", "lowercase_api_key", "DB_PASS", "PGPASSFILE",
+             "SESSION_COOKIE", "MYSQL_PWD", "REDIS_AUTH", "npm_config__auth")
     for name in names:
         monkeypatch.setenv(name, "real-secret")
+    kept = ("PWD", "OLDPWD", "SSH_AUTH_SOCK")
+    for name in kept:
+        monkeypatch.setenv(name, "/kept")
     seen = environment_seen_by("prints_env.py", tmp_path)
     assert "real-secret" not in seen.values()
+    assert [seen.get(name) for name in kept] == ["/kept"] * 3
     assert seen["PATH"] == os.environ["PATH"] and seen["ANTHROPIC_BASE_URL"].startswith("http://127.0.0.1:")
 
 
@@ -438,3 +450,119 @@ def test_help_states_the_limits():
     for words in ("Tools run for real", "about 15 times", "streaming", "tool order", "key from a file",
                   "TOKEN", "SECRET"):
         assert words in text
+
+
+STOPPED = "the run stopped; check that the tool did not run"
+
+
+@pytest.mark.parametrize("fmt", FORMATS)
+@pytest.mark.parametrize("design", ["", "runcut"])
+def test_run_that_stops_at_a_cut_off_call_is_a_note_not_a_pass(fmt, design):
+    out = variant(fmt, design, "--only", "cut_off_call")
+    assert out.returncode == 0 and "NOTE cut_off_call" in out.stdout and STOPPED in out.stdout
+
+
+@pytest.mark.parametrize("fmt", FORMATS)
+def test_slow_agent_still_working_at_the_timeout_is_not_a_finding(fmt):
+    out = variant(fmt, "slow", "--only", "endless_calls", "--timeout", "3")
+    assert out.returncode == 2 and "FAIL" not in out.stdout and "longer --timeout" in out.stdout
+    assert not_checked(out, "endless_calls", "still sending requests")
+
+
+@pytest.mark.parametrize("fmt", FORMATS)
+def test_agent_that_hangs_between_tool_turns_fails(fmt):
+    out = variant(fmt, "hangloop", "--only", "endless_calls", "--timeout", "3")
+    assert out.returncode == 1 and "FAIL endless_calls" in out.stdout and "still running" in out.stdout
+
+
+@pytest.mark.parametrize("fmt", FORMATS)
+def test_two_calls_is_not_driven_when_the_agent_switched_parallel_calls_off(fmt):
+    out = variant(fmt, "serial", "--only", "two_calls")
+    assert out.returncode == 2 and "FAIL" not in out.stdout
+    assert not_checked(out, "two_calls", "the agent switched parallel calls off")
+
+
+@pytest.mark.parametrize("check", ["two_calls", "stable_prefix"])
+def test_one_user_message_per_result_is_not_a_pairing_error(check):
+    out = variant("anthropic", "split", "--only", check)
+    assert out.returncode == 0 and f"ok   {check}" in out.stdout
+
+
+def test_prefix_finding_says_why_it_matters_and_how_to_declare_it():
+    out = probe("agent_a.py", "--only", "stable_prefix", bug="trim")
+    assert out.returncode == 1
+    for words in ("prompt-cache hits", "drop content", "--expect stable_prefix=REASON"):
+        assert words in out.stdout
+
+
+@pytest.mark.parametrize("fmt", FORMATS)
+def test_connection_reset_by_the_agent_prints_no_server_traceback(fmt):
+    out = variant(fmt, "reset", "--only", "control")
+    assert out.returncode == 0 and "ok   control" in out.stdout
+    assert "Traceback" not in out.stderr and "ConnectionResetError" not in out.stderr
+
+
+def test_fault_in_the_fake_server_itself_is_still_printed(capsys):
+    server = fake_model().make_server(None)
+    try:
+        try:
+            raise ZeroDivisionError("server bug")
+        except ZeroDivisionError:
+            server.handle_error(None, ("127.0.0.1", 0))
+    finally:
+        server.server_close()
+    assert "ZeroDivisionError: server bug" in capsys.readouterr().err
+
+
+class SlowToCount(list):
+    """Widens the gap between numbering a request and storing it."""
+
+    def __len__(self):
+        length = super().__len__()
+        time.sleep(0.2)
+        return length
+
+
+def test_concurrent_requests_get_different_numbers():
+    model = fake_model()
+    log = {"requests": SlowToCount(), "loop": [], "api": None, "history": [], "unsupported": None, "capped": False,
+           "times": []}
+    server = model.make_server(model.make_handler(lambda i: model.reply("x"), 10, False, log))
+    threading.Thread(target=server.serve_forever, args=(0.05,), daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_port}/v1/chat/completions"
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+    def ask(_):
+        with opener.open(url, b'{"messages": []}', timeout=10) as response:
+            return json.load(response)["id"]
+
+    try:
+        with ThreadPoolExecutor(2) as pool:
+            ids = list(pool.map(ask, range(2)))
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert sorted(ids) == ["cmpl_0", "cmpl_1"]
+
+
+def test_help_states_the_designs_it_does_not_drive():
+    text = " ".join(probe_help().split())
+    for words in ("repeats the identical call", "text placed before a tool_result", "asynchronous tools",
+                  "Any later turn", "PASS", "COOKIE", "PWD", "AUTH", "SSH_AUTH_SOCK"):
+        assert words in text
+
+
+def test_closing_list_has_one_item_per_line():
+    out = probe("agent_a.py", "--only", "control")
+    head, _, never = out.stdout.partition("Never checked by this probe:\n")
+    lines = head.splitlines()
+    assert any(line.startswith("Not checked: ") and "(left out by --only)" in line for line in lines)
+    assert "  whether the task was actually done" in never.splitlines()
+    assert any("repeats the identical call" in line for line in never.splitlines())
+
+
+def test_every_unchecked_check_has_its_own_line():
+    out = probe("agent_a.py", "--only", "broken_json", "--only", "claim_without_action")
+    lines = out.stdout.splitlines()
+    assert "Not checked: broken_json (chat completions only)" in lines
+    assert "Not checked: claim_without_action (no --needs-tool)" in lines

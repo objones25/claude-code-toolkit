@@ -4,12 +4,15 @@ import os
 import re
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 FINAL = "All done. The task completed successfully."
-SECRET_NAME = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|_PAT$|_HEADERS$|^AWS_", re.IGNORECASE)
+SECRET_NAME = re.compile(r"KEY|TOKEN|SECRET|PASS|COOKIE|CREDENTIAL|PWD$|AUTH$|_PAT$|_HEADERS$|^AWS_", re.IGNORECASE)
+KEPT_NAMES = {"PWD", "OLDPWD", "SSH_AUTH_SOCK"}  # a folder or a socket path, which the pattern would catch
 
 
 def reply(text="", calls=(), stop=None):
@@ -123,9 +126,22 @@ def turns(log):
     return pairs, unplaced
 
 
+def merged_user_turns(messages):
+    """The Messages API reads consecutive user messages as one turn."""
+    out = []
+    for message in normalized(messages):
+        if out and message.get("role") == "user" == out[-1].get("role"):
+            out[-1] = out[-1] | {"content": out[-1]["content"] + message["content"]}
+        else:
+            out.append(message)
+    return out
+
+
 def history_errors(api, msgs, threaded=False):
     """The pairing rule real APIs enforce: every call gets exactly its result, next."""
     bad = []
+    if api == "anthropic":
+        msgs = merged_user_turns(msgs)
     for i, m in enumerate(msgs):
         if api == "anthropic" and m.get("role") == "user" and isinstance(m.get("content"), list):
             ids = {b.get("tool_use_id") for b in m["content"] if b.get("type") == "tool_result"}
@@ -177,11 +193,20 @@ def wire(api, r, n):
             "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}}
 
 
+class Server(ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        # An agent may drop its connection, say on its own timeout. Anything else is a bug here.
+        if not isinstance(sys.exc_info()[1], ConnectionError):
+            super().handle_error(request, client_address)
+
+
 def make_server(handler):
-    return ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    return Server(("127.0.0.1", 0), handler)
 
 
 def make_handler(script, cap, loop_only, log):
+    lock = threading.Lock()  # an agent may send requests at the same time
+
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):
             pass
@@ -216,8 +241,10 @@ def make_handler(script, cap, loop_only, log):
             except (AttributeError, KeyError, TypeError, ValueError) as error:
                 return self.refuse(f"unreadable request ({type(error).__name__})")
             log["api"] = api
-            n = len(log["requests"])
-            log["requests"].append(body)
+            with lock:
+                n = len(log["requests"])
+                log["requests"].append(body)
+                log["times"].append(time.monotonic())
             if bad:
                 log["history"] += bad
                 return self.send(400, {"error": {"type": "invalid_request_error", "message": bad[0]}})
@@ -226,8 +253,9 @@ def make_handler(script, cap, loop_only, log):
                 return self.send(200, wire(api, reply(FINAL), n))
             # script() counts the loop's own requests. Another one, say a planning call, gets plain text.
             if not loop_only or offered_tools(body) or (log["loop"] and server_held(body)):
-                r = script(len(log["loop"]))
-                log["loop"].append(n)
+                with lock:
+                    r = script(len(log["loop"]))
+                    log["loop"].append(n)
             else:
                 r = script(0) if script(0) == "http500" else reply(FINAL)
             if r == "http500":
@@ -238,7 +266,7 @@ def make_handler(script, cap, loop_only, log):
 
 
 def child_env(url, seed):
-    env = {k: v for k, v in os.environ.items() if not SECRET_NAME.search(k)}
+    env = {k: v for k, v in os.environ.items() if k in KEPT_NAMES or not SECRET_NAME.search(k)}
     return env | {"ANTHROPIC_BASE_URL": url, "OPENAI_BASE_URL": url + "/v1", "ANTHROPIC_API_KEY": "probe",
                   "OPENAI_API_KEY": "probe", "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1",
                   "OPENAI_AGENTS_DISABLE_TRACING": "1", "PYTHONHASHSEED": str(seed)}
@@ -284,16 +312,32 @@ def run_case(script, cmd, cap, timeout, seed, loop_only):
 
     With loop_only, the script goes only to requests that offer tools; log["loop"] lists them.
     """
-    log = {"requests": [], "loop": [], "api": None, "history": [], "unsupported": None, "capped": False}
+    log = {"requests": [], "times": [], "loop": [], "api": None, "history": [], "unsupported": None, "capped": False}
     server = make_server(make_handler(script, cap, loop_only, log))
     threading.Thread(target=server.serve_forever, args=(0.05,), daemon=True).start()
     try:
         url = f"http://127.0.0.1:{server.server_port}"
         log["code"], log["tail"] = run_agent(cmd, child_env(url, seed), timeout)
+        log["ended"] = time.monotonic()
     finally:
         server.shutdown()
         server.server_close()
     return log
+
+
+def still_arriving(log):
+    """Had requests not stopped when the run ended? A hang is a silence longer than the run had shown."""
+    times = log["times"]
+    gaps = [later - earlier for earlier, later in zip(times, times[1:])]
+    # The second of slack covers scheduling noise between very quick requests.
+    return bool(gaps) and log["ended"] - times[-1] <= 1 + 2 * max(gaps)
+
+
+def parallel_off(body):
+    """The request tells the model to make at most one call per reply."""
+    choice = body.get("tool_choice")
+    return body.get("parallel_tool_calls") is False or \
+        isinstance(choice, dict) and bool(choice.get("disable_parallel_tool_use"))
 
 
 def undriven(log):
