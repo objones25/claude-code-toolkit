@@ -1,3 +1,0 @@
-# Facts about the outside world that can change: selectors, URLs, field names, expected headings.
-# Replace these with your task's own. Keep them here and out of run.py.
-expected_header: "# guest list"

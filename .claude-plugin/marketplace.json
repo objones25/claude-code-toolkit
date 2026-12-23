@@ -3,32 +3,12 @@
   "owner": {
     "name": "objones25"
   },
-  "description": "Claude Code skills, hooks and rules for Python engineering, machine learning, building AI agents and writing research papers.",
+  "description": "Claude Code skills, hooks and rules for Python engineering, machine learning and building AI agents.",
   "plugins": [
     {
-      "name": "objones-core",
-      "source": "./plugins/objones-core",
-      "description": "Python engineering skills (testing, design, async, logging, docs, bash, repeat tasks) and a skill that installs my rules."
-    },
-    {
-      "name": "objones-ml",
-      "source": "./plugins/objones-ml",
-      "description": "Machine learning skills: PyTorch, transformer language models, reinforcement learning, robot learning, and NumPy and SciPy."
-    },
-    {
-      "name": "objones-tooling",
-      "source": "./plugins/objones-tooling",
-      "description": "Skills for extending Claude Code: write hooks and set up a project."
-    },
-    {
-      "name": "objones-agents",
-      "source": "./plugins/objones-agents",
-      "description": "A skill for designing, testing and debugging AI agents."
-    },
-    {
-      "name": "objones-research",
-      "source": "./plugins/objones-research",
-      "description": "A skill for writing and checking research papers in LaTeX, with a linter, a citation checker, a reviewer agent and a hook that lints paper edits."
+      "name": "objones",
+      "source": "./",
+      "description": "Skills, hooks and rules for Python engineering, machine learning and building AI agents."
     }
   ]
 }

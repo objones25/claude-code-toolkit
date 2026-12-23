@@ -1,0 +1,11 @@
+{
+  "name": "objones",
+  "description": "Skills, hooks and rules for Python engineering, machine learning and building AI agents.",
+  "author": {
+    "name": "objones25",
+    "url": "https://github.com/objones25"
+  },
+  "homepage": "https://github.com/objones25/claude-code-toolkit",
+  "repository": "https://github.com/objones25/claude-code-toolkit",
+  "license": "Apache-2.0"
+}

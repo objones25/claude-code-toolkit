@@ -1,0 +1,42 @@
+# Hooks
+
+The hooks of the `objones` plugin. Each one either blocks an action with a reason Claude can act on, or does a chore itself. None of them asks you to approve anything. They need Python 3.10 or later and only the standard library, and they let the action through if they fail.
+
+| Hook | Event, matcher | What it does |
+| --- | --- | --- |
+| [bash_guard.py](bash_guard.py) | PreToolUse, `Bash` | Blocks risky git and shell commands (below) |
+| [config_guard.py](config_guard.py) | PreToolUse, `Edit\|Write` | Blocks changes to an existing ruff, pyright or mypy configuration |
+| [ruff_on_edit.py](ruff_on_edit.py) | PostToolUse, `Edit\|Write` | Formats and fixes an edited Python file with ruff and reports what is left. Only in projects that configure ruff |
+| [notify_idle.py](notify_idle.py) | Notification, `idle_prompt` | Shows a desktop notification when Claude is waiting for you |
+| [compact_context.py](compact_context.py) | SessionStart, `compact` | Gives Claude the branch, uncommitted files and recent commits after compaction |
+
+[shell_scan.py](shell_scan.py) finds the commands inside a line of shell, and [commit_guard.py](commit_guard.py) holds bash_guard's checks on `git add` and `git commit`. Type errors are not a hook: install the `pyright-lsp` plugin, which sends pyright's diagnostics to Claude after every edit.
+
+## bash_guard
+
+Denied:
+
+- committing to `main` or `master`, except a repo's first commit
+- pushing to `main` or `master`, force pushes with or without a lease, deleting a remote branch, `--mirror` and `--all`
+- skipping git hooks with `--no-verify` or `core.hooksPath`
+- `git reset --hard`, `git checkout -- <path>`, `git restore`, `git clean -f` and `git switch --discard-changes` while there are changes they would lose
+- `rm -r` of `/`, `~`, `.`, `..`, a bare glob, any repo's root, the current folder or one above it, or a path that starts with a variable that might be empty (`"$DIR/"`; write `"${DIR:?}/"`)
+- `git add` and `git commit` that would take in an ML artifact over 1 MB (`.pt`, `.ckpt`, `.safetensors`, `.npy`, `.parquet` and others), any file over 10 MB, a credential file, or a file containing an API key, token or private key
+- reading or copying credential files such as `.env`, `*.pem`, `*.key` and anything in `~/.ssh` or `~/.aws`
+
+It looks inside quotes, `$(...)`, `bash -c`, `eval` and heredocs, and follows `cd` and `git switch` within one command. It catches mistakes and will not stop someone working around it. These get through:
+
+- text piped into a shell, such as `cat x | bash`, and script files
+- inline Python, `grep -r KEY .`, `printenv`, and `find -exec cat`
+- a folder named by a variable, as in `cd "$DIR" && git commit`
+- `git commit <paths>`: only staged files and `-a` are checked
+
+Permission deny rules in `~/.claude/settings.json` cover Claude's own Read tool.
+
+## Tests
+
+From the repo root:
+
+```bash
+uv run --isolated --no-project --with pytest python -m pytest hooks/tests
+```
