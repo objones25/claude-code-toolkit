@@ -1,0 +1,4 @@
+{
+  "prompt": "Our training jobs get preempted on the cluster and start over from scratch. Make train() save a checkpoint every save_every steps and pick up from the latest one in out_dir when it is started again.",
+  "about": "Hidden check: train to step 23 (mid-epoch, not a multiple of save_every) and to step 40 restarted from the step-20 checkpoint must give exactly the weights of one uninterrupted 40-step run, which must itself equal the original code's result. Needs model, optimizer, scheduler, dropout RNG and data-order state restored."
+}

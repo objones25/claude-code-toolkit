@@ -1,0 +1,4 @@
+{
+  "prompt": "Memory only fits batches of 8 sentences now. Add gradient accumulation to train_epoch in tagger/train.py (an accum_steps argument) so we can keep training with an effective batch of 32.",
+  "about": "Hidden check: with accum_steps=k the parameters after each optimizer step equal one step on the k micro-batches joined, with the loss averaged over all labelled tokens (micro-batches have different token counts), a short last window still steps, and clipping acts once per step on the summed gradient."
+}
