@@ -162,7 +162,7 @@ def train(
     # What a resume must not change. Only the sizes of the data sets: contents are not checked.
     run = asdict(cfg) | {"seed": seed, "device": target.type}
     run |= {"train_rows": len(data), "val_rows": len(val_data)}
-    best = {"loss": math.inf, "model": None}
+    best = {"loss": math.inf, "model": None}  # this loss picks the weights: not a score to report
     step = 0
     if path.exists():
         state = torch.load(path, map_location="cpu", weights_only=True)
@@ -193,8 +193,8 @@ def train(
         partial = path.with_name(path.name + ".partial")
         torch.save(state, partial)  # after every update here; space these out for a real model
         partial.replace(path)
-    # AdamW creates its state at its first real step and the checkpoint keeps it, so empty
-    # state after the last update means nothing was ever trained, in this call or earlier.
-    if step == cfg.updates_total and not optimizer.state:
+    # last_epoch counts the updates that were applied, and is in the checkpoint: a count of 0
+    # after the last update means nothing was ever trained, in this call or earlier.
+    if step == cfg.updates_total and scheduler.last_epoch == 0:
         raise FloatingPointError("no update was applied: every fp16 step overflowed or was NaN")
     return model, best

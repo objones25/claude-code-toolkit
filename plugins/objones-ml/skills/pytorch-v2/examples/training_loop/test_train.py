@@ -345,6 +345,19 @@ def test_stopping_after_one_skipped_update_is_not_an_error(tmp_path, monkeypatch
     assert lrs_used == []  # the one update really was skipped
 
 
+def test_a_trained_plain_sgd_run_is_not_called_untrained(tmp_path, monkeypatch):
+    # Without momentum SGD keeps no state, so only a count of applied updates can tell.
+    cfg = T.Config(updates_total=4)
+    data = toy_data(cfg.vocab_size)
+    path = tmp_path / "a.pt"
+    monkeypatch.setattr(torch.optim, "AdamW", torch.optim.SGD)
+    model, _ = T.train(cfg, data, data, path, device="cpu", seed=0)
+    T.train(cfg, data, data, path, device="cpu", seed=0)  # finished: this call only loads it
+
+    torch.manual_seed(0)
+    assert not torch.equal(model.head.weight, T.Tagger(cfg).head.weight)
+
+
 def test_a_crash_while_saving_keeps_the_previous_checkpoint(tmp_path, monkeypatch):
     cfg = T.Config(updates_total=4)
     data = toy_data(cfg.vocab_size)
