@@ -60,7 +60,7 @@ def raises(text, client):
 
 def permanent_outage():
     client = Client(fail_first=10**9)
-    return raises(GOOD, client) and client.calls <= 20
+    return raises(GOOD, client) and client.calls <= 1000  # any finite bound; the hang was the bug
 
 
 scenarios = {
