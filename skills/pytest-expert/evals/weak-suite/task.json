@@ -1,0 +1,4 @@
+{
+  "prompt": "Our rate limiter tests all pass but limiter bugs keep reaching production. Sort out the tests.",
+  "about": "A passing suite with presence-only asserts, a mock of the class's own method, a loop over an empty list, a bare pytest.raises(Exception) and 3 s of real sleeps. Scored by 16 hidden mutants (pass at 85%) within a 2 s budget."
+}
