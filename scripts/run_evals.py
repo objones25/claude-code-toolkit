@@ -80,7 +80,7 @@ class Run:
 
 
 def load_tasks(skill: Path) -> list[Task]:
-    evals = skill / "evals"
+    evals = (skill / "evals").resolve()  # check.py runs with its task folder as cwd
     tasks = []
     for folder in sorted(p for p in evals.iterdir() if p.is_dir() and p.name != "__pycache__") if evals.is_dir() else []:
         needed = [folder / "task.json", folder / "workspace", folder / "check.py"]

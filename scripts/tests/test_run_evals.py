@@ -133,3 +133,9 @@ def test_check_eval_rejects_an_unkillable_mutant(tmp_path):
     out = check_eval(task)
     assert out.returncode == 1
     assert "reference suite does not score 1.0" in out.stderr
+
+
+def test_load_tasks_gives_absolute_folders(tmp_path, monkeypatch):
+    make_task(tmp_path / "skill")
+    monkeypatch.chdir(tmp_path)
+    assert run_evals.load_tasks(Path("skill"))[0].folder.is_absolute()
