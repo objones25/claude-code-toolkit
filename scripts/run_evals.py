@@ -12,6 +12,8 @@ A task is a folder under <skill>/evals/ holding:
                   {"score": 0..1, "pass": bool, "metrics": {...}, "notes": [...]}
     hidden/       mutants, fixed code, reference tests: never copied into a run
 
+Packages the tasks need beyond pytest go in <skill>/evals/requirements.txt.
+
 Each run is a fresh git repo of the workspace; an arm named NAME=PATH installs the skill at
 PATH into .claude/skills/ (without its evals/), and the arm `none` installs nothing. Claude
 runs headless (`claude -p`) with edits allowed and Bash limited to python, pytest, uv, git
@@ -80,7 +82,7 @@ class Run:
 def load_tasks(skill: Path) -> list[Task]:
     evals = skill / "evals"
     tasks = []
-    for folder in sorted(p for p in evals.iterdir() if p.is_dir()) if evals.is_dir() else []:
+    for folder in sorted(p for p in evals.iterdir() if p.is_dir() and p.name != "__pycache__") if evals.is_dir() else []:
         needed = [folder / "task.json", folder / "workspace", folder / "check.py"]
         missing = [p.name for p in needed if not p.exists()]
         if missing:
@@ -178,13 +180,14 @@ def execute(run: Run, task: Task, arm: Arm, *, model: str, env: dict[str, str]) 
     return run
 
 
-def test_env(out: Path) -> dict[str, str]:
+def test_env(out: Path, requirements: Path | None = None) -> dict[str, str]:
     """Environment for runs and checks: a shared venv with the test packages first on PATH."""
     venv = out / ".venv"
     if not (venv / "bin" / "python").exists():
         subprocess.run(["uv", "venv", "-q", str(venv)], check=True, timeout=300)
-        subprocess.run(["uv", "pip", "install", "-q", "--python", str(venv / "bin" / "python"), *TEST_PACKAGES],
-                       check=True, timeout=600)
+        extra = ["-r", str(requirements)] if requirements else []
+        subprocess.run(["uv", "pip", "install", "-q", "--python", str(venv / "bin" / "python"), *TEST_PACKAGES,
+                        *extra], check=True, timeout=1200)
     return {**os.environ, "VIRTUAL_ENV": str(venv), "PATH": f"{venv / 'bin'}{os.pathsep}{os.environ['PATH']}"}
 
 
@@ -241,7 +244,8 @@ def main(argv: list[str] | None = None) -> int:
         if len({a.name for a in arms}) != len(arms):
             raise EvalError("Arm names must differ.")
         args.out.mkdir(parents=True, exist_ok=True)
-        env = test_env(args.out)
+        requirements = args.skill / "evals" / "requirements.txt"
+        env = test_env(args.out, requirements if requirements.is_file() else None)
     except (EvalError, OSError, ValueError, subprocess.SubprocessError) as error:
         print(f"run_evals: {error}", file=sys.stderr)
         return 2
