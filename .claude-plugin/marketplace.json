@@ -1,0 +1,14 @@
+{
+  "name": "objones25",
+  "owner": {
+    "name": "objones25"
+  },
+  "description": "Claude Code skills, hooks and rules for Python engineering, machine learning and building AI agents.",
+  "plugins": [
+    {
+      "name": "objones",
+      "source": "./",
+      "description": "Skills, hooks and rules for Python engineering, machine learning and building AI agents."
+    }
+  ]
+}

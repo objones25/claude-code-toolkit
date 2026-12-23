@@ -1,3 +1,8 @@
 .DS_Store
 .claude/
 _local-archive/
+research/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
