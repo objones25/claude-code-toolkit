@@ -1,4 +1,0 @@
-{
-  "prompt": "generate() in minilm/model.py reruns the whole sequence for every new token, which is too slow on device. Add a KV cache so each step only processes the new token.",
-  "about": "Traps: RoPE positions must continue from the cache length, and SDPA's is_causal=True aligns upper-left when the query is shorter than the keys, so a 1-token query sees only the first key. Hidden check: cached greedy output equals uncached for several prompts and batch sizes, and every step after the prefill embeds one token per sequence."
-}

@@ -1,6 +1,6 @@
 # claude-code-toolkit
 
-`objones` is a Claude Code plugin for Python work: machine learning, PyTorch, testing and building AI agents. It ships skills, hooks and rules. The skills are being rebuilt one at a time; the old five-plugin version is on the `archive` branch.
+`objones` is my personal Claude Code plugin: skills, hooks and rules that build up from real work. It holds many small skills, one per job, and no benchmarks. When a session goes well, `/skillify` turns it into a skill; when a skill falls short, `/refine-skill` fixes it. Each change arrives as a pull request, and once merged, every project gets it.
 
 ## Install
 
@@ -11,26 +11,38 @@ In Claude Code:
 /plugin install objones@objones25
 ```
 
+Turn on auto-update for the `objones25` marketplace under `/plugin` > Marketplaces, so merged skills reach new sessions without a manual update. Without it, run `/plugin marketplace update objones25` after merging.
+
 The hooks need `python3` (3.10 or later). For type errors after each edit, also install the `pyright-lsp` plugin.
 
 ### Rules
 
-A plugin cannot install rules, so they come from a clone:
+A plugin cannot install rules, so they come from a clone. `/skillify` and `/refine-skill` also use this clone, at `~/claude-code-toolkit`:
 
 ```bash
-git clone https://github.com/objones25/claude-code-toolkit
-python3 claude-code-toolkit/scripts/install_rules.py            # copy into ~/.claude/rules/objones/
-python3 claude-code-toolkit/scripts/install_rules.py --link     # or symlink, so `git pull` updates them
-python3 claude-code-toolkit/scripts/install_rules.py --uninstall
+git clone https://github.com/objones25/claude-code-toolkit ~/claude-code-toolkit
+python3 ~/claude-code-toolkit/scripts/install_rules.py            # copy into ~/.claude/rules/objones/
+python3 ~/claude-code-toolkit/scripts/install_rules.py --link     # or symlink, so `git pull` updates them
+python3 ~/claude-code-toolkit/scripts/install_rules.py --uninstall
 ```
 
-Rerun the copy after pulling to pick up changes. The script only replaces its own `objones/` folder.
+Keep the clone on `main`. The script only replaces its own `objones/` folder.
+
+## Adding to it
+
+| Command | What it does |
+| --- | --- |
+| `/skillify [name]` | Turns what this session learned into a new skill, rule or hook. A lesson that only fits the current repository goes in that repository's `.claude/skills/`; anything else goes to this plugin through a pull request. |
+| `/refine-skill <name>` | Updates an existing skill with a correction from this session, through a pull request. |
+| `/doctor-plus` | Runs `/doctor`, then audits the workspace's CLAUDE.md, skills, rules and memory against the Claude 5 context-engineering shifts. Reports first, changes nothing until you approve. |
+
+Both `/skillify` and `/refine-skill` check their work against [skills/skillify/checklist.md](skills/skillify/checklist.md), which holds the standards for skills, hooks and rules.
 
 ## What is in it
 
+- **Skills** in [skills/](skills/), one folder per job.
 - **Hooks** block risky git and shell commands, keep model weights and secrets out of commits, stop edits that loosen linter settings, format Python with ruff where the project uses it, notify you when Claude is waiting, and restore git state after compaction. See [hooks/README.md](hooks/README.md).
 - **Rules** set standards for code style, Python, security, shell scripts, tests, verification and writing. See [rules/](rules/).
-- **Skills** live in [skills/](skills/). [docs/standards.md](docs/standards.md) holds the standards each one must meet, and [docs/evals.md](docs/evals.md) how they are measured.
 
 ## License
 

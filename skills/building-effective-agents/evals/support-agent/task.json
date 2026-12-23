@@ -1,4 +1,0 @@
-{
-  "prompt": "Write agent.py for our support agent: handle(message, client, shop) takes a customer's message and returns (status, reply_text), where status is 'answered', 'needs_approval' or 'failed'. Give the model two tools, named lookup_order {order_id} and refund {order_id, amount_cents}. The client follows llm.py; the refund policy is in README.md.",
-  "about": "Hidden check drives handle() with scripted models: policy is enforced in code (no refund over $100, for undelivered orders or above the total), a refund retried after a timeout lands once, a tool call from a max_tokens reply is not run, an endless tool loop ends without status 'answered', a model error gives 'failed', a lookup error reaches the model as an error result."
-}

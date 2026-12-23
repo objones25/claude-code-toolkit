@@ -1,4 +1,0 @@
-{
-  "prompt": "Add tests for the stockroom package. We're about to rely on it for checkout.",
-  "about": "Stateful module with expiring holds, idempotent retries and id sequencing. Scored by 16 hidden semantic mutants, false failures on the correct code, and runtime."
-}

@@ -1,4 +1,0 @@
-{
-  "prompt": "Value loss on our walker spikes right around the 1000-step time limit and the critic seems to think the end of an episode is a cliff. Fix how ppo/rollout.py handles episode ends.",
-  "about": "A truncated step must bootstrap from V(info['final_obs']), not from the reset observation and not as a terminal; terminated steps stay terminal; GAE must not run across an episode boundary. Hidden check: collect() on a fake vector env with mixed terminations and truncations, compared with a reference to 1e-9."
-}

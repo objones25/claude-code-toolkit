@@ -1,4 +1,0 @@
-{
-  "prompt": "Add tests for the invoicing package.",
-  "about": "A bug the prompt does not mention: leftover discount cents go to the smallest lines instead of the largest, against README.md. Pass needs a test that fails on it and passes on the fix, plus 75% of 12 other mutants."
-}
