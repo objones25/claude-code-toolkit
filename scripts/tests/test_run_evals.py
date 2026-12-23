@@ -46,8 +46,9 @@ def test_load_tasks_names_what_is_missing(tmp_path):
 
 def test_parse_arm(tmp_path):
     make_task(tmp_path)
-    assert run_evals.parse_arm("none") == run_evals.Arm("none", None)
-    assert run_evals.parse_arm(f"new={tmp_path}") == run_evals.Arm("new", tmp_path.resolve())
+    assert run_evals.parse_arm("none") == run_evals.Arm("none", ())
+    assert run_evals.parse_arm(f"new={tmp_path}") == run_evals.Arm("new", (tmp_path.resolve(),))
+    assert run_evals.parse_arm(f"two={tmp_path},{tmp_path}").skills == (tmp_path.resolve(),) * 2
     with pytest.raises(run_evals.EvalError, match="holds a SKILL.md"):
         run_evals.parse_arm(f"old={tmp_path / 'nowhere'}")
 
@@ -57,7 +58,7 @@ def test_prepare_installs_the_skill_without_its_evals(tmp_path):
     make_task(skill)
     task = run_evals.load_tasks(skill)[0]
     run = tmp_path / "runs" / "r"
-    run_evals.prepare(run, task, skill)
+    run_evals.prepare(run, task, (skill,))
     assert (run / "pkg" / "__init__.py").exists()
     assert (run / ".claude" / "skills" / "demo-skill" / "SKILL.md").exists()  # installed under its own name
     assert not (run / ".claude" / "skills" / "demo-skill" / "evals").exists()  # the answers stay out of reach
@@ -78,7 +79,7 @@ def test_read_stream_takes_cost_and_skill_use():
 
 def test_summary_lists_each_repeat(tmp_path):
     tasks = [run_evals.Task("t", tmp_path, "p")]
-    arms = [run_evals.Arm("none", None), run_evals.Arm("new", tmp_path)]
+    arms = [run_evals.Arm("none", ()), run_evals.Arm("new", (tmp_path,))]
     runs = [run_evals.Run("t", "none", 1, tmp_path, cost_usd=1.0, turns=10, seconds=120,
                           check={"score": 0.5, "pass": False, "notes": ["survived: x"]}),
             run_evals.Run("t", "new", 1, tmp_path, skill_used=True, cost_usd=2.0, turns=20, seconds=60,

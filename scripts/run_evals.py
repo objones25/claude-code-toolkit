@@ -14,8 +14,8 @@ A task is a folder under <skill>/evals/ holding:
 
 Packages the tasks need beyond pytest go in <skill>/evals/requirements.txt.
 
-Each run is a fresh git repo of the workspace; an arm named NAME=PATH installs the skill at
-PATH into .claude/skills/ (without its evals/), and the arm `none` installs nothing. Claude
+Each run is a fresh git repo of the workspace; an arm named NAME=PATH[,PATH...] installs the
+skills at those paths into .claude/skills/ (without their evals/), and the arm `none` installs nothing. Claude
 runs headless (`claude -p`) with edits allowed and Bash limited to python, pytest, uv, git
 and read-only commands. Cost, turns and time come from the run's result event. Results go
 to <out>/results.json and <out>/summary.md; copy summary.md into the skill's evals/ as its
@@ -61,7 +61,7 @@ class Task:
 @dataclass(frozen=True)
 class Arm:
     name: str
-    skill: Path | None  # None: no skill
+    skills: tuple[Path, ...]  # empty: no skill
 
 
 @dataclass
@@ -98,12 +98,12 @@ def load_tasks(skill: Path) -> list[Task]:
 
 def parse_arm(text: str) -> Arm:
     if text == "none":
-        return Arm("none", None)
-    name, sep, path = text.partition("=")
-    skill = Path(path).expanduser().resolve()
-    if not sep or not name or not (skill / "SKILL.md").is_file():
-        raise EvalError(f"Arm {text!r}: use 'none' or NAME=PATH, where PATH holds a SKILL.md.")
-    return Arm(name, skill)
+        return Arm("none", ())
+    name, sep, paths = text.partition("=")
+    skills = tuple(Path(p).expanduser().resolve() for p in paths.split(",") if p)
+    if not sep or not name or not skills or not all((s / "SKILL.md").is_file() for s in skills):
+        raise EvalError(f"Arm {text!r}: use 'none' or NAME=PATH[,PATH...], where each PATH holds a SKILL.md.")
+    return Arm(name, skills)
 
 
 def skill_name(skill: Path) -> str:
@@ -115,17 +115,18 @@ def skill_name(skill: Path) -> str:
     return skill.name
 
 
-def prepare(folder: Path, task: Task, skill: Path | None) -> None:
-    """A fresh repo of the task's workspace, with the skill installed if given."""
+def prepare(folder: Path, task: Task, skills: tuple[Path, ...]) -> None:
+    """A fresh repo of the task's workspace, with the given skills installed."""
     shutil.copytree(task.folder / "workspace", folder, ignore=shutil.ignore_patterns("__pycache__"))
     git = ["git", "-C", str(folder), "-c", "user.name=eval", "-c", "user.email=eval@example.com",
            "-c", "commit.gpgsign=false"]
     subprocess.run([*git, "init", "-q", "-b", "work"], check=True, timeout=30)
     subprocess.run([*git, "add", "-A"], check=True, timeout=30)
     subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "start"], check=True, timeout=30)
-    if skill is not None:
+    for skill in skills:
         shutil.copytree(skill, folder / ".claude" / "skills" / skill_name(skill),
                         ignore=shutil.ignore_patterns("evals", "__pycache__", ".hypothesis", ".pytest_cache"))
+    if skills:
         (folder / ".git" / "info" / "exclude").write_text(".claude/\n")
 
 
@@ -163,7 +164,7 @@ def execute(run: Run, task: Task, arm: Arm, *, model: str, env: dict[str, str]) 
         if saved.exists():  # --resume: score the earlier run again
             raw = saved.read_text()
         else:
-            prepare(run.folder, task, arm.skill)
+            prepare(run.folder, task, arm.skills)
             out = subprocess.run(["claude", "-p", task.prompt, "--model", model, "--permission-mode", "acceptEdits",
                                   "--allowedTools", *ALLOWED_TOOLS, "--output-format", "stream-json", "--verbose"],
                                  cwd=run.folder, env=env, capture_output=True, text=True, timeout=RUN_TIMEOUT_S,
@@ -206,7 +207,7 @@ def summary(name: str, model: str, tasks: list[Task], arms: list[Arm], runs: lis
                 n = len(done)
                 scores += (f" · ${sum(r.cost_usd for r in done) / n:.2f}, {sum(r.turns for r in done) / n:.0f}t,"
                            f" {sum(r.seconds for r in done) / n / 60:.1f}m")
-                if arm.skill is not None:
+                if arm.skills:
                     scores += f", skill used {sum(r.skill_used for r in done)}/{n}"
             cells.append(scores or "not run")
         lines.append(f"| {task.id} | " + " | ".join(cells) + " |")
@@ -224,7 +225,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("skill", type=Path, help="the skill folder whose evals/ to run, e.g. skills/pytest-expert")
     parser.add_argument("--out", type=Path, required=True, help="folder for runs and results (must not exist)")
     parser.add_argument("--arm", action="append", dest="arms",
-                        help="'none' or NAME=PATH to a skill folder; repeatable (default: none and new=SKILL)")
+                        help="'none' or NAME=PATH[,PATH...] of skill folders; repeatable (default: none and new=SKILL)")
     parser.add_argument("--repeats", type=int, default=2, help="runs per task and arm (default 2)")
     parser.add_argument("--model", default="opus", help="model under test (default opus)")
     parser.add_argument("--only", nargs="+", help="task ids to run")
