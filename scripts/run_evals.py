@@ -135,7 +135,8 @@ def with_project_venv(folder: Path, env: dict[str, str]) -> dict[str, str]:
     venv = folder / ".venv"
     if not (venv / "bin" / "python").exists():
         return env
-    return {**env, "VIRTUAL_ENV": str(venv), "PATH": f"{venv / 'bin'}{os.pathsep}{env['PATH']}"}
+    return {**env, "VIRTUAL_ENV": str(venv), "PATH": f"{venv / 'bin'}{os.pathsep}{env['PATH']}",
+            "PYTHONPATH": str(folder)}  # the repository is not installed into its venv
 
 
 def prepare(folder: Path, task: Task, skills: tuple[Path, ...]) -> None:

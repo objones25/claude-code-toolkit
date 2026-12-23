@@ -25,7 +25,7 @@ import tempfile
 from pathlib import Path
 
 CACHE = Path(os.environ.get("OBJONES_EVAL_CACHE", Path.home() / ".cache" / "objones-evals"))
-SKIP_PACKAGES = {"pip", "setuptools", "wheel"}
+SKIP_PACKAGES = {"pip", "wheel"}
 IGNORED = {".git", ".venv", ".claude", "__pycache__", ".pytest_cache", ".tox", ".mypy_cache"}
 TEST_TIMEOUT_S = 900
 
@@ -128,7 +128,7 @@ def test_command(repo: str, files: list[str]) -> list[str]:
 def run_tests(tree: Path, task: Path, files: list[str]) -> subprocess.CompletedProcess:
     env = {**os.environ, "PATH": f"{venv(task) / 'bin'}{os.pathsep}{os.environ['PATH']}",
            "VIRTUAL_ENV": str(venv(task)), "PYTHONDONTWRITEBYTECODE": "1"}
-    env.pop("PYTHONPATH", None)
+    env["PYTHONPATH"] = str(tree)  # tests run from the source tree, which is not installed
     return subprocess.run(test_command(_source(task)["repo"], files), cwd=tree, env=env, capture_output=True,
                           text=True, timeout=TEST_TIMEOUT_S, check=False)
 
