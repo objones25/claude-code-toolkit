@@ -30,6 +30,15 @@ def disabled_scaler():
     return torch.amp.GradScaler("cpu", enabled=False)
 
 
+class OverflowsOnce(T.Tagger):
+    """Only the first update overflows: the first window has 3 micro-batches."""
+
+    def __init__(self, cfg):
+        super().__init__(cfg)
+        backwards = itertools.count()
+        self.head.bias.register_hook(lambda g: g * math.inf if next(backwards) < 3 else g)
+
+
 def numbered_rows(count):
     """Rows that can be told apart: the only token of row i is i."""
     return [(torch.tensor([i]), torch.tensor([i])) for i in range(count)]
@@ -92,13 +101,6 @@ def test_each_update_uses_the_cosine_learning_rate(tmp_path, lrs_used):
 def test_a_skipped_update_does_not_advance_the_schedule(tmp_path, monkeypatch, lrs_used):
     cfg = T.Config(updates_total=4, amp_dtype="float16")
     data = toy_data(cfg.vocab_size)
-
-    class OverflowsOnce(T.Tagger):
-        def __init__(self, cfg):
-            super().__init__(cfg)
-            backwards = itertools.count()
-            # The first window has 3 micro-batches: only the first update overflows.
-            self.head.bias.register_hook(lambda g: g * math.inf if next(backwards) < 3 else g)
 
     monkeypatch.setattr(T, "Tagger", OverflowsOnce)
     T.train(cfg, data, data, tmp_path / "a.pt", device="cpu", seed=0)
@@ -304,19 +306,43 @@ def test_a_non_finite_loss_in_the_first_micro_batch_stops_the_run():
         T.backward_window(model, window, disabled_scaler(), cfg)
 
 
+class NanGradients(T.Tagger):
+    def __init__(self, cfg):
+        super().__init__(cfg)
+        self.head.bias.register_hook(lambda g: g * math.nan)
+
+
 def test_a_run_that_applies_no_update_raises(tmp_path, monkeypatch):
     # Too short for the loss scale to back off below 1.
     cfg = T.Config(updates_total=4, amp_dtype="float16")
     data = toy_data(cfg.vocab_size)
-
-    class NanGradients(T.Tagger):
-        def __init__(self, cfg):
-            super().__init__(cfg)
-            self.head.bias.register_hook(lambda g: g * math.nan)
-
     monkeypatch.setattr(T, "Tagger", NanGradients)
+
     with pytest.raises(FloatingPointError, match="no update was applied"):
         T.train(cfg, data, data, tmp_path / "a.pt", device="cpu", seed=0)
+
+
+def test_rerunning_a_finished_untrained_run_raises_again(tmp_path, monkeypatch):
+    cfg = T.Config(updates_total=4, amp_dtype="float16")
+    data = toy_data(cfg.vocab_size)
+    path = tmp_path / "a.pt"
+    monkeypatch.setattr(T, "Tagger", NanGradients)
+    with pytest.raises(FloatingPointError):
+        T.train(cfg, data, data, path, device="cpu", seed=0)
+
+    # Every update is already in the checkpoint, so this call only loads it.
+    with pytest.raises(FloatingPointError, match="no update was applied"):
+        T.train(cfg, data, data, path, device="cpu", seed=0)
+
+
+def test_stopping_after_one_skipped_update_is_not_an_error(tmp_path, monkeypatch, lrs_used):
+    cfg = T.Config(updates_total=4, amp_dtype="float16")
+    data = toy_data(cfg.vocab_size)
+
+    monkeypatch.setattr(T, "Tagger", OverflowsOnce)
+    T.train(cfg, data, data, tmp_path / "a.pt", device="cpu", seed=0, stop_after=1)
+
+    assert lrs_used == []  # the one update really was skipped
 
 
 def test_a_crash_while_saving_keeps_the_previous_checkpoint(tmp_path, monkeypatch):

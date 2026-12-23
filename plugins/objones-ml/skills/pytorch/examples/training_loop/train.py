@@ -176,10 +176,8 @@ def train(
         step, best = state["step"], state["best"]
 
     end = cfg.updates_total if stop_after is None else min(stop_after, cfg.updates_total)
-    applied = []
     for window in itertools.islice(windows(cfg, data, seed, step), max(end - step, 0)):
-        applied.append(update(model, optimizer, scaler, window, cfg))
-        if applied[-1]:
+        if update(model, optimizer, scaler, window, cfg):
             scheduler.step()
         step += 1
         # Never evaluate because of `stop_after`: a resumed run must match.
@@ -195,6 +193,8 @@ def train(
         partial = path.with_name(path.name + ".partial")
         torch.save(state, partial)  # after every update here; space these out for a real model
         partial.replace(path)
-    if applied and not any(applied):
+    # AdamW creates its state at its first real step and the checkpoint keeps it, so empty
+    # state after the last update means nothing was ever trained, in this call or earlier.
+    if step == cfg.updates_total and not optimizer.state:
         raise FloatingPointError("no update was applied: every fp16 step overflowed or was NaN")
     return model, best
