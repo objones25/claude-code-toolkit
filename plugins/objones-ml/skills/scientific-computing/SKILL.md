@@ -1,6 +1,6 @@
 ---
 name: scientific-computing
-description: "NumPy and SciPy engineering reference and debugging guide. Use when writing, reviewing or debugging scientific Python: array shapes, dtypes, vectorization, linear algebra, sparse solvers, optimization, curve fitting, quadrature, ODEs, interpolation, FFT, or scipy.stats. Triggers: np.* or scipy.* questions, broadcast errors, singular matrices, NaN or non-convergence, wrong convergence order, \"why is this slow\". Not for pandas, plotting or deep learning (pytorch)."
+description: "NumPy and SciPy engineering reference and debugging guide. Use when writing, reviewing or debugging scientific Python: array shapes, dtypes, vectorization, linear algebra, sparse solvers, optimization, curve fitting, quadrature, ODEs, interpolation, FFT, or scipy.stats. Triggers: np.* or scipy.* questions, broadcast errors, singular matrices, NaN or non-convergence, wrong convergence order, \"why is this slow\". Not for pandas, plotting or deep learning (pytorch-v2)."
 license: Apache-2.0
 compatibility: The scripts/ helpers run on Python 3.10+ with numpy and scipy installed; numpy 2.5 / scipy 1.18 themselves need Python 3.12+. Reference docs target numpy 2.5.5 / scipy 1.18.1 and list what differs on numpy 2.4 / scipy 1.17 and which APIs need newer versions. No network access required by the scripts. The tests' unit checks need only pytest; the release checks need `uv` and PyPI access (or a warm uv cache) and skip without them.
 metadata:

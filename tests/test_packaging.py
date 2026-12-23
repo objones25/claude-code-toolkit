@@ -14,7 +14,7 @@ EXPECTED = {
         "install-rules", "negative-space-programming", "observability-expert", "pytest-expert-v2", "scriptify",
     },
     "objones-ml": {
-        "massively-parallel-rl", "pytorch", "robot-learning-expert", "scientific-computing",
+        "massively-parallel-rl", "pytorch-v2", "robot-learning-expert", "scientific-computing",
         "transformer-architecture",
     },
     "objones-tooling": {"hook-writer", "setup"},
