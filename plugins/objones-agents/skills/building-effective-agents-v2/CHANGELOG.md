@@ -16,7 +16,7 @@ First version of v2, a much smaller rewrite of building-effective-agents: seven 
 |---|---|
 | Loop example tests, Python 3.10 | 53 passed |
 | Eval example tests, Python 3.10 | 29 passed |
-| Probe tests, Python 3.13 and 3.10 | 149 passed |
+| Probe tests, Python 3.13 and 3.10 | 151 passed |
 | Skill structure tests, Python 3.13 | 13 passed |
 | Shortcuts planted in the loop example, one at a time | 53 of 53 made a test fail |
 | Shortcuts planted in the eval example, one at a time | 39 of 39 made a test fail |

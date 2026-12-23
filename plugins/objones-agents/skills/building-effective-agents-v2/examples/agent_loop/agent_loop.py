@@ -46,8 +46,8 @@ class ToolResult:
 class Tool:
     name: str
     description: str
-    params: dict[str, type]  # all required; the adapter builds the JSON schema
-    run: Callable[..., str]  # says what it changed or found
+    params: dict[str, type]  # all required; the adapter builds the schema; float also takes 5, as 5.0
+    run: Callable[..., str]  # says what it changed or found; anything but text is reported as an error
     # True if it changes anything. `run` then also gets `key` and must do nothing for a key it has
     # already applied: the loop promises the model that a repeat is safe.
     writes: bool = False

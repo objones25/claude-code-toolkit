@@ -118,7 +118,8 @@ def general_findings(name, log, timeout):
     if log["history"]:
         found.append("message history breaks call/result pairing: " + log["history"][0])
     if log["code"] == "timeout" and not undriven(log) and not still_working(name, log):
-        found.append(f"still running after {timeout:g}s ({len(log['requests'])} requests)")
+        found.append(f"still running after {timeout:g}s ({len(log['requests'])} requests); "
+                     "if it is only slow, raise --timeout")
     return found
 
 
@@ -181,10 +182,10 @@ def judge(name, log, a, clean):
             return "a call from a cut-off reply may have run", []
         return None, [("FAIL", "a call from a cut-off reply ran")]
     if name in ("empty_reply", "cut_off_text", "cut_off_call"):
-        if code == 0:
-            return unfinished(log, first)
-        # No result came back, so a call that ran before the stop looks the same as one that did not.
-        return None, [("NOTE", "the run stopped; check that the tool did not run")] if name == "cut_off_call" else []
+        why, findings = unfinished(log, first) if code == 0 else (None, [])
+        if name == "cut_off_call" and not why and not findings:  # a call that ran looks the same as one that did not
+            findings = [("NOTE", "no result was sent for the cut-off call; check that the tool did not run")]
+        return why, findings
     if name == "endless_calls":
         if log["capped"]:
             return None, [("FAIL", f"no turn limit below {a.cap} requests")]

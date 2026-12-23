@@ -3,8 +3,8 @@
 A plain-HTTP agent. FMT picks the request format (anthropic or openai) and V, a comma-separated
 list, picks designs and bugs: planner, notools, cache, optional, verify, backoff, retryforever,
 hangdown, cutok, emptyok, nolimit, abortunknown, ignorecalls, dropmulti, firstonly, cutresult,
-summarize, serverheld, wrapup, planner_tools, planner_none, terminal, runcut, slow, hangloop,
-serial, split, reset.
+summarize, serverheld, wrapup, planner_tools, planner_none, terminal, runcut, retrycut, slow,
+hangloop, serial, split, reset.
 """
 import json
 import os
@@ -130,9 +130,11 @@ def main():
             time.sleep(60)
         message, text, calls, cut = post(marked(messages) if "cache" in V else messages)
         if cut and "cutok" not in V:
-            if "runcut" in V:  # runs the calls and then stops, so no result is ever sent
+            if "runcut" in V or "retrycut" in V:  # runs the calls but never sends their results
                 for _, name, arguments in calls:
                     execute(name, arguments)
+            if "retrycut" in V:  # drops the reply and asks again
+                continue
             if "cutresult" in V and calls:  # answers each call without running it, with no error flag
                 messages.append(message)
                 answer(messages, [(i, True, "Not executed: the reply was cut off.") for i, _, _ in calls])

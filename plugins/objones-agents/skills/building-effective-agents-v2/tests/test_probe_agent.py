@@ -204,7 +204,7 @@ def test_args_that_fail_like_the_failing_ones_are_noticed_without_an_error_flag(
 
 def test_hanging_agent_fails_and_is_not_left_running(tmp_path):
     out = probe("hangs.py", "--only", "cut_off_text", "--timeout", "1", pid_file=tmp_path / "pid")
-    assert out.returncode == 1 and "still running" in out.stdout
+    assert out.returncode == 1 and "still running" in out.stdout and "raise --timeout" in out.stdout
     with pytest.raises(ProcessLookupError):
         os.kill(int((tmp_path / "pid").read_text()), 0)
 
@@ -452,12 +452,12 @@ def test_help_states_the_limits():
         assert words in text
 
 
-STOPPED = "the run stopped; check that the tool did not run"
+STOPPED = "no result was sent for the cut-off call; check that the tool did not run"
 
 
 @pytest.mark.parametrize("fmt", FORMATS)
-@pytest.mark.parametrize("design", ["", "runcut"])
-def test_run_that_stops_at_a_cut_off_call_is_a_note_not_a_pass(fmt, design):
+@pytest.mark.parametrize("design", ["", "runcut", "retrycut"])
+def test_cut_off_call_without_a_result_is_a_note_not_a_pass(fmt, design):
     out = variant(fmt, design, "--only", "cut_off_call")
     assert out.returncode == 0 and "NOTE cut_off_call" in out.stdout and STOPPED in out.stdout
 
