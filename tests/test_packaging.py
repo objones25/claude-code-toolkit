@@ -18,7 +18,7 @@ EXPECTED = {
         "transformer-architecture",
     },
     "objones-tooling": {"hook-writer", "setup"},
-    "objones-agents": {"building-effective-agents"},
+    "objones-agents": {"building-effective-agents", "building-effective-agents-v2"},
     "objones-research": {"paper-writing"},
 }
 HOOKS = {

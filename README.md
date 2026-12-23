@@ -7,7 +7,7 @@ The skills, hooks and rules I use in Claude Code every day, packaged as five plu
 | [objones-core](#objones-core) | 8 Python engineering skills and 12 [rules](#rules) | about 1,100 tokens |
 | [objones-ml](#objones-ml) | 5 machine learning and scientific computing skills | about 650 tokens |
 | [objones-tooling](#objones-tooling) | 2 skills, for writing hooks and setting up projects | about 130 tokens |
-| [objones-agents](#objones-agents) | 1 skill for designing and debugging AI agents | about 120 tokens |
+| [objones-agents](#objones-agents) | 2 skills for designing and debugging AI agents | about 230 tokens |
 | [objones-research](#objones-research) | 1 skill for writing and checking research papers, a reviewer agent, and a [hook](#hooks) that lints paper edits | about 330 tokens |
 
 The token counts are estimates from `claude plugin details`, as of 2026-12-17. They cover the skill descriptions Claude always sees. A skill's full text loads only when it is used.
@@ -84,6 +84,7 @@ Claude picks a skill when your request matches its description. You can also cal
 | Skill | What it does |
 | --- | --- |
 | [building-effective-agents](plugins/objones-agents/skills/building-effective-agents/) | Diagnoses and designs LLM agents and their harnesses, routing each symptom to a starting reference, with mostly stdlib scripts and an A/B eval set. |
+| [building-effective-agents-v2](plugins/objones-agents/skills/building-effective-agents-v2/) | Holds LLM agents to seven standards, with a script that runs your agent against a fake model and injects faults, and tested examples of an agent loop and an agent eval. |
 
 ### objones-research
 
