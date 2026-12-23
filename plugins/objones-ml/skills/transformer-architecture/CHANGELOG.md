@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1, 2026-12-22
+
+The description sends PyTorch questions to pytorch-v2, which replaced pytorch.
+
 ## 1.3.0, 2026-12-17: calling TRL, and fixes from a partial audit
 
 Four reviewers each audited one area (TRL, post-training claims, architecture scripts, stability). Their serious findings were rechecked before anything changed. It was a partial audit: the DeepSeek-V2, V3 and MoE digests were not rechecked, nothing ran on a GPU, and the new evals have not been run against a model. One known gap: `--from-hf-config` can be off by about 0.1% for a config with `attention_bias` or `mlp_bias` set: it counts an MLP bias that Gemma 2 ignores, and misses some attention biases in DeepSeek-V2 and V3 (measured on small configs).

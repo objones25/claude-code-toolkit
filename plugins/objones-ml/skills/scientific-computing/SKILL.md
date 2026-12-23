@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: The scripts/ helpers run on Python 3.10+ with numpy and scipy installed; numpy 2.5 / scipy 1.18 themselves need Python 3.12+. Reference docs target numpy 2.5.5 / scipy 1.18.1 and list what differs on numpy 2.4 / scipy 1.17 and which APIs need newer versions. No network access required by the scripts. The tests' unit checks need only pytest; the release checks need `uv` and PyPI access (or a warm uv cache) and skip without them.
 metadata:
   author: owenbeckettjones
-  version: 1.1.0
+  version: 1.1.1
   numpy-version: "2.5.5"
   scipy-version: "1.18.1"
   test-command: uv run --isolated --no-project --with pytest python -m pytest scripts/tests -q
