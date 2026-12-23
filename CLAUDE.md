@@ -31,7 +31,7 @@ A skill is approved only when it meets all of these.
 
 ### It earns its place
 
-1. **It beats no skill.** Run three realistic prompts in fresh sessions with the skill off and record what goes wrong. The skill holds only what fixes those failures, plus facts Claude cannot know. If the baseline is as good, there is no skill. If the baseline passes every prompt, the prompts are too easy: make them harder before judging.
+1. **It beats no skill.** On the eval tasks (see Evals below), the skill scores higher than no skill, and higher than the version it replaces at no greater cost. The skill holds only what fixes the failures the no-skill runs show, plus facts Claude cannot know. If no skill does as well, there is no skill.
 2. **Tested on the models that run it.** Baselines and evals run on Opus, and also on Sonnet when subagents use the skill. Re-run them when a new model ships and delete what it no longer needs.
 3. **No hobbling.** Cut anything a strong model already knows or would do anyway. No explanations of general concepts, no step-by-step scripts for work with many valid approaches, no "take your time", "be thorough", "CRITICAL" or repeated key points.
 4. **Teach it to fish.** A skill sets standards, warns against the mistakes Claude makes, and carries a few examples or scripts. Where Claude needs reference material, point to the docs, source or paper instead of restating it. A fact that changes with releases names the version it was checked on.
@@ -55,8 +55,22 @@ A skill is approved only when it meets all of these.
 
 14. **Scripts over prose for fragile steps.** A step that must come out the same every time is a script with tests, and its errors name the problem and what would fix it.
 15. **Feedback loops.** Quality-critical output is checked, fixed and checked again until it passes. The check can be a script or a short list to compare against.
-16. **Evals.** `evals/` holds at least three prompts: ones that should trigger the skill, one that should not, and the expected behaviour. Keep the baseline result next to them.
+16. **Evals.** `evals/` holds the skill's eval tasks and the latest `summary.md`, built and run as the Evals section says.
 17. **Must-hold rules become hooks.** A rule that can never be broken goes in the plugin's `hooks/hooks.json`, not in the skill's wording or its frontmatter.
+
+## Evals
+
+An eval measures what the skill's output does, never whether Claude followed the skill's wording.
+
+- **Hard tasks.** Base tasks on where agents are measured to fail, not on puzzles with one planted trap. A task is a small realistic project of several files, given with an open-ended prompt a user would write ("add tests for the invoicing package"). A prompt that names the standard being tested hides the skill's effect.
+- **Scored by running code.** Each task has a hidden `check.py` that scores the result: hidden mutants or real bugs the agent's tests must catch, a known fix that must pass, a stress run that must hold, a runtime budget. An LLM grades only what code cannot, and then against a hidden answer list.
+- **Hidden means hidden.** Mutants, fixed code and reference solutions live in the task's `hidden/` and are never copied into a run.
+- **Every task is checked before it is run.** `scripts/check_eval.py` proves the hidden reference solution scores full marks and that doing nothing fails.
+- **Calibrated on no skill.** A task stays only if Opus without the skill falls clearly short on it (for example under 70% of mutants killed, or failing at least one of two runs). Replace tasks it aces.
+- **Arms and repeats.** Compare no skill, the version being replaced and the candidate, at least two runs each, and record cost, turns and time beside each score.
+- **Triggering is separate.** Check that the description loads the skill on prompts it should and not on a nearby one, apart from the scored tasks.
+
+Task layout and commands are in the docstring of `scripts/run_evals.py`.
 
 ## Hook standards
 
@@ -81,3 +95,4 @@ A skill is approved only when it meets all of these.
 | A hook or `scripts/` | `uv run --isolated --no-project --with pytest python -m pytest hooks/tests scripts/tests` |
 | The plugin manifests | `claude plugin validate .` |
 | A skill's scripts | its own tests, from its folder |
+| A skill's eval task | `uv run --isolated --no-project --with pytest python scripts/check_eval.py skills/<name>/evals/<task>` |
