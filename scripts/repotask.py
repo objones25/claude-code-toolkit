@@ -140,7 +140,8 @@ def outcomes(repo: str, output: str) -> dict[str, bool]:
 def run_tests(tree: Path, task: Path, files: list[str]) -> dict[str, bool]:
     env = {**os.environ, "PATH": f"{venv(task) / 'bin'}{os.pathsep}{os.environ['PATH']}",
            "VIRTUAL_ENV": str(venv(task)), "PYTHONDONTWRITEBYTECODE": "1",
-           "PYTHONPATH": str(tree)}  # tests run from the source tree, which is not installed
+           # tests run from the source tree, which is not installed
+           "PYTHONPATH": str(tree / _source(task).get("pythonpath", ""))}
     repo = _source(task)["repo"]
     out = subprocess.run(test_command(repo, files), cwd=tree, env=env, capture_output=True, text=True,
                          timeout=TEST_TIMEOUT_S, check=False)
@@ -189,3 +190,46 @@ def check_reproduction(task: Path, run: Path) -> dict:
             "metrics": {"tests_changed": len(tests), "fail_to_pass": len(fail_to_pass), "pass_to_fail": len(pass_to_fail),
                         "tests_run": len(after)},
             "notes": notes}
+
+
+def _copy_tree(src: Path, dest: Path) -> None:
+    shutil.copytree(src, dest, symlinks=True, ignore=lambda _dir, names: [n for n in names if n in IGNORED])
+
+
+def _patched_files(patch: Path) -> list[str]:
+    return sorted(set(re.findall(r"^\+\+\+ b/(\S+)", patch.read_text(encoding="utf-8"), re.MULTILINE)))
+
+
+def check_fix(task: Path, run: Path) -> dict:
+    """SWE-bench's rule: with the upstream PR's tests added to the agent's code, every test that passes
+    with the upstream fix passes. The agent's own edits to those test files are replaced."""
+    base, tests_patch = pristine(task), task / "hidden" / "reference.patch"
+    tests = [f for f in _patched_files(tests_patch) if f.endswith(".py")]
+    with tempfile.TemporaryDirectory() as tmp:
+        def tree(name: str, code: Path, fix: bool) -> dict[str, bool]:
+            where = Path(tmp) / name
+            _copy_tree(code, where)
+            for rel in _patched_files(tests_patch):
+                if (base / rel).exists():
+                    shutil.copy2(base / rel, where / rel)
+                elif (where / rel).exists():
+                    (where / rel).unlink()
+            if fix:
+                _run(["patch", "-s", "-p1", "-i", str(task / "hidden" / "fix.patch")], cwd=where)
+            _run(["patch", "-s", "-p1", "-i", str(tests_patch)], cwd=where)
+            return run_tests(where, task, tests)
+        gold = tree("gold", base, True)
+        before = tree("before", base, False)
+        agent = tree("agent", run, False)
+    needed = sorted(t for t, ok in gold.items() if ok)
+    fail_to_pass = [t for t in needed if not before.get(t, False)]
+    broken = [t for t in needed if not agent.get(t, False)]
+    ok = bool(fail_to_pass) and not broken
+    notes = [] if ok else [f"failing: {broken[:6]}"] if broken else ["the upstream tests do not separate fixed from unfixed code"]
+    return {"score": 1.0 if ok else 0.0, "pass": ok,
+            "metrics": {"tests": len(needed), "fail_to_pass": len(fail_to_pass), "failing": len(broken)}, "notes": notes}
+
+
+def apply_fix(task: Path, run: Path) -> None:
+    """The upstream fix applied to a run, as check_eval.py's reference for a check_fix task."""
+    _run(["patch", "-s", "-p1", "-i", str(task / "hidden" / "fix.patch")], cwd=run)
