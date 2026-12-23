@@ -22,7 +22,8 @@
     "plugins/objones-research/skills/paper-writing",
     "archive/pytest-expert",
     "plugins/objones-core/skills/pytest-expert-v2",
-    "plugins/objones-ml/skills/pytorch",
+    "archive/pytorch",
+    "plugins/objones-ml/skills/pytorch-v2",
     "plugins/objones-ml/skills/robot-learning-expert",
     "plugins/objones-ml/skills/scientific-computing",
     "plugins/objones-core/skills/scriptify",
@@ -168,8 +169,16 @@
       ]
     },
     {
-      "root": "plugins/objones-ml/skills/pytorch",
+      "root": "archive/pytorch",
       "extraPaths": []
+    },
+    {
+      "root": "plugins/objones-ml/skills/pytorch-v2",
+      "extraPaths": [
+        "plugins/objones-ml/skills/pytorch-v2/scripts",
+        "plugins/objones-ml/skills/pytorch-v2/examples/training_loop",
+        "plugins/objones-ml/skills/pytorch-v2/examples/model_tests"
+      ]
     },
     {
       "root": "plugins/objones-ml/skills/robot-learning-expert",

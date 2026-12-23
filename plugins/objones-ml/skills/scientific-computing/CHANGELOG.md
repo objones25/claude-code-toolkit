@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1, 2026-12-22
+
+The description sends PyTorch questions to pytorch-v2, which replaced pytorch.
+
 ## 1.1.0, 2026-12-18
 
 Moves the skill to numpy 2.5.5 / scipy 1.18.1 and corrects what a partial audit on 2026-12-17 found. The audit checked 317 of 2180 claims, chosen by risk; the rest of the skill was not checked.

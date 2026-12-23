@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2, 2026-12-22
+
+The description sends PyTorch questions to pytorch-v2, which replaced pytorch.
+
 ## 0.2.1, 2026-12-17
 
 `INSTALL.md` starts with the `objones-core` plugin, and copying the folder uses its new place in the repo. No change in behavior.

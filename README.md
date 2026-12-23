@@ -7,12 +7,12 @@ I mostly use built-in skills and other people's plugins now. These got too big t
 | Plugin | What you get | Added to every session |
 | --- | --- | --- |
 | [objones-core](#objones-core) | 8 Python engineering skills and 12 [rules](#rules) | about 1,100 tokens |
-| [objones-ml](#objones-ml) | 5 machine learning and scientific computing skills | about 650 tokens |
+| [objones-ml](#objones-ml) | 5 machine learning and scientific computing skills | about 620 tokens |
 | [objones-tooling](#objones-tooling) | 2 skills, for writing hooks and setting up projects | about 130 tokens |
 | [objones-agents](#objones-agents) | 1 skill for designing and debugging AI agents | about 110 tokens |
 | [objones-research](#objones-research) | 1 skill for writing and checking research papers, a reviewer agent, and a [hook](#hooks) that lints paper edits | about 330 tokens |
 
-The token counts are estimates from `claude plugin details`, as of 2026-12-17. They cover the skill descriptions Claude always sees. A skill's full text loads only when it is used.
+The token counts are estimates from `claude plugin details`, as of 2026-12-17 (objones-ml as of 2026-12-22). They cover the skill descriptions Claude always sees. A skill's full text loads only when it is used.
 
 ## Install
 
@@ -69,7 +69,7 @@ Claude picks a skill when your request matches its description. You can also cal
 | Skill | What it does |
 | --- | --- |
 | [massively-parallel-rl](plugins/objones-ml/skills/massively-parallel-rl/) | Scales RL to thousands or millions of vectorized environments, with runnable JAX scaffolds, scaling-law tools and tests pinned to published results. |
-| [pytorch](plugins/objones-ml/skills/pytorch/) | PyTorch 2.16 engineering reference with a linter, a training triage tool, memory sizing and an API drift checker. |
+| [pytorch-v2](plugins/objones-ml/skills/pytorch-v2/) | Holds PyTorch 2.16 code and results to seven standards, with a script that checks what a real training step updates, a script that checks a forward pass for leaks between samples, padding and positions, and three examples. |
 | [robot-learning-expert](plugins/objones-ml/skills/robot-learning-expert/) | Explains RL concepts and helps design and debug robot policies, using a routing `SKILL.md`, paper digests and tested numerical oracle scripts. |
 | [scientific-computing](plugins/objones-ml/skills/scientific-computing/) | NumPy and SciPy engineering reference with a symptom-indexed debugging guide and a version-drift checker. |
 | [transformer-architecture](plugins/objones-ml/skills/transformer-architecture/) | Sizes, implements and debugs decoder-only transformer LLMs, with exact-count budget scripts, property tests and paper digests. |

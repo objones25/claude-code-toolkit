@@ -20,11 +20,10 @@ Run a skill's tests from its own folder with the `test-command` in its `SKILL.md
 | async-expert | `--with httpx` | `scripts` |
 | bash-scripting-specialist | none | `scripts/tests` |
 | hook-writer | none | `tests` |
-| pytorch | `--with torch==2.16.0 --with torchvision==0.29.2 --with numpy` | `tests` (about 4 minutes) |
 
-Add `--isolated` after `uv run` to any `test-command` too. Without it, uv also uses a `.venv` it finds in a parent folder, and some pytorch tests then fail.
+Add `--isolated` after `uv run` to any `test-command` that lacks it. Without it, uv also uses a `.venv` it finds in a parent folder, and tests can then pick up its packages.
 
-pytorch's torch version is pinned because its tests check the references against the installed torch: `test_shipped_references_have_no_doc_findings` fails on any release whose defaults or names differ from what the references say. When a new torch comes out, update the skill for it (its "Extend this skill" step 5), then raise the pin.
+pytorch-v2's `test-command` pins torch because `test_moved_or_gone_matches_the_installed_torch` checks the `torch.` names under "Moved or gone" in its `SKILL.md` against the installed version, and fails on any other minor version. When a new torch comes out, review those lines and the version in their heading, then raise the pin and rerun the skill's tests.
 
 ## What changes together
 
