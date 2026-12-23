@@ -3,8 +3,8 @@
 
     python3 scripts/check_eval.py skills/<name>/evals/<task> [--python PATH]
 
-Builds two fake runs from the task's workspace: one with hidden/fixed/ laid over it and
-hidden/reference_tests/ copied into tests/ (each if present), one left as it is. The reference run must score 1.0 and pass; the empty
+Builds two fake runs from the task's workspace (or setup.py): one with hidden/fixed/ laid over it,
+hidden/reference_tests/ copied into tests/ and hidden/reference.patch applied (each if present), one left as it is. The reference run must score 1.0 and pass; the empty
 run must not pass. That proves every mutant applies, every mutant can be killed, and the
 checker does not reward doing nothing. Use --python for an interpreter with pytest.
 Standard library only.
@@ -21,6 +21,8 @@ import tempfile
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent
+sys.path.insert(0, str(SCRIPTS))
+from run_evals import materialize
 
 
 def score(task: Path, run: Path, python: str) -> dict:
@@ -39,9 +41,12 @@ def main() -> int:
     task = args.task.resolve()
     with tempfile.TemporaryDirectory() as tmp:
         empty = Path(tmp) / "empty"
-        shutil.copytree(task / "workspace", empty)
+        materialize(task, empty)
         full = Path(tmp) / "full"
-        shutil.copytree(task / "workspace", full)
+        materialize(task, full)
+        if (task / "hidden" / "reference.patch").is_file():
+            subprocess.run(["patch", "-s", "-p1", "-i", str(task / "hidden" / "reference.patch")], cwd=full,
+                           check=True, timeout=60)
         if (task / "hidden" / "reference_tests").is_dir():
             shutil.copytree(task / "hidden" / "reference_tests", full / "tests", dirs_exist_ok=True)
         if (task / "hidden" / "fixed").is_dir():

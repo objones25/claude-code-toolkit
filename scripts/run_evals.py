@@ -7,7 +7,8 @@
 
 A task is a folder under <skill>/evals/ holding:
     task.json     {"prompt": "...", "about": "what it measures"}
-    workspace/    the project the agent starts from
+    workspace/    the project the agent starts from, or
+    setup.py      `python setup.py <run folder>` builds it at run time (see repotask.py)
     check.py      `python check.py <run folder>` prints one JSON line:
                   {"score": 0..1, "pass": bool, "metrics": {...}, "notes": [...]}
     hidden/       mutants, fixed code, reference tests: never copied into a run
@@ -83,8 +84,10 @@ def load_tasks(skill: Path) -> list[Task]:
     evals = (skill / "evals").resolve()  # check.py runs with its task folder as cwd
     tasks = []
     for folder in sorted(p for p in evals.iterdir() if p.is_dir() and p.name != "__pycache__") if evals.is_dir() else []:
-        needed = [folder / "task.json", folder / "workspace", folder / "check.py"]
+        needed = [folder / "task.json", folder / "check.py"]
         missing = [p.name for p in needed if not p.exists()]
+        if not (folder / "workspace").is_dir() and not (folder / "setup.py").is_file():
+            missing.append("workspace/ or setup.py")
         if missing:
             raise EvalError(f"Task {folder} is missing {missing}; see this script's docstring for the layout.")
         prompt = json.loads((folder / "task.json").read_text(encoding="utf-8")).get("prompt")
@@ -115,19 +118,38 @@ def skill_name(skill: Path) -> str:
     return skill.name
 
 
+def materialize(task_folder: Path, dest: Path) -> None:
+    """The task's starting project at dest: a copy of workspace/, or what setup.py builds."""
+    if (task_folder / "workspace").is_dir():
+        shutil.copytree(task_folder / "workspace", dest, ignore=shutil.ignore_patterns("__pycache__"))
+        return
+    out = subprocess.run([sys.executable, str(task_folder / "setup.py"), str(dest)], cwd=task_folder,
+                         env={**os.environ, "PYTHONPATH": str(SCRIPTS)}, capture_output=True, text=True,
+                         timeout=3600, check=False)
+    if out.returncode != 0:
+        raise EvalError(f"{task_folder.name}/setup.py exited {out.returncode}: {out.stderr[-1500:]}")
+
+
+def with_project_venv(folder: Path, env: dict[str, str]) -> dict[str, str]:
+    """A run that brings its own .venv (a real repository's pinned packages) uses it first."""
+    venv = folder / ".venv"
+    if not (venv / "bin" / "python").exists():
+        return env
+    return {**env, "VIRTUAL_ENV": str(venv), "PATH": f"{venv / 'bin'}{os.pathsep}{env['PATH']}"}
+
+
 def prepare(folder: Path, task: Task, skills: tuple[Path, ...]) -> None:
     """A fresh repo of the task's workspace, with the given skills installed."""
-    shutil.copytree(task.folder / "workspace", folder, ignore=shutil.ignore_patterns("__pycache__"))
+    materialize(task.folder, folder)
     git = ["git", "-C", str(folder), "-c", "user.name=eval", "-c", "user.email=eval@example.com",
            "-c", "commit.gpgsign=false"]
     subprocess.run([*git, "init", "-q", "-b", "work"], check=True, timeout=30)
-    subprocess.run([*git, "add", "-A"], check=True, timeout=30)
-    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "start"], check=True, timeout=30)
+    (folder / ".git" / "info" / "exclude").write_text(".claude/\n.venv\n")
+    subprocess.run([*git, "add", "-A"], check=True, timeout=300)  # a real repository has thousands of files
+    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "start"], check=True, timeout=300)
     for skill in skills:
         shutil.copytree(skill, folder / ".claude" / "skills" / skill_name(skill),
                         ignore=shutil.ignore_patterns("evals", "__pycache__", ".hypothesis", ".pytest_cache"))
-    if skills:
-        (folder / ".git" / "info" / "exclude").write_text(".claude/\n")
 
 
 def read_stream(raw: str) -> dict:
@@ -167,7 +189,7 @@ def execute(run: Run, task: Task, arm: Arm, *, model: str, env: dict[str, str]) 
             prepare(run.folder, task, arm.skills)
             out = subprocess.run(["claude", "-p", task.prompt, "--model", model, "--permission-mode", "acceptEdits",
                                   "--allowedTools", *ALLOWED_TOOLS, "--output-format", "stream-json", "--verbose"],
-                                 cwd=run.folder, env=env, capture_output=True, text=True, timeout=RUN_TIMEOUT_S,
+                                 cwd=run.folder, env=with_project_venv(run.folder, env), capture_output=True, text=True, timeout=RUN_TIMEOUT_S,
                                  check=False)
             if out.returncode != 0 and not out.stdout:
                 raise EvalError(f"claude exited {out.returncode}: {out.stderr[-500:]}")

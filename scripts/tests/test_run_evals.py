@@ -40,8 +40,19 @@ def make_task(root: Path) -> Path:
 
 def test_load_tasks_names_what_is_missing(tmp_path):
     (tmp_path / "evals" / "broken").mkdir(parents=True)
-    with pytest.raises(run_evals.EvalError, match=r"missing \['task.json', 'workspace', 'check.py'\]"):
+    with pytest.raises(run_evals.EvalError, match=r"missing \['task.json', 'check.py', 'workspace/ or setup.py'\]"):
         run_evals.load_tasks(tmp_path)
+
+
+def test_a_task_can_build_its_workspace_with_setup_py(tmp_path):
+    task = tmp_path / "evals" / "repo"
+    task.mkdir(parents=True)
+    (task / "task.json").write_text('{"prompt": "fix it"}')
+    (task / "check.py").write_text("")
+    (task / "setup.py").write_text("import sys, pathlib\np = pathlib.Path(sys.argv[1]); p.mkdir(); (p / 'a.py').write_text('x = 1')\n")
+    [loaded] = run_evals.load_tasks(tmp_path)
+    run_evals.materialize(loaded.folder, tmp_path / "run")
+    assert (tmp_path / "run" / "a.py").read_text() == "x = 1"
 
 
 def test_parse_arm(tmp_path):
