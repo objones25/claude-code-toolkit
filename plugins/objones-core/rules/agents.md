@@ -9,7 +9,7 @@ paths:
 
 # LLM apps and agents
 
-Use the `building-effective-agents` skill for design and diagnosis. These apply even when it isn't loaded.
+Use the `building-effective-agents-v2` skill for design and diagnosis. These apply even when it isn't loaded.
 
 - Check an agent's result against real state (a test, a query, the file). Never accept its own "done" or a single LLM judge as proof.
 - Make failed, empty and truncated tool results visible to the agent. Retry a bounded number of times, then report the failure. Never answer from a result that didn't arrive.
