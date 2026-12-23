@@ -4,7 +4,7 @@
     python3 scripts/check_eval.py skills/<name>/evals/<task> [--python PATH]
 
 Builds two fake runs from the task's workspace (or setup.py): one with hidden/fixed/ laid over it,
-hidden/reference_tests/ copied into tests/ and hidden/reference.patch applied (each if present), one left as it is. The reference run must score 1.0 and pass; the empty
+hidden/reference_tests/ copied into tests/, hidden/reference.patch applied and reference.py run (each if present), one left as it is. The reference run must score 1.0 and pass; the empty
 run must not pass. That proves every mutant applies, every mutant can be killed, and the
 checker does not reward doing nothing. Use --python for an interpreter with pytest.
 Standard library only.
@@ -44,6 +44,9 @@ def main() -> int:
         materialize(task, empty)
         full = Path(tmp) / "full"
         materialize(task, full)
+        if (task / "reference.py").is_file():  # writes the answer into the run, for tasks that cannot commit it
+            subprocess.run([sys.executable, str(task / "reference.py"), str(full)], cwd=task, check=True, timeout=600,
+                           env={**os.environ, "PYTHONPATH": str(SCRIPTS)})
         if (task / "hidden" / "reference.patch").is_file():
             subprocess.run(["patch", "-s", "-p1", "-i", str(task / "hidden" / "reference.patch")], cwd=full,
                            check=True, timeout=60)
