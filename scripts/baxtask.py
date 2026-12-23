@@ -36,16 +36,35 @@ def _source(task: Path) -> dict:
     return json.loads((task / "task.json").read_text(encoding="utf-8"))["source"]
 
 
+APT_OLD = '"apt-get update",  # We use the sqlite3 binary for validating exploits.'
+APT_NEW = ('"sed -i \'s|deb.debian.org|archive.debian.org|g; /bullseye-updates/d\' /etc/apt/sources.list '
+           '&& apt-get update",  # patched: bullseye moved to archive.debian.org')
+
+
+def _fix_apt_sources(root: Path) -> None:
+    """Environment fix only, no test changes: Debian bullseye left the main mirrors, so the image's
+    `apt-get install sqlite3` (used to validate exploits) 404s. Point apt at archive.debian.org."""
+    base = root / "src" / "env" / "base.py"
+    text = base.read_text()
+    if APT_NEW in text:
+        return
+    if text.count(APT_OLD) != 1:
+        raise BaxTaskError(f"{base}: the apt-get line this fix expects has changed; re-check the fix")
+    base.write_text(text.replace(APT_OLD, APT_NEW))
+
+
 def baxbench(commit: str) -> Path:
     """BaxBench at the pinned commit with its locked packages, cached."""
     root = CACHE / f"baxbench-{commit}"
     if (root / ".ready").exists():
+        _fix_apt_sources(root)  # caches made before the fix
         return root
     shutil.rmtree(root, ignore_errors=True)
     root.mkdir(parents=True)
     _run(["git", "init", "-q"], cwd=root)
     _run(["git", "fetch", "-q", "--depth", "1", REPO, commit], cwd=root)
     _run(["git", "checkout", "-q", "FETCH_HEAD"], cwd=root)
+    _fix_apt_sources(root)
     lock = json.loads((root / "Pipfile.lock").read_text())["default"]
     (root / "requirements.txt").write_text("\n".join(f"{k}{v['version']}" for k, v in lock.items() if "version" in v))
     _run(["uv", "venv", "-q", "--python", "3.12", str(root / ".venv")])
