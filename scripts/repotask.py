@@ -124,8 +124,8 @@ def test_command(repo: str, files: list[str]) -> list[str]:
 
 
 DJANGO_RESULT = re.compile(r"^(\w+) \(([\w.]+)\)\n?(?:.*\n)??.*? \.\.\. (ok|FAIL|ERROR|skipped.*|expected failure|unexpected success)$",
-                           re.M)
-PYTEST_RESULT = re.compile(r"^(PASSED|FAILED|ERROR|XPASS|XFAIL|SKIPPED) (\S+)", re.M)
+                           re.MULTILINE)
+PYTEST_RESULT = re.compile(r"^(PASSED|FAILED|ERROR|XPASS|XFAIL|SKIPPED) (\S+)", re.MULTILINE)
 
 
 def outcomes(repo: str, output: str) -> dict[str, bool]:
