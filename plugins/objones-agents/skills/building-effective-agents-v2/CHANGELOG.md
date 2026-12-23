@@ -16,7 +16,7 @@ First version of v2, a much smaller rewrite of building-effective-agents: seven 
 |---|---|
 | Loop example tests, Python 3.10 | 53 passed |
 | Eval example tests, Python 3.10 | 29 passed |
-| Probe tests, Python 3.13 | 129 passed |
+| Probe tests, Python 3.13 and 3.10 | 149 passed |
 | Skill structure tests, Python 3.13 | 13 passed |
 | Shortcuts planted in the loop example, one at a time | 53 of 53 made a test fail |
 | Shortcuts planted in the eval example, one at a time | 39 of 39 made a test fail |
@@ -29,8 +29,8 @@ Bugs were planted one at a time in two test agents and each was probed with a fu
 
 | Test agent | Planted bugs found | FAIL on the correct version |
 |---|---|---|
-| Built on the Anthropic SDK (Messages) | 13 | none |
-| Plain HTTP (chat completions) | 12 | none, with 4 notes |
+| Built on the Anthropic SDK (Messages) | 13 | none, with 1 note |
+| Plain HTTP (chat completions) | 12 | none, with 5 notes |
 
 The second agent's unflagged tool error is not found, because its request format has no error flag. The probe's tests also run it against agents built differently: a planning call before the loop, a side call after it, a tool that ends the run, no tools, moving cache markers, retries with backoff, summarized history and history held by the server. All of these agents were written for the tests.
 
