@@ -1,6 +1,6 @@
-"""A training loop, tested in test_train.py. Python 3.12, one process on CPU or CUDA.
-Under DDP also sum token counts over ranks, scale each rank's loss by the world size
-and save each rank's RNG state."""
+"""A training loop, tested in test_train.py. Python 3.11, one process: under DDP this
+file is not enough. Only CPU has been run, so exact resume is claimed only there.
+The CUDA branches are untested."""
 
 import copy
 import itertools
@@ -68,14 +68,15 @@ def windows(cfg: Config, data: Rows, seed: int, step: int) -> Iterator[Window]:
         # The order depends only on (seed, epoch), so a resume can rebuild it and skip ahead.
         shuffle = torch.Generator().manual_seed(seed * 100_003 + epoch)
         order = torch.randperm(len(data), generator=shuffle).tolist()
-        batches = [list(b) for b in itertools.batched(order, cfg.batch_size)]
+        batches = [order[i : i + cfg.batch_size] for i in range(0, len(order), cfg.batch_size)]
         del batches[: done * cfg.accum_batches]  # already trained on before the checkpoint
-        # A private generator: a new iterator otherwise draws from the global RNG,
-        # which would shift dropout in a resumed run.
-        loader = DataLoader(
-            dataset, batch_sampler=batches, collate_fn=collate, generator=torch.Generator()
-        )
-        yield from itertools.batched(loader, cfg.accum_batches)
+        # A private generator: a new iterator otherwise draws from the global RNG, which
+        # would shift dropout in a resumed run. It also seeds the workers, if you add any,
+        # anew each epoch. Exact mid-epoch resume does not cover random augmentation in them.
+        loader = DataLoader(dataset, batch_sampler=batches, collate_fn=collate, generator=shuffle)
+        micro_batches = iter(loader)
+        while window := tuple(itertools.islice(micro_batches, cfg.accum_batches)):
+            yield window
         epoch, done = epoch + 1, 0
 
 
@@ -87,25 +88,36 @@ def backward_window(model: nn.Module, window: Window, scaler: GradScaler, cfg: C
         raise ValueError("accumulation window has no labelled tokens")
     device = next(model.parameters()).device
     dtype = getattr(torch, cfg.amp_dtype) if cfg.amp_dtype else None
+    total = torch.zeros((), device=device)
     for tokens, labels in window:
         with torch.autocast(device.type, dtype=dtype, enabled=dtype is not None):
             loss = loss_sum(model(tokens.to(device)), labels.to(device)) / count
         scaler.scale(loss).backward()
+        total += loss.detach()
+    # fp16 would skip the step for this as if it were an overflow, and hide the bug.
+    if not torch.isfinite(total):
+        raise FloatingPointError(f"non-finite loss: {total.item()}")
 
 
 def update(
     model: nn.Module, optimizer: Optimizer, scaler: GradScaler, window: Window, cfg: Config
-) -> None:
+) -> bool:
+    """One optimizer step. False if the fp16 scaler skipped it because of an overflow."""
     model.train()
     optimizer.zero_grad()
     backward_window(model, window, scaler, cfg)
     scaler.unscale_(optimizer)  # or the clip threshold applies to scaled gradients
-    # An fp16 overflow is routine and scaler.step skips it. Otherwise it is a bug.
+    # An occasional fp16 overflow is routine and scaler.step skips it. Otherwise it is a bug.
     clip_grad_norm_(
         model.parameters(), cfg.grad_norm_max, error_if_nonfinite=not scaler.is_enabled()
     )
+    scale_before = scaler.get_scale()
     scaler.step(optimizer)
     scaler.update()
+    # Each overflow halves the scale. Below 1, this is no occasional overflow.
+    if scaler.is_enabled() and scaler.get_scale() < 1:
+        raise FloatingPointError("gradients stayed non-finite down to a loss scale below 1")
+    return scaler.get_scale() >= scale_before
 
 
 @torch.inference_mode()
@@ -114,10 +126,13 @@ def evaluate(model: nn.Module, data: Rows, batch_size: int) -> float:
     was_training = model.training
     model.eval()
     total, count = 0.0, 0
-    for tokens, labels in map(collate, itertools.batched(data, batch_size)):
+    for start in range(0, len(data), batch_size):
+        tokens, labels = collate(data[start : start + batch_size])
         total += loss_sum(model(tokens.to(device)), labels.to(device)).item()
         count += int((labels != IGNORE).sum())
     model.train(was_training)
+    if not math.isfinite(total):
+        raise FloatingPointError(f"non-finite validation loss: {total}")
     return total / count
 
 
@@ -136,7 +151,8 @@ def train(
     seed: int,
     stop_after: int | None = None,
 ) -> tuple[Tagger, dict[str, Any]]:
-    """Train, or resume from `path`. Returns the model and the best {"loss", "model"}."""
+    """Train, or resume from `path`. Returns the model and the best {"loss", "model"}. The
+    best model is None if nothing was evaluated yet, as when `stop_after` comes first."""
     target = torch.device(device)
     torch.manual_seed(seed)
     model = Tagger(cfg).to(target)
@@ -144,13 +160,18 @@ def train(
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=cfg.updates_total)
     scaler = GradScaler(target.type, enabled=cfg.amp_dtype == "float16")
     parts = {"model": model, "optim": optimizer, "sched": scheduler, "scaler": scaler}
-    run = asdict(cfg) | {"seed": seed}
+    # What a resume must not change. Only the sizes of the data sets: contents are not checked.
+    run = asdict(cfg) | {"seed": seed, "device": target.type}
+    run |= {"train_rows": len(data), "val_rows": len(val_data)}
     best = {"loss": math.inf, "model": None}
     step = 0
     if path.exists():
         state = torch.load(path, map_location="cpu", weights_only=True)
         if state["run"] != run:
-            raise ValueError(f"checkpoint was written by {state['run']}, this run is {run}")
+            changed = {
+                k: (state["run"].get(k), v) for k, v in run.items() if state["run"].get(k) != v
+            }
+            raise ValueError(f"checkpoint was written by another run (then, now): {changed}")
         for name, part in parts.items():
             part.load_state_dict(state[name])
         torch.set_rng_state(state["rng"])
@@ -160,8 +181,8 @@ def train(
 
     end = cfg.updates_total if stop_after is None else min(stop_after, cfg.updates_total)
     for window in itertools.islice(windows(cfg, data, seed, step), max(end - step, 0)):
-        update(model, optimizer, scaler, window, cfg)
-        scheduler.step()
+        if update(model, optimizer, scaler, window, cfg):
+            scheduler.step()
         step += 1
         # Never evaluate because of `stop_after`: a resumed run must match.
         if step % cfg.eval_every_updates == 0 or step == cfg.updates_total:

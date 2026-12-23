@@ -1,11 +1,14 @@
 """The promises train.py makes. Each test fails if its shortcut is put back."""
 
 import copy
+import itertools
+import math
 from dataclasses import replace
 
 import pytest
 import torch
 import train as T
+from torch.optim.optimizer import register_optimizer_step_pre_hook
 
 torch.set_num_threads(1)
 
@@ -25,6 +28,115 @@ def off_task(data, vocab_size):
 
 def disabled_scaler():
     return torch.amp.GradScaler("cpu", enabled=False)
+
+
+def numbered_rows(count):
+    """Rows that can be told apart: the only token of row i is i."""
+    return [(torch.tensor([i]), torch.tensor([i])) for i in range(count)]
+
+
+def rows_seen(windows):
+    return [int(token) for window in windows for tokens, _ in window for token in tokens.flatten()]
+
+
+def cosine_lr(cfg, updates_done):
+    return cfg.lr * (1 + math.cos(math.pi * updates_done / cfg.updates_total)) / 2
+
+
+@pytest.fixture
+def lrs_used():
+    """The learning rate of every optimizer step that happens during the test."""
+    seen = []
+    hook = register_optimizer_step_pre_hook(
+        lambda optimizer, args, kwargs: seen.append(optimizer.param_groups[0]["lr"])
+    )
+    yield seen
+    hook.remove()
+
+
+def test_an_epoch_holds_every_row_once_and_the_next_has_another_order():
+    cfg = T.Config()  # 50 rows: four windows of 3 batches, then a short one
+    windows = list(itertools.islice(T.windows(cfg, numbered_rows(50), seed=0, step=0), 10))
+    first, second = rows_seen(windows[:5]), rows_seen(windows[5:])
+
+    assert sorted(first) == sorted(second) == list(range(50))
+    assert first != second
+
+
+def test_each_epoch_gives_data_loader_workers_a_new_seed(monkeypatch):
+    seeds = []
+    real_loader = T.DataLoader
+
+    def recording_loader(*args, **kwargs):
+        clone = torch.Generator()
+        clone.set_state(kwargs["generator"].get_state())
+        # A loader with workers draws their base seed from its generator like this.
+        seeds.append(int(torch.empty((), dtype=torch.int64).random_(generator=clone)))
+        return real_loader(*args, **kwargs)
+
+    monkeypatch.setattr(T, "DataLoader", recording_loader)
+    list(itertools.islice(T.windows(T.Config(), numbered_rows(50), seed=0, step=0), 6))
+
+    assert len(seeds) == 2
+    assert seeds[0] != seeds[1]
+
+
+def test_each_update_uses_the_cosine_learning_rate(tmp_path, lrs_used):
+    cfg = T.Config(updates_total=6)
+    data = toy_data(cfg.vocab_size)
+    T.train(cfg, data, data, tmp_path / "a.pt", device="cpu", seed=0)
+
+    assert lrs_used == pytest.approx([cosine_lr(cfg, done) for done in range(6)])
+
+
+def test_a_skipped_update_does_not_advance_the_schedule(tmp_path, monkeypatch, lrs_used):
+    cfg = T.Config(updates_total=4, amp_dtype="float16")
+    data = toy_data(cfg.vocab_size)
+
+    class OverflowsOnce(T.Tagger):
+        def __init__(self, cfg):
+            super().__init__(cfg)
+            backwards = itertools.count()
+            # The first window has 3 micro-batches: only the first update overflows.
+            self.head.bias.register_hook(lambda g: g * math.inf if next(backwards) < 3 else g)
+
+    monkeypatch.setattr(T, "Tagger", OverflowsOnce)
+    T.train(cfg, data, data, tmp_path / "a.pt", device="cpu", seed=0)
+
+    assert lrs_used == pytest.approx([cosine_lr(cfg, done) for done in range(3)])
+
+
+@pytest.mark.parametrize(
+    ("amp_dtype", "computed_in"),
+    [(None, torch.float32), ("bfloat16", torch.bfloat16), ("float16", torch.float16)],
+)
+def test_the_forward_pass_runs_in_the_configured_precision(amp_dtype, computed_in):
+    cfg = T.Config(amp_dtype=amp_dtype)
+    model = T.Tagger(cfg)
+    seen = []
+    model.head.register_forward_hook(lambda module, args, output: seen.append(output.dtype))
+
+    T.backward_window(model, [T.collate(toy_data(cfg.vocab_size)[:4])], disabled_scaler(), cfg)
+
+    assert seen == [computed_in]
+
+
+def test_update_trains_in_train_mode_from_this_windows_gradients_only():
+    cfg = T.Config(dropout=0.0)
+    window = [T.collate(toy_data(cfg.vocab_size)[:8])]
+    torch.manual_seed(0)
+    clean = T.Tagger(cfg)
+    dirty = copy.deepcopy(clean).eval()
+    for p in dirty.parameters():
+        p.grad = torch.ones_like(p)
+
+    for model in (clean, dirty):
+        optimizer = torch.optim.SGD(model.parameters(), lr=1.0)
+        T.update(model, optimizer, disabled_scaler(), window, cfg)
+
+    assert dirty.training
+    for a, b in zip(clean.parameters(), dirty.parameters(), strict=True):
+        torch.testing.assert_close(a, b, rtol=0, atol=0)
 
 
 def test_accumulated_gradients_equal_one_large_batch():
@@ -117,27 +229,69 @@ def test_resumed_run_matches_uninterrupted_run(tmp_path, amp_dtype):
     assert scaler_states[1] == scaler_states[0]
 
 
-@pytest.mark.parametrize("change", [{"seed": 1}, {"lr": 0.5}])
+@pytest.mark.parametrize("change", ["seed", "lr", "train rows", "validation rows", "device"])
 def test_resume_refuses_a_different_run(tmp_path, change):
     cfg = T.Config(updates_total=4)
-    data = toy_data(cfg.vocab_size)
-    T.train(cfg, data, data, tmp_path / "a.pt", device="cpu", seed=0, stop_after=1)
-    seed = change.pop("seed", 0)
+    data = val = toy_data(cfg.vocab_size)
+    path = tmp_path / "a.pt"
+    T.train(cfg, data, val, path, device="cpu", seed=0, stop_after=1)
+    seed = 0
+    if change == "seed":
+        seed = 1
+    elif change == "lr":
+        cfg = replace(cfg, lr=0.5)
+    elif change == "train rows":
+        data = data[:-1]
+    elif change == "validation rows":
+        val = val[:-1]
+    else:  # as if a GPU had written it; this test has none
+        state = torch.load(path, weights_only=True)
+        assert state["run"]["device"] == "cpu"
+        state["run"]["device"] = "cuda"
+        torch.save(state, path)
 
     with pytest.raises(ValueError, match="checkpoint was written by"):
-        T.train(replace(cfg, **change), data, data, tmp_path / "a.pt", device="cpu", seed=seed)
+        T.train(cfg, data, val, path, device="cpu", seed=seed)
 
 
-def test_a_non_finite_gradient_stops_the_run():
-    cfg = T.Config(dropout=0.0)
+@pytest.mark.parametrize("amp_dtype", [None, "float16"])
+def test_a_non_finite_loss_stops_the_run(amp_dtype):
+    cfg = T.Config(dropout=0.0, amp_dtype=amp_dtype)
     window = [T.collate(toy_data(cfg.vocab_size)[:4])]
     model = T.Tagger(cfg)
     with torch.no_grad():
         model.head.bias[0] = float("nan")
     optimizer = torch.optim.SGD(model.parameters(), lr=1.0)
+    scaler = torch.amp.GradScaler("cpu", enabled=amp_dtype == "float16")
 
-    with pytest.raises(RuntimeError, match="non-finite"):
-        T.update(model, optimizer, disabled_scaler(), window, cfg)
+    with pytest.raises(FloatingPointError, match="non-finite loss"):
+        T.update(model, optimizer, scaler, window, cfg)
+
+
+@pytest.mark.parametrize(
+    ("amp_dtype", "error"), [(None, RuntimeError), ("float16", FloatingPointError)]
+)
+def test_a_non_finite_gradient_stops_the_run(amp_dtype, error):
+    cfg = T.Config(dropout=0.0, amp_dtype=amp_dtype)
+    window = [T.collate(toy_data(cfg.vocab_size)[:4])]
+    model = T.Tagger(cfg)
+    model.head.bias.register_hook(lambda g: g * math.nan)  # the loss stays finite
+    optimizer = torch.optim.SGD(model.parameters(), lr=1.0)
+    # fp16 skips and backs off; a scale of 1 is where backing off has stopped helping.
+    scaler = torch.amp.GradScaler("cpu", init_scale=1.0, enabled=amp_dtype == "float16")
+
+    with pytest.raises(error, match="non-finite"):
+        T.update(model, optimizer, scaler, window, cfg)
+
+
+def test_a_non_finite_validation_loss_stops_the_run():
+    cfg = T.Config()
+    model = T.Tagger(cfg)
+    with torch.no_grad():
+        model.head.bias[0] = float("nan")
+
+    with pytest.raises(FloatingPointError, match="non-finite validation loss"):
+        T.evaluate(model, toy_data(cfg.vocab_size), cfg.batch_size)
 
 
 def test_evaluation_ignores_batching_and_restores_mode():
