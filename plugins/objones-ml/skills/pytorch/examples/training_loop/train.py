@@ -1,6 +1,5 @@
-"""A training loop, tested in test_train.py. Python 3.11, one process: under DDP this
-file is not enough. Only CPU has been run, so exact resume is claimed only there.
-The CUDA branches are untested."""
+"""A training loop, tested in test_train.py. Python 3.11, single process (not DDP).
+Only CPU has been run: exact resume is claimed only there, and CUDA is untested."""
 
 import copy
 import itertools
@@ -70,9 +69,8 @@ def windows(cfg: Config, data: Rows, seed: int, step: int) -> Iterator[Window]:
         order = torch.randperm(len(data), generator=shuffle).tolist()
         batches = [order[i : i + cfg.batch_size] for i in range(0, len(order), cfg.batch_size)]
         del batches[: done * cfg.accum_batches]  # already trained on before the checkpoint
-        # A private generator: a new iterator otherwise draws from the global RNG, which
-        # would shift dropout in a resumed run. It also seeds the workers, if you add any,
-        # anew each epoch. Exact mid-epoch resume does not cover random augmentation in them.
+        # A private generator, so a new iterator leaves the global RNG (dropout) alone. It also
+        # seeds any workers anew each epoch; resume does not cover random augmentation in them.
         loader = DataLoader(dataset, batch_sampler=batches, collate_fn=collate, generator=shuffle)
         micro_batches = iter(loader)
         while window := tuple(itertools.islice(micro_batches, cfg.accum_batches)):
@@ -114,9 +112,11 @@ def update(
     scale_before = scaler.get_scale()
     scaler.step(optimizer)
     scaler.update()
-    # Each overflow halves the scale. Below 1, this is no occasional overflow.
     if scaler.is_enabled() and scaler.get_scale() < 1:
-        raise FloatingPointError("gradients stayed non-finite down to a loss scale below 1")
+        raise FloatingPointError(
+            "fp16 gradients kept overflowing or were NaN with a finite loss (loss scale below 1); "
+            "rerun with amp_dtype=None, which raises at the first bad gradient, or try bfloat16"
+        )
     return scaler.get_scale() >= scale_before
 
 
@@ -151,8 +151,7 @@ def train(
     seed: int,
     stop_after: int | None = None,
 ) -> tuple[Tagger, dict[str, Any]]:
-    """Train, or resume from `path`. Returns the model and the best {"loss", "model"}. The
-    best model is None if nothing was evaluated yet, as when `stop_after` comes first."""
+    """Train or resume. Returns the model and the best {"loss", "model"} (None until evaluated)."""
     target = torch.device(device)
     torch.manual_seed(seed)
     model = Tagger(cfg).to(target)
@@ -168,10 +167,7 @@ def train(
     if path.exists():
         state = torch.load(path, map_location="cpu", weights_only=True)
         if state["run"] != run:
-            changed = {
-                k: (state["run"].get(k), v) for k, v in run.items() if state["run"].get(k) != v
-            }
-            raise ValueError(f"checkpoint was written by another run (then, now): {changed}")
+            raise ValueError(f"checkpoint was written by another run: {state['run']}, now: {run}")
         for name, part in parts.items():
             part.load_state_dict(state[name])
         torch.set_rng_state(state["rng"])
@@ -180,8 +176,10 @@ def train(
         step, best = state["step"], state["best"]
 
     end = cfg.updates_total if stop_after is None else min(stop_after, cfg.updates_total)
+    applied = []
     for window in itertools.islice(windows(cfg, data, seed, step), max(end - step, 0)):
-        if update(model, optimizer, scaler, window, cfg):
+        applied.append(update(model, optimizer, scaler, window, cfg))
+        if applied[-1]:
             scheduler.step()
         step += 1
         # Never evaluate because of `stop_after`: a resumed run must match.
@@ -197,4 +195,6 @@ def train(
         partial = path.with_name(path.name + ".partial")
         torch.save(state, partial)  # after every update here; space these out for a real model
         partial.replace(path)
+    if applied and not any(applied):
+        raise FloatingPointError("no update was applied: every fp16 step overflowed or was NaN")
     return model, best

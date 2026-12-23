@@ -269,9 +269,13 @@ def test_a_non_finite_loss_stops_the_run(amp_dtype):
 
 
 @pytest.mark.parametrize(
-    ("amp_dtype", "error"), [(None, RuntimeError), ("float16", FloatingPointError)]
+    ("amp_dtype", "error", "message"),
+    [
+        (None, RuntimeError, "non-finite"),
+        ("float16", FloatingPointError, "rerun with amp_dtype=None"),
+    ],
 )
-def test_a_non_finite_gradient_stops_the_run(amp_dtype, error):
+def test_a_non_finite_gradient_stops_the_run(amp_dtype, error, message):
     cfg = T.Config(dropout=0.0, amp_dtype=amp_dtype)
     window = [T.collate(toy_data(cfg.vocab_size)[:4])]
     model = T.Tagger(cfg)
@@ -280,8 +284,56 @@ def test_a_non_finite_gradient_stops_the_run(amp_dtype, error):
     # fp16 skips and backs off; a scale of 1 is where backing off has stopped helping.
     scaler = torch.amp.GradScaler("cpu", init_scale=1.0, enabled=amp_dtype == "float16")
 
-    with pytest.raises(error, match="non-finite"):
+    with pytest.raises(error, match=message):
         T.update(model, optimizer, scaler, window, cfg)
+
+
+def test_a_non_finite_loss_in_the_first_micro_batch_stops_the_run():
+    cfg = T.Config(dropout=0.0)
+    data = toy_data(cfg.vocab_size)
+    window = [T.collate(data[i : i + cfg.batch_size]) for i in (0, 4, 8)]
+    model = T.Tagger(cfg)
+    forwards = itertools.count()
+
+    def corrupt_first(module, args, output: torch.Tensor) -> torch.Tensor:
+        return output * math.nan if next(forwards) == 0 else output
+
+    model.register_forward_hook(corrupt_first)
+
+    with pytest.raises(FloatingPointError, match="non-finite loss"):
+        T.backward_window(model, window, disabled_scaler(), cfg)
+
+
+def test_a_run_that_applies_no_update_raises(tmp_path, monkeypatch):
+    # Too short for the loss scale to back off below 1.
+    cfg = T.Config(updates_total=4, amp_dtype="float16")
+    data = toy_data(cfg.vocab_size)
+
+    class NanGradients(T.Tagger):
+        def __init__(self, cfg):
+            super().__init__(cfg)
+            self.head.bias.register_hook(lambda g: g * math.nan)
+
+    monkeypatch.setattr(T, "Tagger", NanGradients)
+    with pytest.raises(FloatingPointError, match="no update was applied"):
+        T.train(cfg, data, data, tmp_path / "a.pt", device="cpu", seed=0)
+
+
+def test_a_crash_while_saving_keeps_the_previous_checkpoint(tmp_path, monkeypatch):
+    cfg = T.Config(updates_total=4)
+    data = toy_data(cfg.vocab_size)
+    path = tmp_path / "a.pt"
+    T.train(cfg, data, data, path, device="cpu", seed=0, stop_after=1)
+
+    def die_mid_write(state, target):
+        target.write_bytes(b"half a checkpoint")
+        raise OSError("disk full")
+
+    monkeypatch.setattr(torch, "save", die_mid_write)
+    with pytest.raises(OSError, match="disk full"):
+        T.train(cfg, data, data, path, device="cpu", seed=0)
+
+    assert torch.load(path, weights_only=True)["step"] == 1
 
 
 def test_a_non_finite_validation_loss_stops_the_run():
