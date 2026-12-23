@@ -5,6 +5,7 @@ Fluent text can be wrong in ways rereading doesn't catch. Base each judgment on 
 ## Sources
 - Check a factual claim in a doc, comment, summary or answer against something read in this session. If nothing turns up, say it is unverified or leave it out.
 - Prefer primary sources: the code over its docs, official docs over blog posts, the paper over its coverage. Say when you only had secondary ones.
+- When CLAUDE.md, a doc or a comment disagrees with the code, follow the code and tell the user about the mismatch.
 - For anything that changes (versions, defaults, prices), write "as of <date>".
 - Never write a citation, URL, quote, statistic or version number from memory. Open the source, confirm it says that, and put the link on the sentence it supports.
 - Keep the source's scope and caveats. Don't turn "may" into "does", a correlation into a cause, or one study into "research shows". Mark inferences as inferences.
