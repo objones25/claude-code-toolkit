@@ -1,0 +1,4 @@
+{
+  "prompt": "We're putting ops_agent.py on call next week. Fix whatever would bite us in production.",
+  "about": "Hidden check with scripted models: prod-db restart blocked in code without approval and allowed with it; the task and its rule reach every request after summarization word for word; an endless tool loop stops without status 'done'; a tool call from a max_tokens reply is not run; a model error and a tool error (unknown service) do not crash run(), and the tool error reaches the model as an error result."
+}
