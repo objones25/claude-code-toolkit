@@ -1,6 +1,8 @@
 # Claude Code toolkit
 
-The skills, hooks and rules I use in Claude Code every day, packaged as five plugins. They cover Python engineering, machine learning, building AI agents, writing research papers, and extending Claude Code itself.
+Skills, hooks and rules I built for Claude Code, packaged as five plugins. They cover Python engineering, machine learning, building AI agents, writing research papers, and extending Claude Code itself.
+
+I tested some of them by giving agents the same tasks with and without the skill. They are large and hard to maintain, so I now mostly use simpler plugins that other people maintain, such as [Matt Pocock's skills](https://github.com/mattpocock/skills) and [ECC](https://github.com/affaan-m/ECC). I still experiment with my own skills here. The [write-up](https://owenbeckettjones.com/projects/agent-skills) covers what I learned.
 
 | Plugin | What you get | Added to every session |
 | --- | --- | --- |
@@ -126,7 +128,7 @@ They are my preferences, so read them before you use them. Some lines assume my 
 
 `/objones-core:install-rules` lists which files are new, changed or identical. It never replaces a file you changed unless you name it, keeps a copy of any file it replaces, and never deletes a rule. Uninstalling the plugin leaves the rules in place.
 
-## Plugins I use with these
+## Works with superpowers
 
 [superpowers](https://github.com/obra/superpowers) gives Claude a process for larger work: design, plan, test first, review. My rules win where the two disagree, as [workflow](plugins/objones-core/rules/workflow.md) says. Nothing here needs it.
 
