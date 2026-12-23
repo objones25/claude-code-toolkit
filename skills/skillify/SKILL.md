@@ -43,4 +43,4 @@ From the worktree:
 
 Then commit, `git push -u origin skill/<name>`, and `gh pr create` with a body that says what the skill does and which session lesson it captures. Remove the worktree with `git -C ~/claude-code-toolkit worktree remove ~/claude-code-toolkit-<name>`; the branch stays on GitHub.
 
-Give the user the pull request link. Once it is merged, sessions get the skill when the plugin updates: automatically if auto-update is on for the `objones25` marketplace, or after `/plugin marketplace update objones25`.
+Give the user the pull request link. Once it is merged, sessions get the skill when the plugin updates: automatically within a session or two if auto-update is on (see the toolkit README), or right away after `/plugin marketplace update objones25` and `/reload-plugins`.
