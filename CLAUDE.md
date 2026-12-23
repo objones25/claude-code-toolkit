@@ -32,7 +32,7 @@ A skill is approved only when it meets all of these.
 ### It earns its place
 
 1. **It beats no skill.** On the eval tasks (see Evals below), the skill scores higher than no skill, and higher than the version it replaces at no greater cost. The skill holds only what fixes the failures the no-skill runs show, plus facts Claude cannot know. If no skill does as well, there is no skill.
-2. **Tested on the models that run it.** Baselines and evals run on Opus, and also on Sonnet when subagents use the skill. Re-run them when a new model ships and delete what it no longer needs.
+2. **Tested on Opus and Sonnet.** The baseline is Opus without the skill. The skill counts as a gain if Opus with it beats that baseline, or if Sonnet with it matches the baseline at lower cost. Re-run when a new model ships and delete what it no longer needs.
 3. **No hobbling.** Cut anything a strong model already knows or would do anyway. No explanations of general concepts, no step-by-step scripts for work with many valid approaches, no "take your time", "be thorough", "CRITICAL" or repeated key points.
 4. **Teach it to fish.** A skill sets standards, warns against the mistakes Claude makes, and carries a few examples or scripts. Where Claude needs reference material, point to the docs, source or paper instead of restating it. A fact that changes with releases names the version it was checked on.
 5. **Freedom matches risk.** Open-ended work gets a goal and constraints. Fragile or costly steps get an exact command or a tested script. A copy-this checklist with go-back lines is for fragile multi-step work only.
@@ -68,7 +68,7 @@ An eval measures what the skill's output does, never whether Claude followed the
 - **Hidden means hidden.** Mutants, fixed code and reference solutions live in the task's `hidden/` and are never copied into a run.
 - **Every task is checked before it is run.** `scripts/check_eval.py` proves the hidden reference solution scores full marks and that doing nothing fails.
 - **Calibrated on no skill.** A task stays only if Opus without the skill falls clearly short on it, for example failing at least one of two runs. A no-skill score of 90% leaves no room to show a skill helps: drop tasks it aces or nearly aces and draw harder ones from the source.
-- **Arms and repeats.** Compare no skill, the version being replaced and the candidate, at least two runs each, and record cost, turns and time beside each score.
+- **Arms and repeats.** Run Opus and Sonnet each with and without the candidate skill (`--model`, one output folder per model), at least two runs each, and record cost, turns and time beside each score.
 - **Triggering is separate.** Check that the description loads the skill on prompts it should and not on a nearby one, apart from the scored tasks.
 
 Task layout and commands are in the docstring of `scripts/run_evals.py`.
