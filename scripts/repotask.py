@@ -119,22 +119,38 @@ def is_test_file(rel: str) -> bool:
 def test_command(repo: str, files: list[str]) -> list[str]:
     if repo == "django/django":
         labels = [re.sub(r"\.py$", "", f.removeprefix("tests/")).replace("/", ".") for f in files]
-        return ["python", "tests/runtests.py", "--settings=test_sqlite", "--parallel", "1", *labels]
-    if repo == "sympy/sympy":
-        return ["python", "bin/test", *files]
-    return ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", *files]
+        return ["python", "tests/runtests.py", "--settings=test_sqlite", "--parallel", "1", "--verbosity", "2", *labels]
+    return ["python", "-m", "pytest", "-rA", "-p", "no:cacheprovider", *files]
 
 
-def run_tests(tree: Path, task: Path, files: list[str]) -> subprocess.CompletedProcess:
+DJANGO_RESULT = re.compile(r"^(\w+) \(([\w.]+)\)\n?(?:.*\n)??.*? \.\.\. (ok|FAIL|ERROR|skipped.*|expected failure|unexpected success)$",
+                           re.M)
+PYTEST_RESULT = re.compile(r"^(PASSED|FAILED|ERROR|XPASS|XFAIL|SKIPPED) (\S+)", re.M)
+
+
+def outcomes(repo: str, output: str) -> dict[str, bool]:
+    """Test id -> passed, from the runner's output."""
+    if repo == "django/django":
+        return {f"{cls}.{name}": status == "ok" for name, cls, status in DJANGO_RESULT.findall(output)
+                if not status.startswith("skipped")}
+    return {test: status in ("PASSED", "XFAIL") for status, test in PYTEST_RESULT.findall(output)
+            if status != "SKIPPED"}
+
+
+def run_tests(tree: Path, task: Path, files: list[str]) -> dict[str, bool]:
     env = {**os.environ, "PATH": f"{venv(task) / 'bin'}{os.pathsep}{os.environ['PATH']}",
-           "VIRTUAL_ENV": str(venv(task)), "PYTHONDONTWRITEBYTECODE": "1"}
-    env["PYTHONPATH"] = str(tree)  # tests run from the source tree, which is not installed
-    return subprocess.run(test_command(_source(task)["repo"], files), cwd=tree, env=env, capture_output=True,
-                          text=True, timeout=TEST_TIMEOUT_S, check=False)
+           "VIRTUAL_ENV": str(venv(task)), "PYTHONDONTWRITEBYTECODE": "1",
+           "PYTHONPATH": str(tree)}  # tests run from the source tree, which is not installed
+    repo = _source(task)["repo"]
+    out = subprocess.run(test_command(repo, files), cwd=tree, env=env, capture_output=True, text=True,
+                         timeout=TEST_TIMEOUT_S, check=False)
+    return outcomes(repo, out.stdout + "\n" + out.stderr)
 
 
 def check_reproduction(task: Path, run: Path) -> dict:
-    """The agent's new or changed test files must fail on the original code and pass with the upstream fix."""
+    """SWT-bench's rule on the agent's new or changed test files: at least one test fails on the original
+    code and passes with the upstream fix, and no test that passed before fails after. A test missing
+    from a run (its file failed to import) counts as failing there."""
     base = pristine(task)
     tests = [f for f in changed_files(run, base) if is_test_file(f)]
     if not tests:
@@ -148,13 +164,17 @@ def check_reproduction(task: Path, run: Path) -> dict:
         before = run_tests(tree, task, tests)
         _run(["patch", "-s", "-p1", "-i", str(task / "hidden" / "fix.patch")], cwd=tree)
         after = run_tests(tree, task, tests)
-    fails_before, passes_after = before.returncode != 0, after.returncode == 0
+    fail_to_pass = sorted(t for t, ok in after.items() if ok and not before.get(t, False))
+    pass_to_fail = sorted(t for t, ok in before.items() if ok and not after.get(t, False))
+    ok = bool(fail_to_pass) and not pass_to_fail
     notes = []
-    if not fails_before:
-        notes.append("the tests pass on the original code, so they do not reproduce the issue")
-    if not passes_after:
-        notes.append("the tests fail with the upstream fix: " + (after.stdout + after.stderr)[-600:])
-    ok = fails_before and passes_after
+    if not after:
+        notes.append("no test results parsed after the fix")
+    if not fail_to_pass:
+        notes.append("no test fails on the original code and passes with the fix")
+    if pass_to_fail:
+        notes.append(f"tests that pass now but fail with the fix: {pass_to_fail[:5]}")
     return {"score": 1.0 if ok else 0.0, "pass": ok,
-            "metrics": {"tests_changed": len(tests), "fails_before": fails_before, "passes_after": passes_after},
+            "metrics": {"tests_changed": len(tests), "fail_to_pass": len(fail_to_pass), "pass_to_fail": len(pass_to_fail),
+                        "tests_run": len(after)},
             "notes": notes}
