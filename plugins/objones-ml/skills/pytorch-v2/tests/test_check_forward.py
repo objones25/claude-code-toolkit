@@ -741,3 +741,92 @@ def test_low_precision_noise_on_a_value_near_zero_is_tolerated():
     x = torch.tensor([1.0, 1.5, 2.0])[:, None].repeat(1, 8)
     spec = {"model": NearZero(), "inputs": {"x": x}, "padded": {"x": pad_right(x, 1, 0.0)}}
     assert check(spec).findings == []
+
+
+def test_lazy_module_the_forward_never_calls_is_left_alone():
+    class Unused(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.never, self.used = nn.LazyLinear(4), nn.Linear(4, 4)
+
+        def forward(self, x):
+            return self.used(x)
+
+    assert check({"model": Unused(), "inputs": {"x": torch.randn(3, 4)}}).findings == []
+
+
+def test_padding_row_of_a_zero_embedding_stays_zero():
+    class Summed(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.embed = nn.Embedding(12, 4, padding_idx=0)
+            nn.init.zeros_(self.embed.weight)
+
+        def forward(self, x):
+            return self.embed(x).sum(1)
+
+    x = torch.tensor([[1, 2, 3], [4, 5, 0]])
+    model = Summed()
+    report = check({"model": model, "inputs": {"x": x}, "padded": {"x": pad_right(x, 2, 0)}})
+    assert report.findings == []
+    assert any("embed.weight" in line for line in report.declared)
+    assert not model.embed.weight.any()
+
+
+def test_table_cached_from_a_zero_parameter_on_the_first_call_is_not_flagged():
+    class Cached(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.freq, self.table = nn.Parameter(torch.zeros(1)), None
+
+        def forward(self, x):
+            if self.table is None or len(self.table) < x.shape[1]:
+                self.table = self.freq * torch.arange(x.shape[1])
+            return x + self.table[: x.shape[1]]
+
+    x = torch.randn(3, 4)
+    spec = {"model": Cached(), "inputs": {"x": x}, "padded": {"x": pad_right(x, 2, 0.0)}}
+    assert check(spec).findings == []
+
+
+def test_zero_weight_that_appears_on_the_first_call_is_still_woken():
+    class ZeroLazy(nn.LazyLinear):
+        def reset_parameters(self):
+            # Linear's constructor also calls this, before there is a bias.
+            if self.bias is not None and not self.has_uninitialized_params():
+                nn.init.zeros_(self.weight)
+                nn.init.zeros_(self.bias)
+
+    class Leak(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.main, self.side = nn.Linear(4, 4), ZeroLazy(4)
+
+        def forward(self, x):
+            return self.main(x) + self.side(x.mean(0, keepdim=True))
+
+    findings = check({"model": Leak(), "inputs": {"x": torch.randn(3, 4)}}).findings
+    assert len(findings) == 1 and "other samples" in findings[0]
+
+
+def test_help_names_the_gates_and_differences_that_are_missed(capsys):
+    with pytest.raises(SystemExit):
+        main(["--help"])
+    text = " ".join(capsys.readouterr().out.split())
+    for phrase in ("in a buffer", "a frozen parameter", '"bias" in its name',
+                   "sigmoid or log scale", "3% in bfloat16", "0.4% in float16"):
+        assert phrase in text
+
+
+@pytest.mark.parametrize("kind", ["parameter", "buffer"])
+def test_model_created_under_inference_mode_cannot_be_checked(kind):
+    with torch.inference_mode():
+        model = nn.Linear(4, 4)
+        if kind == "buffer":
+            state = model.state_dict()
+    if kind == "buffer":
+        model = nn.Linear(4, 4)
+        with torch.inference_mode():
+            model.register_buffer("count", state["bias"].clone())
+    with pytest.raises(SetupError, match="inference_mode"):
+        check({"model": model, "inputs": {"input": torch.randn(3, 4)}})

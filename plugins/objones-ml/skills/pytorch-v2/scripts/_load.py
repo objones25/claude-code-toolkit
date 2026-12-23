@@ -142,6 +142,9 @@ def preserved(model, optimizer=None):
     grads = [(p, None if p.grad is None else p.grad.detach().clone()) for p in tensors]
     # Tensors the optimizer updates that live outside the model.
     held = [(p, p.detach().clone()) for p in tensors if not torch.nn.parameter.is_lazy(p)]
+    if any(t.is_inference() for t in [*dict(_tensors(model)).values(), *(p for p, _ in held)]):
+        raise SetupError("a parameter or buffer was created under torch.inference_mode(), so it "
+                         "cannot be changed or put back: create the model outside it")
     state = None if optimizer is None else copy.deepcopy(optimizer.state_dict())
     try:
         yield

@@ -55,6 +55,10 @@ known misses (a pass says nothing about these):
   - cached generation that disagrees with the full forward
   - a leak that these inputs, lengths and cut positions do not happen to show
   - a tiny leak into an output that also holds much larger values
+  - differences of about 3% in bfloat16 or 0.4% in float16, plus as much again of the largest
+    output (at most 0.03 or 0.004)
+  - a near-zero gate in a buffer, in a frozen parameter, in a parameter with "bias" in its name,
+    or behind a sigmoid or log scale
   - with "repeat": random draws that depend on each sample's length cannot be reseeded away
 """
 
@@ -286,13 +290,20 @@ def check_causal(forward, inputs, base, name, vocab):
 
 def wake_small_parameters(model) -> list:
     """Give muted weights small random values, positive so that a root or log still works."""
-    woken = []
+    woken, ids = [], set()
     with torch.no_grad():
         for name, p in model.named_parameters():
+            if torch.nn.parameter.is_lazy(p):  # in a module the forward has not called
+                continue
             if (p.requires_grad and "bias" not in name.rpartition(".")[2] and p.numel()
                     and p.is_floating_point() and p.abs().max() < SMALL_BELOW):
                 put_back(p, (torch.rand_like(p) + 0.5) * SMALL_SET_TO)
                 woken.append(name)
+                ids.add(id(p))
+        for module in model.modules():  # the padding row of an embedding is zero by design
+            row = getattr(module, "padding_idx", None)
+            if row is not None and id(getattr(module, "weight", None)) in ids:
+                module.weight[row] = 0
     return woken
 
 
@@ -315,8 +326,10 @@ def _inspect(spec) -> Report:
         else:
             report.findings.append(message)
 
+    # Woken before the first call, so that nothing is cached from a zero; preserved() puts back.
+    woken = wake_small_parameters(forward.model)
     forward(inputs, "first call")  # lets lazy layers and caches fill before state is compared
-    if woken := wake_small_parameters(forward.model):  # preserved() puts them back
+    if woken := list(dict.fromkeys(woken + wake_small_parameters(forward.model))):  # lazy ones
         report.declared.append("small parameters set to random values for the probes: "
                                f"{shorten(woken)}")
     reference = snapshot(forward.model)

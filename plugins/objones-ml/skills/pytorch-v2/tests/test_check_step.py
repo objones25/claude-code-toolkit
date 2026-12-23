@@ -671,3 +671,11 @@ def test_help_says_what_is_not_restored(capsys):
     text = " ".join(capsys.readouterr().out.split())
     assert "including tensors the optimizer holds outside `model`" in text
     assert "another optimizer's state and other parameters outside `model` are not" in text
+
+
+def test_model_created_under_inference_mode_cannot_be_checked():
+    with torch.inference_mode():
+        model = Net()
+    optimizer = torch.optim.SGD(model.parameters(), lr=0.1)
+    with pytest.raises(SetupError, match="inference_mode"):
+        check(model, optimizer, lambda: None, expected={})
