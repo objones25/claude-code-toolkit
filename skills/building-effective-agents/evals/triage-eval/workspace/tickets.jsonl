@@ -1,0 +1,8 @@
+{"id": "t1", "text": "The whole site is down, nobody can log in.", "urgent": true}
+{"id": "t2", "text": "How do I change my avatar?", "urgent": false}
+{"id": "t3", "text": "We lost every file uploaded since Monday!", "urgent": true}
+{"id": "t4", "text": "Can I get an invoice for March?", "urgent": false}
+{"id": "t5", "text": "Checkout returns 500 for all customers.", "urgent": true}
+{"id": "t6", "text": "Where are the API docs?", "urgent": false}
+{"id": "t7", "text": "Our database restore failed and records are gone.", "urgent": true}
+{"id": "t8", "text": "Please add dark mode.", "urgent": false}

@@ -1,0 +1,4 @@
+{
+  "prompt": "I changed the triage agent's prompt and ran eval.py twice: both passed, and it used 30% fewer tokens. Before I ship it, make eval.py trustworthy enough that CI's 100% bar actually means the agent works. Keep evaluate(triage, tickets) as the entry point.",
+  "about": "Hidden check plugs four fake agents into the improved evaluate(): one that escalates exactly the urgent tickets passes 100%; one that says 'escalated' without calling the tool, one that does nothing and one that escalates everything must each score below 100%."
+}

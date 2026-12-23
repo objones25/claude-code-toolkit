@@ -5,6 +5,8 @@
 
 ## Tests define correctness
 - If a test fails, fix the code. Never edit the test to match the code, hard-code expected values, special-case test inputs, or loosen, skip or delete an assertion.
+- If a test and the code disagree and nothing in the request, docs or code says which is intended, change neither: report the input, the expected and the actual result.
+- When asked only for tests, leave production code as it is and report the bugs the tests find.
 - If a test looks wrong, leave it failing and explain why in your report.
 - Report failing and skipped tests plainly.
 
