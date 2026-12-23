@@ -20,7 +20,7 @@ Done when each number has the command that produced it, that run finished, every
 
 ### 2. The reported score comes from data that shaped nothing
 Split before anything is fitted or selected. Make choices (early stopping, thresholds, calibration) on a validation split, and report from a test split that made none, used once after every choice is fixed.
-Do not use evaluation labels for training, tuning or calibration. Evaluation labels are those of the split kept for the report, so choosing on validation labels is allowed. If validation is the only held-out split, report its score and say that it chose the model.
+Do not use evaluation labels for training, tuning or calibration. Evaluation labels are those of the split kept for the report, so choosing on validation labels is allowed. If validation is the only held-out split, report its score and say which choices it made.
 
 Done when you can name the split behind each fitted value and each choice, and none is the reported split, except a choice made for lack of another split and reported as such.
 
