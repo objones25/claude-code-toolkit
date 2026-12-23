@@ -13,17 +13,18 @@ setup() returns a dict:
   causal    optional: (input name, vocabulary size or None). The output [batch, time, ...]
             at time t must not depend on that input after t.
   padded    optional: `inputs` with extra padding, and the mask saying so. Outputs at the
-            original positions must not change (compared from the start and from the end,
-            so either padding side works).
+            original positions must not change (either padding side works).
   valid     optional: the name of the [batch, time] mask in `inputs` that is True or 1 at
             real tokens. Outputs where it is 0 are ignored. Needs output [batch, time, ...].
+            Leave it out for a pooled [batch, classes] output: with at least as many classes
+            as the longest real length, that cannot be told from positions.
   expected  optional: {"batch": reason} if samples are meant to see each other,
             {"state": reason} if eval forward is meant to change buffers or weights,
-            {"repeat": reason} if the model is meant to sample in eval mode. Every forward
-            is then reseeded.
+            {"repeat": reason} if it is meant to sample in eval mode (forwards are reseeded).
 
-Use a batch with samples of different lengths: padding bugs hide in an even one.
-Use trained or randomly initialised weights: a zero output layer hides everything.
+Use samples of different lengths: padding bugs hide in an even batch. A branch behind a zero or
+tiny weight hides its leaks, so trainable parameters other than biases whose values are all below
+0.001 are set to small random values for the probes, listed under DECLARED and put back.
 
 Exit 0 pass, 1 findings, 2 could not check, 3 bug in the check.
 """
@@ -40,6 +41,7 @@ from _load import (
     emit,
     load_setup,
     preserved,
+    put_back,
     restore,
     run_main,
     same_tensor,
@@ -52,6 +54,8 @@ known misses (a pass says nothing about these):
   - a leak that happens only in training mode (the forward runs in eval mode)
   - cached generation that disagrees with the full forward
   - a leak that these inputs, lengths and cut positions do not happen to show
+  - a tiny leak into an output that also holds much larger values
+  - with "repeat": random draws that depend on each sample's length cannot be reseeded away
 """
 
 SPEC_KEYS = {"model", "inputs", "output", "causal", "padded", "valid", "expected"}
@@ -59,6 +63,10 @@ EXPECTED_KEYS = {"batch", "state", "repeat"}
 ATOL, RTOL = 1e-5, 1e-4
 # Another input shape picks other kernels, so results move by a few units of precision.
 ULPS = 4
+# A weight this small mutes its branch. At 0.1 a leak through it moves outputs by percents:
+# well over float32 tolerance and about that of bfloat16, without swamping the residual path.
+SMALL_BELOW, SMALL_SET_TO = 1e-3, 0.1
+VALID_HINT = ' If only padding positions differ, name the mask in "valid".'
 
 
 def validate(spec) -> None:
@@ -83,6 +91,11 @@ def validate(spec) -> None:
             mask = spec[key].get(name) if key in spec and isinstance(name, str) else None
             if key in spec and not (torch.is_tensor(mask) and mask.ndim == 2):
                 raise SetupError(f"valid={name!r} must name a [batch, time] mask in '{key}'")
+        if "padded" in spec:
+            real = [(spec[key][name] != 0).sum(1).tolist() for key in ("inputs", "padded")]
+            if real[0] != real[1]:
+                raise SetupError(f"rows have {real[0]} real positions in 'inputs' and {real[1]} "
+                                 f"in 'padded': is the mask {name!r} inverted (True at padding)?")
 
 
 def batch_size(inputs, key) -> int:
@@ -139,9 +152,10 @@ def blank(out, mask):
     if mask is None:
         return out
     # A shorter output (nn.TransformerEncoder can drop trailing padding) keeps the start.
-    if out.ndim < 2 or out.shape[1] > mask.shape[1]:
-        raise SetupError(f"'valid' needs output [batch, time, ...] with time {mask.shape[1]}, "
-                         f"got {tuple(out.shape)}")
+    longest = int(mask.sum(1).max())
+    if out.ndim < 2 or not longest <= out.shape[1] <= mask.shape[1]:
+        raise SetupError(f"'valid' needs output [batch, time, ...] with a time of {longest} to "
+                         f"{mask.shape[1]}, got {tuple(out.shape)}")
     mask = mask[:, : out.shape[1]].to(out.device)
     return out.masked_fill(~mask.reshape(mask.shape + (1,) * (out.ndim - 2)), 0)
 
@@ -156,7 +170,11 @@ def mismatch(a, b):
     rtol = atol = 0.0  # token ids and masks have to be equal
     if a.dtype.is_floating_point:
         eps = torch.finfo(a.dtype).eps
-        rtol, atol = max(RTOL, ULPS * eps), max(ATOL, ULPS * eps)
+        rtol = max(RTOL, ULPS * eps)
+        finite = a[a.isfinite()]
+        largest = float(finite.abs().max()) if finite.numel() else 0.0
+        # The floor shrinks with the outputs, or very small ones would all compare equal.
+        atol = min(max(ATOL, ULPS * eps), rtol * largest)
     worst = None
     for from_end in (False, True):
         x, y = a, b
@@ -175,27 +193,6 @@ def mismatch(a, b):
         if a.shape == b.shape:
             break
     return worst[1]
-
-
-def padding_hint(a, a_inputs, b, b_inputs) -> str:
-    """Say so when every difference sits where some 0/1 input marks no token."""
-    for name, mask in a_inputs.items():
-        other = b_inputs.get(name)
-        if not all(torch.is_tensor(m) and m.ndim == 2 and ((m == 0) | (m == 1)).all()
-                   and (m == 0).any() and (m == 1).any() for m in (mask, other)):
-            continue
-        for zero_is_padding in (True, False):
-            real = [(m != 0) == zero_is_padding for m in (mask, other)]
-            if any(out.ndim < 2 or out.shape[1] > m.shape[1] for out, m in zip((a, b), real)):
-                continue
-            if mismatch(blank(a, real[0]), blank(b, real[1])):
-                continue
-            if zero_is_padding:
-                return (f'. The differences are only where {name!r} is 0: if that is padding, '
-                        f'add "valid": "{name}" to setup()')
-            return (f". The differences are only where {name!r} is 1: if that is padding, wrap "
-                    'the model to take a mask that is 1 at real tokens, and name it in "valid"')
-    return ""
 
 
 def scramble(x, vocab, name):
@@ -250,13 +247,9 @@ def check_batch(forward, inputs, base):
         before, after = blank(base, mask)[keep], blank(out, other_mask)[keep]
         if seen := mismatch(before, after):
             names = shorten(k for k, v in inputs.items() if torch.is_tensor(v))
-            hint = padding_hint(base[keep], {k: v[keep] for k, v in inputs.items()
-                                             if torch.is_tensor(v)},
-                                out[keep], {k: v[keep] for k, v in other.items()
-                                            if torch.is_tensor(v)})
             return (f"changing sample {j} of inputs {names} changes the other samples' "
                     f"outputs ({seen}). Likely a reshape, softmax or statistic across the "
-                    f"batch{hint}"), True
+                    "batch"), True
     if not replaced:
         raise SetupError("the samples in the batch are identical: give different ones")
     return None, moved
@@ -283,21 +276,24 @@ def check_causal(forward, inputs, base, name, vocab):
         out = forward(other, "causality check")
         before, after = blank(base, mask), blank(out, forward.mask(other))
         if seen := mismatch(before[:, :cut], after[:, :cut]):
-            hint = padding_hint(base[:, :cut], {k: v[:, :cut] for k, v in inputs.items()
-                                                if torch.is_tensor(v) and v.ndim == 2},
-                                out[:, :cut], {k: v[:, :cut] for k, v in other.items()
-                                               if torch.is_tensor(v) and v.ndim == 2})
             return (f"outputs before position {cut} depend on '{name}' at or after it ({seen}). "
                     "Likely a causal mask that is off by one or missing, or pooling over "
-                    f"time{hint}"), [], len(cuts)
+                    f"time.{'' if forward.valid else VALID_HINT}"), [], len(cuts)
         if not mismatch(before[:, cut:], after[:, cut:]):
             idle.append(cut)
     return None, idle, len(cuts)
 
 
-def longer(padded, inputs) -> bool:
-    return any(torch.is_tensor(v) and v.numel() > inputs[k].numel()
-               for k, v in padded.items() if k in inputs)
+def wake_small_parameters(model) -> list:
+    """Give muted weights small random values, positive so that a root or log still works."""
+    woken = []
+    with torch.no_grad():
+        for name, p in model.named_parameters():
+            if (p.requires_grad and "bias" not in name.rpartition(".")[2] and p.numel()
+                    and p.is_floating_point() and p.abs().max() < SMALL_BELOW):
+                put_back(p, (torch.rand_like(p) + 0.5) * SMALL_SET_TO)
+                woken.append(name)
+    return woken
 
 
 def check(spec: dict) -> Report:
@@ -320,6 +316,9 @@ def _inspect(spec) -> Report:
             report.findings.append(message)
 
     forward(inputs, "first call")  # lets lazy layers and caches fill before state is compared
+    if woken := wake_small_parameters(forward.model):  # preserved() puts them back
+        report.declared.append("small parameters set to random values for the probes: "
+                               f"{shorten(woken)}")
     reference = snapshot(forward.model)
     base = forward(inputs, "second call")
     now = snapshot(forward.model)
@@ -348,8 +347,7 @@ def _inspect(spec) -> Report:
                         "Likely dropout or sampling that ignores self.training; if the model "
                         'is meant to sample, declare "repeat"')
         if "repeat" not in expected:
-            report.not_checked.append("batch, padding and causality: outputs that differ "
-                                      "between identical calls cannot be compared")
+            report.not_checked.append("batch, padding, causality: identical calls differ")
             return _finish(report, expected, seen)
     if "repeat" in expected:
         forward.seed = 0
@@ -383,7 +381,8 @@ def _inspect(spec) -> Report:
 
     if "padded" not in spec:
         report.not_checked.append("padding: no 'padded' key, so no extra padding was tried")
-    elif not longer(spec["padded"], inputs):
+    elif not any(torch.is_tensor(v) and v.numel() > inputs[k].numel()
+                 for k, v in spec["padded"].items() if k in inputs):
         report.not_checked.append("padding: 'padded' is no longer than 'inputs'")
     else:
         _check_padding(spec, forward, base, seen.get("repeat"), report)
@@ -391,9 +390,9 @@ def _inspect(spec) -> Report:
     if not (batch_moved or causal_moved or report.findings):
         largest = float(visible[visible.isfinite()].abs().max())
         raise SetupError("changing the inputs changed no output, so no probe could show "
-                         f"anything (outputs are at most {largest:.3g} in size): a zero-"
-                         "initialised or vanishing layer? Use trained weights, or an 'output' "
-                         "function that returns hidden states")
+                         f"anything (outputs are at most {largest:.3g} in size). Return logits, "
+                         "not an argmax; if a frozen or vanishing layer mutes the model, use "
+                         "trained weights or return hidden states")
     return _finish(report, expected, seen)
 
 
@@ -409,8 +408,7 @@ def _check_padding(spec, forward, base, sampled, report) -> None:
         return
     report.findings.append(
         f"extra padding on {shorten(padded)} changes the outputs ({difference}). Likely padding "
-        "is attended to or pooled over, or positions shift"
-        + padding_hint(base, inputs, out, padded))
+        f"is attended to or pooled over, or positions shift.{'' if forward.valid else VALID_HINT}")
 
 
 def _finish(report, expected, seen) -> Report:
@@ -422,10 +420,8 @@ def _finish(report, expected, seen) -> Report:
     if "repeat" in expected:
         report.not_checked.append("repeatability: declared, and every forward was reseeded, so "
                                   "dropout that should be off in eval mode would not be seen")
-    report.not_checked.append("training mode: a leak that happens only while model.training is "
-                              "True")
-    report.not_checked.append("other inputs, lengths, devices and precisions, and cached "
-                              "generation")
+    report.not_checked.append("training mode: leaks that need model.training to be True")
+    report.not_checked.append("other inputs, lengths, devices, precisions; cached generation")
     return report
 
 

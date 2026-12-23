@@ -14,8 +14,9 @@ setup() returns (model, optimizer, step) or (model, optimizer, step, expected).
              gradient, e.g. {"experts.*": "not every expert is used in each batch"}.
 
 step() really runs, about 8 times or more, so leave out logging and checkpoint writes.
-Weights, buffers, gradients, the optimizer and random state are put back afterwards, but
-schedulers, GradScaler and objects outside `model` are left advanced.
+Weights, buffers, gradients, the optimizer and random state are put back, including tensors
+the optimizer holds outside `model`, but schedulers, GradScaler and objects outside `model` are
+left advanced: another optimizer's state and other parameters outside `model` are not restored.
 
 Exit 0 pass, 1 findings, 2 could not check, 3 bug in the check.
 """
@@ -68,10 +69,12 @@ def validate(model, optimizer, step, expected, warmup_steps) -> None:
     if isinstance(optimizer, (list, tuple, dict)):
         raise SetupError("got several optimizers: return one, and check them one at a time")
     if not isinstance(optimizer, torch.optim.Optimizer):
-        raise SetupError(f"the optimizer is a {type(optimizer).__name__}, "
-                         "not a torch.optim.Optimizer")
+        kind = type(optimizer).__name__
+        raise SetupError(f"the optimizer is a {kind}, not a torch.optim.Optimizer")
     if isinstance(optimizer, torch.optim.LBFGS):
         raise SetupError("LBFGS takes a closure inside optimizer.step, which is not supported")
+    if any(group.get("lr") is None for group in optimizer.param_groups):
+        raise SetupError("the optimizer has a parameter group without 'lr', which the check needs")
     if not callable(step):
         raise SetupError("step is not a function")
     if not isinstance(expected, dict) or not all(
@@ -321,7 +324,7 @@ def check_outside(grads, judged) -> None:
     """Tensors the optimizer holds that are not in the model."""
     trained, idle, bad = [], [], []
     for p, grad in grads.items():
-        if p in judged.name_of:
+        if p in judged.name_of or not p.requires_grad:
             continue
         shape = str(tuple(p.shape))
         if grad is None or not grad.any():

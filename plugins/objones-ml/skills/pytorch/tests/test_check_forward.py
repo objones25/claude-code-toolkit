@@ -309,7 +309,7 @@ def test_model_that_writes_into_its_inputs_is_compared_on_fresh_copies():
 # ---- probes that cannot show anything
 
 
-def test_zero_initialised_output_layer_cannot_be_checked():
+def test_leaks_behind_a_zero_initialised_head_are_found():
     class ZeroHead(nn.Module):
         """Mixes the batch and looks ahead, but every output is zero."""
 
@@ -327,6 +327,8 @@ def test_zero_initialised_output_layer_cannot_be_checked():
     x = ids()
     spec = {"model": ZeroHead(), "inputs": {"ids": x}, "causal": ("ids", 30),
             "padded": {"ids": pad_right(x)}}
+    assert len(check(spec).findings) == 3
+    spec["model"].head.requires_grad_(False)  # frozen at zero is left alone
     with pytest.raises(SetupError, match="changed no output"):
         check(spec)
 
@@ -375,34 +377,20 @@ def additive_spec(diagonal=0):
 
 def test_differences_only_at_padding_name_the_valid_key():
     findings = check(additive_spec()).findings
-    assert findings and all('"valid": "mask"' in f for f in findings)
+    assert findings and all('name the mask in "valid"' in f for f in findings)
 
 
 def test_valid_mask_leaves_out_the_outputs_at_padding():
     report = check(additive_spec() | {"valid": "mask"})
     assert report.findings == []
     assert any("valid" in line and "'mask'" in line for line in report.declared)
+    assert "outputs where 'mask' is 0" in report.not_checked
 
 
 def test_valid_mask_does_not_hide_a_leak_into_real_positions():
     findings = check(additive_spec(diagonal=1) | {"valid": "mask"}).findings
     assert any("before position" in f for f in findings)
     assert not any('"valid"' in f for f in findings)
-
-
-class TrueAtPadding(AdditiveMask):
-    def forward(self, ids, pad):
-        return super().forward(ids, ~pad)
-
-
-def test_mask_that_is_true_at_padding_gets_a_hint():
-    spec = additive_spec()
-    torch.manual_seed(0)
-    spec["model"] = TrueAtPadding()
-    for key in ("inputs", "padded"):
-        spec[key] = {"ids": spec[key]["ids"], "pad": ~spec[key]["mask"]}
-    findings = check(spec).findings
-    assert findings and all("'pad' is 1" in f and "wrap" in f for f in findings)
 
 
 @pytest.mark.parametrize("valid, words", [("nothing", "nothing"), (3, "valid")])
@@ -577,17 +565,179 @@ def test_help_names_the_per_sample_rule(capsys):
     assert "[T, T]" in text and "wrap" in text and "list" in text
 
 
-def test_outputs_too_small_to_compare_cannot_be_checked():
-    class Tiny(nn.Module):
-        def forward(self, x):
-            return x * 1e-12
-
-    torch.manual_seed(0)
-    with pytest.raises(SetupError, match="at most"):
-        check({"model": Tiny(), "inputs": {"x": torch.randn(3, 4)}})
-
-
 def test_pass_line_with_a_valid_mask_does_not_deny_the_ignored_dependence(run_cli):
     out = run_cli("valid.py")
     assert out.returncode == 0 and "did not depend" not in out.stdout
     assert "beyond the declarations" in out.stdout
+
+
+# ---- branches that start at or near zero
+
+
+class Gated(nn.Module):
+    """A residual attention branch behind a gate, as in ReZero or LayerScale."""
+
+    def __init__(self, gate, causal):
+        super().__init__()
+        self.emb, self.query = nn.Embedding(30, 16), nn.Linear(16, 16)
+        self.gate = nn.Parameter(torch.full((16,), gate))
+        self.head = nn.Linear(16, 30)
+        nn.init.zeros_(self.query.bias)
+        self.causal = causal
+
+    def forward(self, ids):
+        h = self.emb(ids)
+        q = self.query(h)
+        score = q @ q.transpose(1, 2)
+        if self.causal:
+            later = torch.ones_like(score, dtype=torch.bool).triu(1)
+            score = score.masked_fill(later, float("-inf"))
+        return self.head(h + self.gate * (score.softmax(-1) @ q))
+
+
+def gated(gate, causal=False):
+    torch.manual_seed(0)
+    x = ids()
+    return {"model": Gated(gate, causal), "inputs": {"ids": x}, "causal": ("ids", 30),
+            "padded": {"ids": pad_right(x)}}
+
+
+@pytest.mark.parametrize("gate", [0.0, 1e-6])
+def test_leak_behind_a_small_gate_is_found(gate):
+    spec = gated(gate)
+    report = check(spec)
+    assert any("before position" in f for f in report.findings)
+    assert any("random values" in line and "gate" in line and "bias" not in line
+               for line in report.declared)
+    assert torch.equal(spec["model"].gate, torch.full((16,), gate))
+
+
+@pytest.mark.parametrize("gate", [0.0, 1e-6])
+def test_correct_model_with_a_small_gate_passes(gate):
+    assert check(gated(gate, causal=True)).findings == []
+
+
+def test_parameters_are_put_back_when_the_check_cannot_run():
+    spec = gated(0.0)
+    spec["inputs"] = {"ids": torch.ones(3, 8, dtype=torch.long)}
+    del spec["causal"], spec["padded"]
+    with pytest.raises(SetupError, match="identical"):
+        check(spec)
+    assert torch.equal(spec["model"].gate, torch.zeros(16))
+
+
+def test_ordinary_parameters_are_not_touched():
+    assert not any("random values" in line for line in check(case("ok_causal_lm")).declared)
+
+
+# ---- small outputs
+
+
+class Scaled(nn.Module):
+    def __init__(self, leak):
+        super().__init__()
+        self.linear = nn.Linear(4, 4)
+        self.leak = leak
+
+    def forward(self, x):
+        y = self.linear(x) * 1e-12
+        return y + self.leak * y.mean(0)
+
+
+@pytest.mark.parametrize("leak, found", [(0.0, False), (0.5, True)])
+def test_very_small_outputs_are_compared_at_their_own_scale(leak, found):
+    torch.manual_seed(0)
+    report = check({"model": Scaled(leak), "inputs": {"x": torch.randn(3, 4)}})
+    assert bool(report.findings) == found
+
+
+class Constant(nn.Module):
+    def forward(self, x):
+        return (x * 0).argmax(-1) + 3
+
+
+def test_no_effect_message_gives_the_size_and_asks_for_logits():
+    with pytest.raises(SetupError) as error:
+        check({"model": Constant(), "inputs": {"x": torch.randn(3, 4)}})
+    assert "at most 3" in str(error.value) and "logits, not an argmax" in str(error.value)
+
+
+# ---- the validity mask
+
+
+def test_inverted_valid_mask_cannot_be_checked():
+    spec = additive_spec()
+    for key in ("inputs", "padded"):
+        spec[key] = spec[key] | {"pad": ~spec[key]["mask"]}
+
+    class Both(AdditiveMask):
+        def forward(self, ids, mask, pad):
+            return super().forward(ids, mask)
+
+    torch.manual_seed(0)
+    with pytest.raises(SetupError, match="inverted"):
+        check(spec | {"model": Both(), "valid": "pad"})
+
+
+class Pooled(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.emb, self.head = nn.Embedding(30, 16), nn.Linear(16, 4)
+
+    def forward(self, ids, mask):
+        return self.head(self.emb(ids).mean(1))
+
+
+def test_valid_on_a_pooled_output_cannot_be_checked():
+    torch.manual_seed(0)
+    x = ids()
+    spec = {"model": Pooled(), "inputs": {"ids": x, "mask": x != 0}, "valid": "mask"}
+    with pytest.raises(SetupError, match="time"):
+        check(spec)
+
+
+def test_findings_without_valid_mention_it_and_batch_findings_do_not():
+    assert all('"valid"' in f for f in check(case("bug_off_by_one_causal")).findings)
+    assert not any('"valid"' in f for f in check(case("bug_reshape_instead_of_transpose")).findings)
+
+
+def test_batch_control_ignores_a_change_of_mask_alone():
+    class MaskOnly(nn.Module):
+        def forward(self, ids, mask):
+            return mask[..., None].float()
+
+    x = ids()
+    x[1, 5:] = 0
+    spec = {"model": MaskOnly(), "inputs": {"ids": x, "mask": x != 0}, "valid": "mask"}
+    with pytest.raises(SetupError, match="changed no output"):
+        check(spec)
+
+
+def test_declared_sampling_with_python_random_is_reseeded():
+    class Jitter(nn.Module):
+        def forward(self, x):
+            return x + random.random()
+
+    spec = {"model": Jitter(), "inputs": {"x": torch.randn(3, 4)},
+            "expected": {"repeat": "test-time jitter"}}
+    assert check(spec).findings == []
+
+
+def test_help_states_the_remaining_limits(capsys):
+    with pytest.raises(SystemExit):
+        main(["--help"])
+    text = " ".join(capsys.readouterr().out.split())
+    for words in ("set to small random values", "much larger values", "pooled",
+                  "depend on each sample's length"):
+        assert words in text
+
+
+def test_low_precision_noise_on_a_value_near_zero_is_tolerated():
+    class NearZero(nn.Module):
+        def forward(self, x):
+            noise = torch.full((x.shape[0],), (x.shape[1] % 8) / 512)  # rounding beside ~1
+            return torch.stack([x[:, 0], noise], 1).to(torch.bfloat16)
+
+    x = torch.tensor([1.0, 1.5, 2.0])[:, None].repeat(1, 8)
+    spec = {"model": NearZero(), "inputs": {"x": x}, "padded": {"x": pad_right(x, 1, 0.0)}}
+    assert check(spec).findings == []

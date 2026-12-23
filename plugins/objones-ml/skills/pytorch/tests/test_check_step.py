@@ -636,3 +636,38 @@ def test_help_says_what_is_left_advanced(capsys):
         main(["--help"])
     text = " ".join(capsys.readouterr().out.split())
     assert "schedulers, GradScaler and objects outside `model` are left advanced" in text
+
+
+def test_frozen_tensor_the_optimizer_holds_outside_the_model_is_not_a_finding():
+    torch.manual_seed(0)
+    backbone, head = nn.Linear(8, 8).requires_grad_(False), Net()
+    optimizer = torch.optim.SGD([*backbone.parameters(), *head.parameters()], lr=0.1)
+    x, y = data()
+
+    def step():
+        optimizer.zero_grad()
+        F.cross_entropy(head(backbone(x)), y).backward()
+        optimizer.step()
+
+    assert check(head, optimizer, step, expected={}).findings == []
+
+
+def test_optimizer_without_a_learning_rate_cannot_be_checked():
+    class Plain(torch.optim.Optimizer):
+        def __init__(self, params):
+            super().__init__(params, {})
+
+        def step(self, closure=None):
+            return None
+
+    model = Net()
+    with pytest.raises(SetupError, match="'lr'"):
+        check(model, Plain(model.parameters()), lambda: None, expected={})
+
+
+def test_help_says_what_is_not_restored(capsys):
+    with pytest.raises(SystemExit):
+        main(["--help"])
+    text = " ".join(capsys.readouterr().out.split())
+    assert "including tensors the optimizer holds outside `model`" in text
+    assert "another optimizer's state and other parameters outside `model` are not" in text
