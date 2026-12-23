@@ -4,7 +4,6 @@ A project's own conventions win over these defaults.
 
 - Write the simplest code that meets the current requirement. Don't build for what might be wanted later.
 - Use the lowest rung that works: a function, then a plain data type, then an interface, then a class hierarchy. Add an interface only when a second real implementation exists.
-- Before writing a helper, search the codebase for one and reuse it.
 - Two similar blocks are fine. Extract a shared one on the third copy, once you can see what varies. Code that looks alike but changes for different reasons is not duplication.
 - Keep business logic apart from I/O, so it can be tested without mocks.
 - Check assumptions at public boundaries and on external input. A broken invariant fails loudly; an operating error (bad input, network, missing file) raises a specific exception, not a sentinel such as `None`, `-1` or an error string.

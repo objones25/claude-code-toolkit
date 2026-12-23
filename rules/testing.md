@@ -13,3 +13,8 @@
 ## Fast tests
 - Run only the computation a test checks. Build or fake any expensive input (training, simulation, a large solve, a repository scan, a subprocess), even when an existing fixture offers the real one. The real operation runs only in its own tests and in an end-to-end test.
 - After writing or changing tests, run them with `pytest --durations=5 --durations-min=1` (or the project's equivalent) and report the slowest. Fix any test that is slow for a reason it doesn't check. Don't mark it `slow`, raise a timeout or deselect it instead.
+
+## Writing tests
+- Treat a flaky test as a bug, not something to retry.
+- Compute a costly read-only artifact once (a module- or session-scoped fixture), and give tests that mutate it their own copy. Never share mutable state across tests to save time.
+- Use property-based tests for code with clear invariants, such as parsers, serializers and numerical routines.
