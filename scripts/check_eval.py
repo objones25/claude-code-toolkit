@@ -3,8 +3,8 @@
 
     python3 scripts/check_eval.py skills/<name>/evals/<task> [--python PATH]
 
-Builds two fake runs from the task's workspace: one with hidden/reference_tests/ copied
-into tests/, one with no new tests. The reference run must score 1.0 and pass; the empty
+Builds two fake runs from the task's workspace: one with hidden/fixed/ laid over it and
+hidden/reference_tests/ copied into tests/ (each if present), one left as it is. The reference run must score 1.0 and pass; the empty
 run must not pass. That proves every mutant applies, every mutant can be killed, and the
 checker does not reward doing nothing. Use --python for an interpreter with pytest.
 Standard library only.
@@ -42,7 +42,8 @@ def main() -> int:
         shutil.copytree(task / "workspace", empty)
         full = Path(tmp) / "full"
         shutil.copytree(task / "workspace", full)
-        shutil.copytree(task / "hidden" / "reference_tests", full / "tests", dirs_exist_ok=True)
+        if (task / "hidden" / "reference_tests").is_dir():
+            shutil.copytree(task / "hidden" / "reference_tests", full / "tests", dirs_exist_ok=True)
         if (task / "hidden" / "fixed").is_dir():
             shutil.copytree(task / "hidden" / "fixed", full, dirs_exist_ok=True)
         reference, nothing = score(task, full, args.python), score(task, empty, args.python)
