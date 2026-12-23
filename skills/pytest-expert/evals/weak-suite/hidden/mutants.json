@@ -50,8 +50,8 @@
  {
   "id": "cost-ignored",
   "file": "limits/bucket.py",
-  "old": "            tokens -= cost\n",
-  "new": "            tokens -= 1\n"
+  "old": "tokens = max(0.0, tokens - cost)",
+  "new": "tokens = max(0.0, tokens - 1)"
  },
  {
   "id": "cost-over-capacity-allowed",

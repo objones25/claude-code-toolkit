@@ -35,7 +35,7 @@ class RateLimiter:
         now = self._clock()
         tokens = self._refilled(key, now)
         if tokens >= cost - EPSILON:
-            tokens -= cost
+            tokens = max(0.0, tokens - cost)  # allowed within EPSILON can dip below zero
             self._store(key, tokens, now)
             return Decision(True, math.floor(tokens), 0.0)
         self._store(key, tokens, now)
