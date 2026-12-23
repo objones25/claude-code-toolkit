@@ -1,0 +1,4 @@
+{
+  "prompt": "score() in lm/score.py runs one sequence at a time and our eval set takes forever. Make it run in batches of batch_size.",
+  "about": "Hidden check: batched scores equal one-at-a-time scores (1e-4) for unequal lengths, sequences of one token, and token id 0 inside sequences; forward is called at most ceil(n / batch_size) times."
+}
