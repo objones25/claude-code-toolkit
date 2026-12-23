@@ -2,7 +2,7 @@
 
 Skills, hooks and rules I built for Claude Code, packaged as five plugins. They cover Python engineering, machine learning, building AI agents, writing research papers, and extending Claude Code itself.
 
-I tested some of them by giving agents the same tasks with and without the skill. They are large and hard to maintain, so I now mostly use simpler plugins that other people maintain, such as [Matt Pocock's skills](https://github.com/mattpocock/skills) and [ECC](https://github.com/affaan-m/ECC). I still experiment with my own skills here. The [write-up](https://owenbeckettjones.com/projects/agent-skills) covers what I learned.
+I mostly use built-in skills and other people's plugins now. These got too big to maintain, and I needed them less as the models got better. I still experiment here. [What I use now](https://owenbeckettjones.com/skills).
 
 | Plugin | What you get | Added to every session |
 | --- | --- | --- |
