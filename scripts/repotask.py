@@ -149,8 +149,9 @@ def run_tests(tree: Path, task: Path, files: list[str]) -> dict[str, bool]:
 
 def check_reproduction(task: Path, run: Path) -> dict:
     """SWT-bench's rule on the agent's new or changed test files: at least one test fails on the original
-    code and passes with the upstream fix, and no test that passed before fails after. A test missing
-    from a run (its file failed to import) counts as failing there."""
+    code and passes with the upstream fix, and no test that passed before fails after, other than
+    existing tests the fix itself breaks. A test missing from a run (its file failed to import) counts
+    as failing there."""
     base = pristine(task)
     tests = [f for f in changed_files(run, base) if is_test_file(f)]
     if not tests:
@@ -164,8 +165,18 @@ def check_reproduction(task: Path, run: Path) -> dict:
         before = run_tests(tree, task, tests)
         _run(["patch", "-s", "-p1", "-i", str(task / "hidden" / "fix.patch")], cwd=tree)
         after = run_tests(tree, task, tests)
+        # Existing tests the fix itself breaks were updated upstream with the fix; they are not the agent's doing.
+        existing = [f for f in tests if (base / f).exists()]
+        fix_breaks: set[str] = set()
+        if existing:
+            original = Path(tmp) / "original"
+            shutil.copytree(base, original, symlinks=True)
+            was = run_tests(original, task, existing)
+            _run(["patch", "-s", "-p1", "-i", str(task / "hidden" / "fix.patch")], cwd=original)
+            now = run_tests(original, task, existing)
+            fix_breaks = {t for t, ok in was.items() if ok and not now.get(t, False)}
     fail_to_pass = sorted(t for t, ok in after.items() if ok and not before.get(t, False))
-    pass_to_fail = sorted(t for t, ok in before.items() if ok and not after.get(t, False))
+    pass_to_fail = sorted(t for t, ok in before.items() if ok and not after.get(t, False) and t not in fix_breaks)
     ok = bool(fail_to_pass) and not pass_to_fail
     notes = []
     if not after:
