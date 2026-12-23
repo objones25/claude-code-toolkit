@@ -472,7 +472,10 @@ def main(argv=None) -> int:
                              "(model, optimizer, step, expected)")
         model, optimizer, step, *rest = setup
         report = check(model, optimizer, step, rest[0] if rest else {}, args.warmup_steps)
-        return emit(report, "no findings for the parameters and gradients of this step")
+        passed = "no findings for the parameters and gradients of this step"
+        if any(line.startswith("stale gradients") for line in report.not_checked):
+            passed += "; stale gradients were not checked, so a missing zero_grad would pass"
+        return emit(report, passed)
 
     return run_main(check_and_print)
 

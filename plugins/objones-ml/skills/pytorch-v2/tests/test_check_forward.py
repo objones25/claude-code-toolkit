@@ -671,12 +671,13 @@ def test_inverted_valid_mask_cannot_be_checked():
         spec[key] = spec[key] | {"pad": ~spec[key]["mask"]}
 
     class Both(AdditiveMask):
-        def forward(self, ids, mask, pad):
+        def forward(self, ids, mask, pad=None):
             return super().forward(ids, mask)
 
     torch.manual_seed(0)
-    with pytest.raises(SetupError, match="inverted"):
+    with pytest.raises(SetupError, match="inverted") as error:
         check(spec | {"model": Both(), "valid": "pad"})
+    assert "wrap the model in a module" in str(error.value)
 
 
 class Pooled(nn.Module):

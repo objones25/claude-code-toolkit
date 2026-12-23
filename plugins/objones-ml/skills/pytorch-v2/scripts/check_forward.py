@@ -99,7 +99,9 @@ def validate(spec) -> None:
             real = [(spec[key][name] != 0).sum(1).tolist() for key in ("inputs", "padded")]
             if real[0] != real[1]:
                 raise SetupError(f"rows have {real[0]} real positions in 'inputs' and {real[1]} "
-                                 f"in 'padded': is the mask {name!r} inverted (True at padding)?")
+                                 f"in 'padded': is the mask {name!r} inverted (True at padding)? "
+                                 "If the model takes such a mask, wrap the model in a module that "
+                                 "takes True at real tokens and passes the inverse on")
 
 
 def batch_size(inputs, key) -> int:

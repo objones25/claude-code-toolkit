@@ -43,6 +43,11 @@ def setup():
 def broken():
     return step_cases.bug_detach()
 """,
+    "fresh_batches.py": """
+import sys
+sys.path.insert(0, TESTS_DIR)
+from step_cases import ok_stochastic_data as setup
+""",
     "no_setup.py": "x = 1\n",
     "raises.py": "def setup():\n    raise ValueError('no data\\nsecond line')\n",
     "step_raises.py": """
@@ -126,6 +131,16 @@ def test_file_with_neighbor_imports_works_from_another_folder(run_cli, tmp_path)
 
 def test_pass_says_what_it_did_not_check(run_cli):
     assert "Not checked:" in run_cli("plain.py").stdout
+
+
+@pytest.mark.parametrize("file, args, stale_ran", [
+    ("plain.py", (), True), ("plain.py", ("--warmup-steps", "0"), False),
+    ("fresh_batches.py", (), False)])
+def test_pass_line_says_when_stale_gradients_were_not_checked(run_cli, file, args, stale_ran):
+    out = run_cli(file, *args)
+    [passed] = [line for line in out.stdout.splitlines() if line.startswith("PASS")]
+    assert out.returncode == 0
+    assert ("stale gradients were not checked" in passed) is not stale_ran
 
 
 def test_findings_exit_1_and_function_can_be_named(run_cli):
