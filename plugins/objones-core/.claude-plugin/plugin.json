@@ -1,6 +1,6 @@
 {
   "name": "objones-core",
-  "description": "Python engineering skills (testing, design, async, logging, docs, bash, repeat tasks), hooks that guard git, tests and wording, and a skill that installs my rules.",
+  "description": "Python engineering skills (testing, design, async, logging, docs, bash, repeat tasks) and a skill that installs my rules.",
   "author": {
     "name": "objones25",
     "url": "https://github.com/objones25"

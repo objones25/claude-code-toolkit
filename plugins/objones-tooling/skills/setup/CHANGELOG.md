@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3, 2026-12-22
+
+setup writes project skills itself, because skill-builder is archived.
+
 ## 0.1.2, 2026-12-17
 
 `references/context.md`: the example that switches things off now uses `enabledPlugins` for skills that come in a plugin, because plugin skills ignore `skillOverrides`.

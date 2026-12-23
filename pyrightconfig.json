@@ -3,14 +3,14 @@
     "accessible-course-materials",
     "archive/annotate-research-paper",
     "plugins/objones-core/skills/async-expert",
-    "plugins/objones-tooling/skills/audit-skill",
+    "archive/audit-skill",
     "plugins/objones-core/skills/bash-scripting-specialist",
     "plugins/objones-agents/skills/building-effective-agents",
     "plugins/objones-core/skills/design-patterns-expert",
     "archive/dockerfile-expert",
     "plugins/objones-core/skills/documentation-expert",
     "plugins/objones-tooling/skills/hook-writer",
-    "plugins/objones-core/hooks",
+    "archive/hooks",
     "plugins/objones-research/hooks",
     "archive/kubernetes-expert",
     "lesson-design",
@@ -19,13 +19,14 @@
     "plugins/objones-core/skills/negative-space-programming",
     "plugins/objones-core/skills/observability-expert",
     "plugins/objones-research/skills/paper-writing",
-    "plugins/objones-core/skills/pytest-expert",
+    "archive/pytest-expert",
+    "plugins/objones-core/skills/pytest-expert-v2",
     "plugins/objones-ml/skills/pytorch",
     "plugins/objones-ml/skills/robot-learning-expert",
     "plugins/objones-ml/skills/scientific-computing",
     "plugins/objones-core/skills/scriptify",
     "plugins/objones-tooling/skills/setup",
-    "plugins/objones-tooling/skills/skill-builder",
+    "archive/skill-builder",
     "plugins/objones-ml/skills/transformer-architecture",
     "tests"
   ],
@@ -65,9 +66,9 @@
       ]
     },
     {
-      "root": "plugins/objones-tooling/skills/audit-skill",
+      "root": "archive/audit-skill",
       "extraPaths": [
-        "plugins/objones-tooling/skills/audit-skill/scripts"
+        "archive/audit-skill/scripts"
       ]
     },
     {
@@ -103,9 +104,9 @@
       ]
     },
     {
-      "root": "plugins/objones-core/hooks",
+      "root": "archive/hooks",
       "extraPaths": [
-        "plugins/objones-core/hooks"
+        "archive/hooks"
       ]
     },
     {
@@ -142,10 +143,19 @@
       ]
     },
     {
-      "root": "plugins/objones-core/skills/pytest-expert",
+      "root": "archive/pytest-expert",
       "extraPaths": [
-        "plugins/objones-core/skills/pytest-expert/examples",
-        "plugins/objones-core/skills/pytest-expert/examples/wallet/src"
+        "archive/pytest-expert/examples",
+        "archive/pytest-expert/examples/wallet/src"
+      ]
+    },
+    {
+      "root": "plugins/objones-core/skills/pytest-expert-v2",
+      "extraPaths": [
+        "plugins/objones-core/skills/pytest-expert-v2/scripts",
+        "plugins/objones-core/skills/pytest-expert-v2/examples/rules_over_time",
+        "plugins/objones-core/skills/pytest-expert-v2/examples/weak_suite",
+        "plugins/objones-core/skills/pytest-expert-v2/examples/outside_service"
       ]
     },
     {
@@ -179,9 +189,9 @@
       ]
     },
     {
-      "root": "plugins/objones-tooling/skills/skill-builder",
+      "root": "archive/skill-builder",
       "extraPaths": [
-        "plugins/objones-tooling/skills/skill-builder/scripts"
+        "archive/skill-builder/scripts"
       ]
     },
     {

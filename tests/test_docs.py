@@ -1,4 +1,4 @@
-"""The README and the hooks guide cover everything in the repo, and their links and commands are right."""
+"""The README covers everything in the repo, and its links and commands are right."""
 from __future__ import annotations
 
 import re
@@ -6,10 +6,9 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from test_packaging import EXPECTED, HOOKS, PLUGINS, REPO, RESEARCH_HOOKS
+from test_packaging import EXPECTED, PLUGINS, REPO, RESEARCH_HOOKS
 
 README = REPO / "README.md"
-HOOKS_GUIDE = PLUGINS / "objones-core/hooks/README.md"
 OLD_NAME = re.compile(r"my[-_]skills", re.IGNORECASE)
 DATED = {"AUDIT.md", "CHANGELOG.md", "SKILL_AUDIT.md"}  # records of what was true that day
 
@@ -23,14 +22,13 @@ def anchors(text: str) -> set[str]:
     return {re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-") for heading in headings}
 
 
-@pytest.mark.parametrize("doc", [README, HOOKS_GUIDE], ids=["README", "hooks"])
-def test_relative_links_resolve(doc):
+def test_relative_links_resolve():
     broken = []
-    for link in re.findall(r"\]\(([^)\s]+)\)", read(doc)):
+    for link in re.findall(r"\]\(([^)\s]+)\)", read(README)):
         if "://" in link:
             continue
         path, _, anchor = link.partition("#")
-        target = (doc.parent / path).resolve() if path else doc
+        target = (REPO / path).resolve() if path else README
         if not target.exists() or (anchor and anchor not in anchors(read(target))):
             broken.append(link)
     assert not broken
@@ -43,7 +41,6 @@ def test_readme_has_an_install_command_for_every_plugin(plugin):
 
 def test_readme_links_every_skill_hook_and_rule():
     expected = {f"plugins/{plugin}/skills/{skill}/" for plugin, skills in EXPECTED.items() for skill in skills}
-    expected |= {f"plugins/objones-core/{script}" for _, _, script in HOOKS if script.startswith("hooks/")}
     expected |= {f"plugins/objones-research/{script}" for _, _, script in RESEARCH_HOOKS}
     expected |= {f"plugins/objones-core/rules/{path.name}" for path in (PLUGINS / "objones-core/rules").glob("*.md")}
     links = set(re.findall(r"\]\(([^)\s]+)\)", read(README)))

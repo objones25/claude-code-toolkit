@@ -16,7 +16,7 @@ copied from the Hugging Face repos named in that folder's README.md, with a few
 fields removed or added as it describes. They belong to their publishers and
 stay under the terms of those repos, not under this license.
 
-plugins/objones-tooling/skills/skill-builder/agents/skill-grader.md is adapted from agents/grader.md in
+archive/skill-builder/agents/skill-grader.md is adapted from agents/grader.md in
 Anthropic's skill-creator skill (https://github.com/anthropics/skills), Apache
 License 2.0. The original license is in
-plugins/objones-tooling/skills/skill-builder/agents/LICENSE-skill-creator.txt.
+archive/skill-builder/agents/LICENSE-skill-creator.txt.

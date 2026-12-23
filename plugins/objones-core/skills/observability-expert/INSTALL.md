@@ -5,8 +5,7 @@ use on their own.
 
 ## Claude Code (a skill Claude loads automatically)
 
-Install the `objones-core` plugin. It also brings the other Python skills and hooks that run
-in every project, so read the repo's README first:
+Install the `objones-core` plugin. It also brings the other Python skills:
 
 ```text
 /plugin install objones-core --marketplace objones25/claude-code-toolkit

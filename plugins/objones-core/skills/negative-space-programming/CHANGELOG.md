@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1, 2026-12-22
+
+The description sends test suites to pytest-expert-v2, which replaced pytest-expert.
+
 ## 1.1.0, 2026-12-17
 
 The first numbered version. It fixes what a partial fact-check found; `AUDIT.md` says what that check covered.

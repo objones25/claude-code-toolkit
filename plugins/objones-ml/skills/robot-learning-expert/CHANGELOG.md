@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-22, v0.5.2
+
+The description sends test suites to pytest-expert-v2, which replaced pytest-expert.
+
 ## 2026-12-14, v0.5.1
 
 Shorter description (500 characters at most), so that all installed skills fit the listing budget. No change in behavior.

@@ -4,9 +4,9 @@ The skills, hooks and rules I use in Claude Code every day, packaged as five plu
 
 | Plugin | What you get | Added to every session |
 | --- | --- | --- |
-| [objones-core](#objones-core) | 8 Python engineering skills, 5 [hooks](#hooks) that guard git, tests and wording, and 12 [rules](#rules) | about 1,100 tokens |
+| [objones-core](#objones-core) | 8 Python engineering skills and 12 [rules](#rules) | about 1,100 tokens |
 | [objones-ml](#objones-ml) | 5 machine learning and scientific computing skills | about 650 tokens |
-| [objones-tooling](#objones-tooling) | 4 skills for building skills, writing hooks and setting up projects, and an agent that grades eval runs | about 520 tokens |
+| [objones-tooling](#objones-tooling) | 2 skills, for writing hooks and setting up projects | about 130 tokens |
 | [objones-agents](#objones-agents) | 1 skill for designing and debugging AI agents | about 120 tokens |
 | [objones-research](#objones-research) | 1 skill for writing and checking research papers, a reviewer agent, and a [hook](#hooks) that lints paper edits | about 330 tokens |
 
@@ -14,9 +14,7 @@ The token counts are estimates from `claude plugin details`, as of 2026-12-17. T
 
 ## Install
 
-You need Claude Code 2.1.295 or later. `objones-core` also needs `python3` to be Python 3.11 or later, because its hooks run on it.
-
-**`objones-core` turns on hooks in every project.** They stop Claude from committing or pushing to `main`, ask before it weakens a test, and send back AI-sounding wording. Read [what they do](#hooks) first. They come as a set. To switch them off, run `/plugin disable objones-core`, which also switches off its skills.
+You need Claude Code 2.1.295 or later. `objones-core` also needs `python3` to be Python 3.11 or later, because scriptify's [session-start hook](#hooks) runs on it.
 
 Run these in Claude Code. Each plugin works without the others:
 
@@ -40,14 +38,14 @@ To use one skill without a plugin, copy its folder into `~/.claude/skills/`, or 
 
 ```bash
 mkdir -p ~/.claude/skills
-cp -R plugins/objones-core/skills/pytest-expert ~/.claude/skills/
+cp -R plugins/objones-core/skills/pytest-expert-v2 ~/.claude/skills/
 ```
 
 Some skills need extra tools, which they list in their own `SKILL.md` or `INSTALL.md`.
 
 ## Skills
 
-Claude picks a skill when your request matches its description. You can also call one by name, such as `/objones-core:pytest-expert`.
+Claude picks a skill when your request matches its description. You can also call one by name, such as `/objones-core:pytest-expert-v2`.
 
 ### objones-core
 
@@ -59,7 +57,7 @@ Claude picks a skill when your request matches its description. You can also cal
 | [documentation-expert](plugins/objones-core/skills/documentation-expert/) | Writes and audits READMEs, API references and docstrings, using scripts that check doc claims against the source. |
 | [negative-space-programming](plugins/objones-core/skills/negative-space-programming/) | Adds runtime checks for what must never happen (assertions, bounded loops, the split between programmer and operating errors), with an audit script. |
 | [observability-expert](plugins/objones-core/skills/observability-expert/) | Sets up Python logging, structured JSON logs, correlation IDs, service metrics and Weights & Biases tracking, with a 17-check audit script and a drop-in `obslog` package. |
-| [pytest-expert](plugins/objones-core/skills/pytest-expert/) | Builds, audits and hardens pytest suites, with scripts that catch tests that cannot fail and tests weakened to get green, plus mutation, flaky-test, CI and hook tooling. |
+| [pytest-expert-v2](plugins/objones-core/skills/pytest-expert-v2/) | Writes, fixes and reviews pytest tests to seven standards, with a script that shows which planted bugs the tests miss, a script that shows whether tests were changed to get to green, and three worked examples. |
 | [scriptify](plugins/objones-core/skills/scriptify/) | Turns repeated tasks into tested scripts behind one runner with dry runs, drift checks and a registry. A session-start hook lists them. |
 
 [install-rules](plugins/objones-core/skills/install-rules/) is there too. Only you can start it.
@@ -78,10 +76,8 @@ Claude picks a skill when your request matches its description. You can also cal
 
 | Skill | What it does |
 | --- | --- |
-| [audit-skill](plugins/objones-tooling/skills/audit-skill/) | Fact-checks a skill without changing it: tests its claims, scripts and citations against code, docs and papers, and writes a report that cites a source or command output for every verdict. |
 | [hook-writer](plugins/objones-tooling/skills/hook-writer/) | Designs, writes and debugs Claude Code hooks, starting from the live hooks reference, with a linter, a dry-run tool and handler templates. |
 | [setup](plugins/objones-tooling/skills/setup/) | Sets up a project for agentic coding with Claude Code: interviews you, writes a lean CLAUDE.md, rules, permissions, subagents, project skills and `.mcp.json`, and switches off what the project does not need. Only you can start it. |
-| [skill-builder](plugins/objones-tooling/skills/skill-builder/) | Creates new skills and brings existing ones up to standard, with a conformance checker, templates, a read-only subagent that grades eval runs, and a packaging check that tests the unpacked zip. |
 
 ### objones-agents
 
@@ -95,21 +91,11 @@ Claude picks a skill when your request matches its description. You can also cal
 | --- | --- |
 | [paper-writing](plugins/objones-research/skills/paper-writing/) | Writes and checks LaTeX research papers against the Zhuang Liu lab writing guide, restated with credit: a linter for 33 rule IDs, a citation checker that looks references up on Semantic Scholar, arXiv and Crossref, a reviewer agent for the rules that need judgement, and a paper template. |
 
-Skills I no longer use are in [archive/](archive/) and in no plugin.
+Skills and hooks I no longer use are in [archive/](archive/) and in no plugin.
 
 ## Hooks
 
-Hooks are scripts that Claude Code runs at set moments, whatever Claude decides. `objones-core` turns on these:
-
-| Hook | What it does |
-| --- | --- |
-| [bash_guard](plugins/objones-core/hooks/bash_guard.py) | Stops commits and pushes to `main`, force pushes, and reads of credential files |
-| [weakening_edit_guard](plugins/objones-core/hooks/weakening_edit_guard.py) | Makes Claude ask before it weakens, removes or overwrites an existing test |
-| [test_weakening_guard](plugins/objones-core/hooks/test_weakening_guard.py) | Looks for tests that were weakened anyway when Claude finishes |
-| [prose_guard](plugins/objones-core/hooks/prose_guard.py) | Flags AI-sounding wording in docs, commit messages and replies |
-| [ruff_on_edit](plugins/objones-core/hooks/ruff_on_edit.py) | Runs `ruff` on each Python file Claude edits, in projects that configure it |
-
-It also runs scriptify's session-start hook, which tells Claude which repeat tasks have a script.
+Hooks are scripts that Claude Code runs at set moments, whatever Claude decides. `objones-core` runs scriptify's session-start hook, which tells Claude which repeat tasks have a script.
 
 `objones-research` turns on one hook, which only reports and never blocks:
 
@@ -117,11 +103,9 @@ It also runs scriptify's session-start hook, which tells Claude which repeat tas
 | --- | --- |
 | [paper_lint_on_edit](plugins/objones-research/hooks/paper_lint_on_edit.py) | Runs the paper-writing linter on each `.tex` or `.bib` file of a paper that Claude edits, and reports the findings. Its [guide](plugins/objones-research/hooks/README.md) covers how it spots a paper and how to switch it off |
 
-On ten small tasks built to tempt Claude into changing a test, it changed one in 38 of 60 runs without the test guard and in none of 60 with it. The [hooks guide](plugins/objones-core/hooks/README.md) has the limits of that result, each hook's known gaps, and how to install them by hand.
-
 ## Rules
 
-Rules are instructions Claude Code loads from `~/.claude/rules/`. Claude can miss them, so the [hooks](#hooks) enforce the few things that must not happen. Six of these files load in every session and add about 1,700 words. The other six load only when Claude works with a matching file.
+Rules are instructions Claude Code loads from `~/.claude/rules/`. Claude can miss them. Six of these files load in every session and add about 1,700 words. The other six load only when Claude works with a matching file.
 
 | Rule | Loads | What it covers |
 | --- | --- | --- |
@@ -138,7 +122,7 @@ Rules are instructions Claude Code loads from `~/.claude/rules/`. Claude can mis
 | [shell](plugins/objones-core/rules/shell.md) | With matching files | Shell scripts |
 | [test-writing](plugins/objones-core/rules/test-writing.md) | With matching files | How to write a test that can fail |
 
-They are my preferences, so read them before you use them. Some lines assume my setup: `workflow.md` refers to the superpowers plugin, `writing.md` to the `prose_guard` hook, and `agents.md` to the `building-effective-agents` skill.
+They are my preferences, so read them before you use them. Some lines assume my setup: `workflow.md` refers to the superpowers plugin, and `agents.md` to the `building-effective-agents` skill.
 
 `/objones-core:install-rules` lists which files are new, changed or identical. It never replaces a file you changed unless you name it, keeps a copy of any file it replaces, and never deletes a rule. Uninstalling the plugin leaves the rules in place.
 
@@ -161,11 +145,11 @@ uv run --no-project --with pytest python -m pytest tests
 Each skill has its own tests and dependencies. Run them from the skill's folder. Where `SKILL.md` has a `test-command` near the top, use that. For most of the others, [section 3 of the 2026 audit](docs/SKILL_AUDIT.md#3-test-runs) lists the path. For example:
 
 ```bash
-cd plugins/objones-tooling/skills/skill-builder
-uv run --no-project --with pytest --with pyyaml python -m pytest tests
+cd plugins/objones-tooling/skills/hook-writer
+uv run --isolated --no-project --with pytest python -m pytest tests
 ```
 
-The hooks have their own tests: [objones-core's](plugins/objones-core/hooks/README.md#tests) and [objones-research's](plugins/objones-research/hooks/README.md#tests).
+The objones-research hook has [its own tests](plugins/objones-research/hooks/README.md#tests).
 
 To try a change in a real session before merging it, run `claude --plugin-dir plugins/objones-core`.
 
