@@ -3,6 +3,7 @@
 import random
 import subprocess
 import sys
+from typing import Any
 
 import check_forward
 import forward_cases
@@ -135,7 +136,7 @@ class MaskPositions(Attn):
         return (mask.cumsum(1) - 1).clamp(min=0)
 
 
-def left_padded_spec(model):
+def left_padded_spec(model) -> dict[str, Any]:
     x = pad_right(ids(), 0)
     x[1, :3] = 0  # an uneven batch, padded on the left
     longer = nn.functional.pad(x, (4, 0))
@@ -369,7 +370,7 @@ class AdditiveMask(Attn):
         return self.out(x + score.softmax(-1) @ v)
 
 
-def additive_spec(diagonal=0):
+def additive_spec(diagonal=0) -> dict[str, Any]:
     torch.manual_seed(0)
     spec = left_padded_spec(AdditiveMask(diagonal))
     return spec | {"causal": ("ids", 30)}
@@ -794,7 +795,7 @@ def test_zero_weight_that_appears_on_the_first_call_is_still_woken():
     class ZeroLazy(nn.LazyLinear):
         def reset_parameters(self):
             # Linear's constructor also calls this, before there is a bias.
-            if self.bias is not None and not self.has_uninitialized_params():
+            if self.bias is not None and not torch.nn.parameter.is_lazy(self.weight):
                 nn.init.zeros_(self.weight)
                 nn.init.zeros_(self.bias)
 
@@ -823,11 +824,9 @@ def test_help_names_the_gates_and_differences_that_are_missed(capsys):
 def test_model_created_under_inference_mode_cannot_be_checked(kind):
     with torch.inference_mode():
         model = nn.Linear(4, 4)
-        if kind == "buffer":
-            state = model.state_dict()
     if kind == "buffer":
         model = nn.Linear(4, 4)
         with torch.inference_mode():
-            model.register_buffer("count", state["bias"].clone())
+            model.register_buffer("count", torch.zeros(4))
     with pytest.raises(SetupError, match="inference_mode"):
         check({"model": model, "inputs": {"input": torch.randn(3, 4)}})

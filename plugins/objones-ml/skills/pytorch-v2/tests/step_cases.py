@@ -16,7 +16,7 @@ def data(n=8, d=8, c=3, seed=1):
 
 
 class Net(nn.Module):
-    def __init__(self, act=nn.GELU):
+    def __init__(self, act: type[nn.Module] = nn.GELU):
         super().__init__()
         self.body = nn.Sequential(nn.Linear(8, 16), act(), nn.Linear(16, 16), act())
         self.head = nn.Linear(16, 3)
@@ -210,7 +210,7 @@ def bug_no_optimizer_step():
 def bug_dead_relu():
     m = Net(act=nn.ReLU)
     with torch.no_grad():
-        m.body[2].bias.fill_(-100.0)
+        nn.init.constant_(m.body.get_parameter("2.bias"), -100.0)
     return std(m)
 
 def bug_nan():

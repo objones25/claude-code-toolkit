@@ -16,7 +16,7 @@ def ids(seed=1, n=3, t=T):
     return torch.randint(1, V, (n, t), generator=g)
 
 
-def pad_right(x, k=4, value=0):
+def pad_right(x, k=4, value: float = 0):
     return F.pad(x, (0, k), value=value)
 
 

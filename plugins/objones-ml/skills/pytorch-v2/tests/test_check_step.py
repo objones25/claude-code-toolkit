@@ -450,9 +450,13 @@ def test_trained_tensor_outside_the_model_is_listed_not_reported():
 def test_tensor_outside_the_model_and_gradients_are_restored():
     (model, optimizer, step), temperature, _ = temperature_setup()
     step()
-    before = temperature.detach().clone(), model.head.weight.grad.clone()
+    grad = model.head.weight.grad
+    assert grad is not None
+    before = temperature.detach().clone(), grad.clone()
     check(model, optimizer, step, expected={})
-    assert torch.equal(temperature, before[0]) and torch.equal(model.head.weight.grad, before[1])
+    after = model.head.weight.grad
+    assert after is not None
+    assert torch.equal(temperature, before[0]) and torch.equal(after, before[1])
 
 
 def two_optimizer_setup():
@@ -673,7 +677,7 @@ def test_optimizer_without_a_learning_rate_cannot_be_checked():
             super().__init__(params, {})
 
         def step(self, closure=None):
-            return None
+            raise AssertionError("the check must stop before any step")
 
     model = Net()
     with pytest.raises(SetupError, match="'lr'"):
