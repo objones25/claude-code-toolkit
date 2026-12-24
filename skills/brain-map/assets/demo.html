@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Brain map demo</title>
+<style>
+  :root { --ink: #16161a; --wall: #f3f2ef; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #f3f2ef; --wall: #141414; } }
+  body { margin: 0; background: var(--wall); color: var(--ink); font: 16px/1.4 system-ui, sans-serif; }
+  /* brain.js needs everything from here to the end of the block. */
+  #stage { position: relative; height: 100vh; overflow: hidden; }
+  #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--ink); background: var(--wall); cursor: grab; touch-action: none; }
+  #labels a { position: absolute; top: 0; left: 0; max-width: 190px; padding: 2px 7px 3px; background: var(--wall); color: var(--ink); font-weight: 600; text-align: center; text-decoration: none; opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; }
+  #labels a.on { opacity: 1; visibility: visible; }
+</style>
+<!-- Made-up data. ?items=7000 tries another size. The same content belongs next to the canvas as text. -->
+<div id="stage"><canvas aria-hidden="true"></canvas><div id="labels" aria-hidden="true"></div></div>
+<script type="module">
+  import { makeBrain } from "./brain.js";
+  const count = Number(new URLSearchParams(location.search).get("items")) || 1200;
+  const areas = ["Tides", "Bridges", "Bread", "Maps", "Glass", "Bees", "Clocks", "Rivers", "Paper", "Knots", "Salt", "Wind"];
+  const nodes = Array.from({ length: count }, (_, i) => {
+    const area = i % areas.length;
+    return { id: "n" + i, area, topic: area + "-" + Math.floor(i / areas.length) % 8 };
+  });
+  // Mostly within a topic, with one in eight across the brain.
+  const links = nodes.map((n, i) => ({ src: n.id, dst: nodes[(i + (i % 8 ? 96 : i * 5 + 1)) % count].id }));
+  nodes.push({ id: "idea", basis: ["n3", "n40", "n77"] }); // drawn as a star between the items it came from
+  ["n3", "n40", "n77"].forEach(dst => links.push({ src: "idea", dst }));
+  const brain = makeBrain(document.querySelector("canvas"), document.querySelector("#labels"), nodes, links, {
+    pick: id => id ? brain.focus(id) : brain.look(null),
+    hover: () => {},
+  });
+  brain.labels(areas.map((text, area) => ({ area, text, href: "#area/" + area })));
+  window.brain = brain;
+</script>
+</html>
