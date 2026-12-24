@@ -38,7 +38,7 @@ description: Draws a collection of linked items as a slowly turning brain on a p
 
 ## Moving around
 
-The user asked for this after getting lost in it: subtle, in the bottom left corner, and good with both a mouse and a trackpad.
+The user asked for an easier way around the topics: subtle, perhaps in the bottom left corner, and good with both a mouse and a trackpad.
 
 | | Mouse | Trackpad | Keyboard |
 | --- | --- | --- | --- |
@@ -48,7 +48,7 @@ The user asked for this after getting lost in it: subtle, in the bottom left cor
 | Back, forward | buttons | buttons | Cmd-`[`, Cmd-`]` |
 
 - Names follow the zoom: areas, then topics, then items, by how many are in view.
-- Zooming keeps what is under the pointer in place, and drifts back to the middle on the way out. Without that, zooming out left people in empty space.
+- Zooming keeps what is under the pointer in place, and drifts back to the middle on the way out. Without that, zooming could end in empty space.
 - One swipe does one thing. A swipe up that isn't quite straight must not also turn the brain.
 - Safari and Mac app windows report a pinch as `gesturechange`, Chrome as a wheel event with Ctrl. Both are handled; keep both.
 - Pointing at the text doesn't move the brain while someone is exploring it.
