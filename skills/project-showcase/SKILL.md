@@ -1,0 +1,39 @@
+---
+name: project-showcase
+description: Presents a person's projects on a portfolio or showcase page, each through one animation of its own recorded data with plain captions, on one scrolling page. Use when building or redesigning a portfolio, a projects section, a personal site or a showcase of past work, or when the user says the project pages are boring, generic or look like a template.
+---
+
+# Project showcase
+
+Each project is shown by one picture of it working, drawn from what it actually recorded. Everything else on the page stays quiet. This came out of a redesign where every themed look was turned down; what the user approved was a plain page whose interest came entirely from the projects.
+
+## What was turned down, and why
+
+- **Themes and metaphors.** A pea-green LCD terminal, beige paper and ink, a dark "lab instrument", a specimen cabinet and a sticker sheet were all rejected as coming "from a rolodex of options". Rolling more style candidates made it worse. Don't pick a theme; let the projects carry the page.
+- **Diagrams that need the author to explain them.** Numbered plates, abstract plots and numbers out of context ("why did you pick these numbers?") were called useless. If a picture needs a paragraph to decode, replace it.
+- **Stat callouts beside a picture.** Three big figures next to an animation were called "kinda bullshit" and removed; the picture and the recorded examples made the point.
+- **Counts that go stale.** "36 documents", "9,012 insights": for anything still running, use no counts or a rough one ("about a thousand").
+- **Slogans in the hero.** "I build X and show you what they actually did" was called slop. State plain facts: who, where, what they are looking for.
+- **Weak old work.** Projects that never had a page were dropped. Ones that had a page became a short list at the end: name, year, one line, repo link.
+
+## What worked
+
+- **One scrolling page, no project pages.** A section per project: text column (heading, two or three plain sentences, links) beside the picture. Old project addresses redirect to the section's `#id`.
+- **The picture is the mechanism, from recorded data.** Examples that worked:
+  - an RL agent: every frozen evaluation episode drawn as a line across the game map at once, a red tally as each reaches the milestone;
+  - training two runs of a model: a real batch from each run, padded versus packed, filling in row by row;
+  - a query rewriter: for one query, where the relevant document ranks under each version of the query, sliding along a log axis;
+  - a daily recommender: the live list itself, as a feed;
+  - a knowledge app: the brain-map skill.
+  A chart of a metric over time is the weakest choice; use it only when the change over time is the story.
+- **Real examples, failures included.** Side-by-side model answers chosen to show differences: one fixed (gold: Ag became Au), one that both get wrong, one where the new model loops. Pick them from the project's own recorded evaluation set, and say they are recorded.
+- **Captions say what you are looking at.** One line under each picture: what each mark is, where the data comes from, what to notice.
+- **Live data, with an honest fallback.** A daily feed reads its live source. When that is unset or fails, show a recorded day and say so on the page.
+- **Quiet frame.** White page, near-black in the system's dark theme, one sans family, one accent that marks only what is live, picked or reached. page-direction still applies to type and theme.
+
+## How to run it
+
+1. Read each project's repo and find what it recorded: logs, evaluation outputs, traces, a demo's own data files. Write a script that extracts only what each picture needs into small JSON files, and rerun it when results change. Nothing is simulated.
+2. Build a mock first, as one HTML page or artifact with the real data, and show it before touching the site. Iterate on the mock until approved; then port it.
+3. When the user says "keep it simple", cut the extra encoding (confidence shading, extra model columns, extra callouts) rather than explaining it.
+4. Check every number in the copy against the extracted data before showing it.

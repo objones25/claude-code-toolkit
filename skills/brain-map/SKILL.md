@@ -36,6 +36,15 @@ description: Draws a collection of linked items as a slowly turning brain on a p
 | `zoom(factor)`, `turn(x, y)` | Move as a person would, for controls of your own |
 | `place()`, `revisit(place)` | Where someone moved to by hand, and going there again. `moves.js` uses them for Back |
 
+## Inside a longer page
+
+`moves.js` keeps its pages as addresses after `#` and uses `history` for Back and Forward. In a section of a scrolling page, or an app with its own router, that scrolls the page, overwrites the router's history state and jumps to the top on "whole brain". There, change the copied `moves.js`:
+
+- Keep the page (area, topic or item) in a variable, not the address. Pass `makeMoves` functions to ask whether it is at the start and to go back to it, and call `route()` again after each change.
+- Drop Back and Forward, and listen for keys on the brain's own box instead of the window, so `+`, `-` and `0` don't fire while reading the rest of the page.
+- Labels are real links (`#area-3`); catch clicks on the stage, `preventDefault()`, and read the page from the `href`.
+- There is no teardown: in React's StrictMode, development mounts it twice and shows doubled labels. Production is fine.
+
 ## Moving around
 
 The user asked for an easier way around the topics: subtle, perhaps in the bottom left corner, and good with both a mouse and a trackpad.
