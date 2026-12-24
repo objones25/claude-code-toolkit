@@ -7,7 +7,7 @@ description: Sends a regular email of items (picks, papers, jobs, tasks) with on
 
 Marking has to be nearly free or nobody does it, and then nothing is learned. The user rejected a link per item, and anything that opens a second page to confirm.
 
-Reference implementation, with offline tests: the user's repo `objones25/youtube-agent`, files `forms.py`, `google_api.py`, `gmail.py`, `email_view.py` and `learning.py` in `src/youtube_agent/`.
+Reference implementation, with offline tests: the user's private repo `objones25/youtube-agent`, files `forms.py`, `google_api.py`, `gmail.py`, `email_view.py` and `learning.py` in `src/youtube_agent/`.
 
 ## The shape
 
