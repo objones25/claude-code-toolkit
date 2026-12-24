@@ -40,6 +40,14 @@ npx -y playwright@<version> screenshot --viewport-size=1280,900 "file://$PWD/ind
 npx -y playwright@<version> screenshot --color-scheme=dark --viewport-size=400,860 "file://$PWD/index.html" phone-dark.png
 ```
 
-If it fails with "Executable doesn't exist", that Playwright version wants a browser build that isn't installed: try newer versions until one matches a browser already in the Playwright cache (`ls ~/Library/Caches/ms-playwright` on macOS, `~/.cache/ms-playwright` on Linux) rather than downloading browsers.
+If it fails with "Executable doesn't exist", that Playwright version wants a browser build that isn't installed. Rather than downloading browsers, run a browser already in the Playwright cache (`ls ~/Library/Caches/ms-playwright` on macOS, `~/.cache/ms-playwright` on Linux) directly:
+
+```bash
+"<cache>/chromium-<n>/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing" \
+  --headless=new --hide-scrollbars --user-data-dir="$PWD/.shot-profile" --virtual-time-budget=15000 \
+  --window-size=1280,4000 --screenshot="$PWD/desk.png" http://localhost:8000/
+```
+
+Serve the folder first (`python3 -m http.server`) because module scripts fail from `file://`. `--virtual-time-budget` lets canvases and fetches finish; without it they render blank. Add `--force-prefers-reduced-motion` to see animations at their end state. Narrow headless windows can clip the right edge even when nothing overflows: check overflow by loading the page in a 400px-wide iframe and listing elements whose right edge passes `clientWidth`.
 
 Then the template test: swap the title for an unrelated subject. If the page still fits, the moment or the signature is not specific enough; push them further.
