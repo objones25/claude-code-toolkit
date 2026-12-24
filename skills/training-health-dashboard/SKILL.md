@@ -1,6 +1,6 @@
 ---
 name: training-health-dashboard
-description: Builds a dashboard that judges a Weights and Biases training run, flagging which train, validation, health and system metrics look problematic and comparing the run with a baseline. Use when asked to check a W&B run's health, visualize or analyze a training run, find problematic metrics, or compare a run with an earlier one.
+description: Builds a dashboard that judges a Weights and Biases training run, flagging which train, validation, health and system metrics look problematic and comparing the run with a baseline. Use when asked to check a W&B run's health, visualize or analyze a training run, find problematic metrics, compare a run with an earlier one, or add a later stage such as fine-tuning to the dashboard.
 ---
 
 # Training-health dashboard
@@ -9,11 +9,16 @@ The user wants a verdict, not a gallery of charts. The first version (checks plu
 
 1. **Is anything wrong?** One row per check: value, the rule it is held to, status (problem, watch, ok), and one sentence of why. Sort problems first. Take thresholds from the training code's own alerts where it has them, and name the source in the rule.
 2. **Is it better than the baseline run?** If an earlier run of the same task exists (a design doc, a run record, the same W&B project), plot both on matched steps and, where the data mix differs, on real tokens seen. Say which comparison is confounded and why.
+   Overlay two runs' losses only when the same evaluation code produced both. When each run logged its own validation (different data, masking or code), one chart invites reading the gap as a quality difference: the user asked whether such a chart was useful at all. Instead, give each run against itself: its first validation, its value at the other run's total real tokens (interpolated, blank when out of range), and its end. Say where the like-for-like number will come from.
 3. **Where will it end?** Forecast the final loss and backtest the method on the run's own past, showing the error. A forecast without a backtest is a guess.
 4. **What is drifting that no check covers?** Scan every series, not just the ones you thought to check.
 5. **What does it cost?** Seconds per step, utilization, real tokens per second, dollars per billion real tokens, time lost to stalls.
 
 Every number names its run id or the script that produced it. Mark inferences (a stall's cause, a memory explanation) as inferences on the page.
+
+## Later stages
+
+A pipeline's next stage (SFT after pretraining) logs the same train and health series under a different validation metric. Run the same checks on it, with the validation column and warmup end as parameters, rather than a second copy. Skip a check whose reference the stage lacks (a throughput baseline from a smoke run), and say on the page which ones were skipped and why. A short stage may have too few health probes for the anomaly scan; say that too, rather than reporting a clean scan.
 
 ## Getting the data
 
@@ -36,6 +41,13 @@ Every number names its run id or the script that produced it. Mark inferences (a
 ## The page
 
 Publish it as an artifact; a dashboard type with datasets keeps the data inspectable. In a responsive grid of cards, append every card before measuring any of them, then draw: widths read while cards are still arriving overflow into the neighbours. Clip sparklines to their box. Show each verdict once, as a short label with the reason beside it.
+
+Chart defects the user caught on screenshots:
+- On a log axis, draw gridlines only at labelled ticks (1, 2 and 5 times a power of ten); a line at every multiple looks uneven.
+- The dark end of viridis disappears on a dark theme: start a sequential scale at about 0.35.
+- A chart whose metric is chosen by a control elsewhere on the page names that metric in its own legend.
+
+Map uploaded files to datasets by the sha256 the upload returns, not by the order they were sent.
 
 ## So it can be rerun
 
