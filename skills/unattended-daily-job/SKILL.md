@@ -5,7 +5,7 @@ description: Puts a script or agent on a small Linux server to run every day wit
 
 # Unattended daily job
 
-Reference implementation: the user's repo `objones25/youtube-agent`, files `docs/deploy.md`, `deploy/crontab`, `deploy/logrotate.conf`, `scripts/deploy.sh` and `scripts/backup-db.sh`. Its steps were corrected against a live Ubuntu 24.04 server, so start from them.
+Reference implementation: the user's private repo `objones25/youtube-agent`, files `docs/deploy.md`, `deploy/crontab`, `deploy/logrotate.conf`, `scripts/deploy.sh` and `scripts/backup-db.sh`. Its steps were corrected against a live Ubuntu 24.04 server, so start from them.
 
 Silence must never mean "it broke". That is the goal everything below serves.
 
