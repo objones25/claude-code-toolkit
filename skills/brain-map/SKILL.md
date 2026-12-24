@@ -5,7 +5,7 @@ description: Draws a collection of linked items as a slowly turning brain on a p
 
 # Brain map
 
-`assets/brain.js` is the finished drawing: one file, no dependencies, no build. Copy it into the project and restyle it there. Don't redraw the brain from scratch and don't swap in a force-directed graph, which turns into an unreadable ball at this many nodes.
+`assets/brain.js` is the finished drawing and `assets/moves.js` its navigation: no dependencies, no build. Copy both into the project and restyle them there. Don't redraw the brain from scratch and don't swap in a force-directed graph, which turns into an unreadable ball at this many nodes.
 
 ## What made it work for the user
 
@@ -16,21 +16,42 @@ description: Draws a collection of linked items as a slowly turning brain on a p
 
 ## Use it
 
-1. Copy `assets/brain.js`, and the marked CSS block and markup from `assets/demo.html`.
-2. Call `makeBrain(canvas, labelBox, nodes, links, { pick, hover })`.
+1. Copy both files, and the marked CSS block and markup from `assets/demo.html`. Its script shows the wiring, with pages as addresses after `#`.
+2. Call `makeMoves(box, name)`, then `makeBrain(canvas, labelBox, nodes, links, { pick, hover, name, moved: moves.moved, controls: moves.box })`, then `moves.start(brain, route)`. All of them are needed.
    - A node is `{ id, area, topic }`. A derived item is `{ id, basis: [ids] }` and is drawn as a star between those.
    - A link is `{ src, dst }`. Drop links and `basis` ids that point to a missing node first: they throw.
    - Placement follows `area` and `topic`, so bad grouping makes a bad map. Fix the grouping, not the layout.
+   - `name({ area } or { topic } or { idea })` returns `{ text, href }`. `text` is set as HTML, so escape it. It is called for whatever comes into view.
+   - `route()` shows the page of the present address. An empty address is the start.
    - `pick(id)` gets `null` for a click on nothing. `hover(id, [x, y])` gives the place for a tooltip.
 3. Drive it with the returned object:
 
 | Call | Effect |
 | --- | --- |
-| `labels([{ area or topic or idea, text, href }])` | Names on the surface, most important first. One that would cover another is left out. `text` is set as HTML, so escape it. |
+| `labels([{ area or topic or idea, text, href }])` | Names on the surface, most important first. One that would cover another is left out. Same shape as `name` returns. |
 | `look({ area })`, `look({ area, topic, close: true })`, `look(null)` | Turn to a part, fill the view with it, or go back to the whole |
 | `focus(id, otherIds)` | Turn to one item. Returns where the others will stand, to place notes on the nearer side |
 | `lead([{ id, el, left }])` | Lines from notes to their neurons |
 | `light(ids)`, `point(id)` | Show search matches, or one item |
+| `zoom(factor)`, `turn(x, y)` | Move as a person would, for controls of your own |
+| `place()`, `revisit(place)` | Where someone moved to by hand, and going there again. `moves.js` uses them for Back |
+
+## Moving around
+
+The user asked for an easier way around the topics: subtle, perhaps in the bottom left corner, and good with both a mouse and a trackpad.
+
+| | Mouse | Trackpad | Keyboard |
+| --- | --- | --- | --- |
+| Turn | drag, or Shift and the wheel | drag, or swipe sideways | arrows, once the brain has the focus |
+| Zoom | wheel | pinch, or swipe up and down | `+` and `-` |
+| Whole brain | button | button | `0` |
+| Back, forward | buttons | buttons | Cmd-`[`, Cmd-`]` |
+
+- Names follow the zoom: areas, then topics, then items, by how many are in view.
+- Zooming keeps what is under the pointer in place, and drifts back to the middle on the way out. Without that, zooming could end in empty space.
+- One swipe does one thing. A swipe up that isn't quite straight must not also turn the brain.
+- Safari and Mac app windows report a pinch as `gesturechange`, Chrome as a wheel event with Ctrl. Both are handled; keep both.
+- Pointing at the text doesn't move the brain while someone is exploring it.
 
 ## Keep when changing it
 
@@ -41,3 +62,5 @@ description: Draws a collection of linked items as a slowly turning brain on a p
 ## Check it
 
 Serve the folder, because module imports fail from `file://`: `python3 -m http.server 8123`, then open `/demo.html`, and `/demo.html?items=7000` for a large collection. Look at screenshots in both themes, at rest and after `brain.look({ area: 3 })`: names must not overlap, and the outline must read as a brain at a glance.
+
+Then move: zoom in until items are named, open one, and press Back. It must return to the spot you had zoomed to, not to the whole brain. Try the pinch in Safari or the app's own window too, because Chrome doesn't send that event.
