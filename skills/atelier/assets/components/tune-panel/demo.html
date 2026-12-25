@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Tune panel · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="../demo.css">
+  <link rel="stylesheet" href="../scrub-number/scrub-number.css">
+  <link rel="stylesheet" href="tune-panel.css">
+  <style>
+    .work { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 19rem); gap: var(--space-5); align-items: start; }
+    @media (max-width: 46rem) { .work { grid-template-columns: minmax(0, 1fr); } }
+    .work svg { width: 100%; height: 240px; overflow: visible; }
+    figure { margin: 0; }
+    .specimen { margin: 0; font-family: var(--font-body); overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Tune panel</h1>
+  <p class="lede">Settings that sit beside the thing they change. Drag a label or its number, reset one row at a time, and copy the lot as JSON. Sample tide readings.</p>
+
+  <h2>Harbor gauge chart</h2>
+  <div class="work">
+    <figure class="panel">
+      <svg id="tide" role="img"></svg>
+      <figcaption class="meta">Water height over 24 hours, metres above chart datum</figcaption>
+    </figure>
+    <tune-panel id="chart" label="Chart settings" data-specimen>
+      <details open><summary>Line</summary>
+        <div class="tune-panel__row"><span class="tune-panel__label">Width</span><scrub-number name="width" value="2.5" min="0.5" max="8" step="0.5" unit="px" label="Line width">2.5 px</scrub-number></div>
+        <div class="tune-panel__row"><label for="shape">Shape</label><select id="shape" name="shape"><option value="smooth" selected>Smooth</option><option value="straight">Straight</option></select></div>
+        <div class="tune-panel__row"><label for="points">Readings</label><input id="points" type="checkbox" name="points"></div>
+      </details>
+      <details open><summary>Scale</summary>
+        <div class="tune-panel__row"><span class="tune-panel__label">Top</span><scrub-number name="top" value="6" min="5" max="10" step="0.5" unit="m" label="Top of the scale">6.0 m</scrub-number></div>
+        <div class="tune-panel__row"><label for="grid">Grid lines</label><input id="grid" type="checkbox" name="grid" checked></div>
+      </details>
+      <details><summary>Warning level</summary>
+        <div class="tune-panel__row"><span class="tune-panel__label">Height</span><scrub-number name="warn" value="4.6" min="3" max="6" step="0.1" unit="m" label="Warning height">4.6 m</scrub-number></div>
+        <div class="tune-panel__row"><label for="ink">Colour</label><input id="ink" type="color" name="colour" value="#c2571a"></div>
+      </details>
+    </tune-panel>
+  </div>
+
+  <h2>Notice board type</h2>
+  <div class="work">
+    <p class="specimen panel" id="notice">Slipway closed for resurfacing from Monday 4 to Friday 8 January. Launch from the north steps.</p>
+    <tune-panel id="type" label="Type settings">
+      <details open><summary>Lettering</summary>
+        <div class="tune-panel__row"><span class="tune-panel__label">Size</span><scrub-number name="size" value="22" min="14" max="40" step="1" unit="px" label="Type size">22 px</scrub-number></div>
+        <div class="tune-panel__row"><span class="tune-panel__label">Leading</span><scrub-number name="leading" value="1.4" min="1" max="2" step="0.05" label="Leading">1.40</scrub-number></div>
+        <div class="tune-panel__row"><label for="align">Align</label><select id="align" name="align"><option value="start" selected>Start</option><option value="center">Centre</option></select></div>
+      </details>
+    </tune-panel>
+  </div>
+</main>
+<script src="../scrub-number/scrub-number.js"></script>
+<script src="tune-panel.js"></script>
+<script>
+  // sample readings, every two hours
+  const heights = [1.2, 2.1, 3.4, 4.5, 4.9, 4.1, 2.7, 1.5, 1.1, 1.9, 3.3, 4.4, 4.7];
+  const svg = document.getElementById('tide'), chart = document.getElementById('chart');
+  const node = (tag, attrs, text) => {
+    const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    if (text) n.textContent = text;
+    return n;
+  };
+  function draw() {
+    const v = chart.values;
+    // drawn at its real width, so the axis text does not shrink on a phone
+    const W = svg.clientWidth || 600;
+    svg.setAttribute('viewBox', `0 0 ${W} 240`);
+    const x = (i) => 30 + (i / (heights.length - 1)) * (W - 48), y = (m) => 210 - (m / v.top) * 200;
+    const d = heights.map((m, i) => {
+      if (!i) return `M${x(0)} ${y(m)}`;
+      const mid = (x(i - 1) + x(i)) / 2;
+      return v.shape === 'smooth' ? `C${mid} ${y(heights[i - 1])} ${mid} ${y(m)} ${x(i)} ${y(m)}` : `L${x(i)} ${y(m)}`;
+    }).join(' ');
+    const marks = [];
+    for (let m = 0; m <= v.top; m += 1) {
+      if (v.grid) marks.push(node('line', { x1: 30, x2: W - 10, y1: y(m), y2: y(m), style: 'stroke:var(--line)' }));
+      marks.push(node('text', { x: 20, y: y(m) + 4, 'text-anchor': 'end', style: 'fill:var(--ink-2);font:12px var(--font-mono)' }, m));
+    }
+    for (const [i, t] of ['00:00', '06:00', '12:00', '18:00', '24:00'].entries()) {
+      marks.push(node('text', { x: x(i * 3), y: 232, 'text-anchor': 'middle', style: 'fill:var(--ink-2);font:12px var(--font-mono)' }, t));
+    }
+    marks.push(node('line', { x1: 30, x2: W - 10, y1: y(v.warn), y2: y(v.warn), 'stroke-width': 2, 'stroke-dasharray': '6 4', stroke: v.colour }));
+    marks.push(node('path', { d, fill: 'none', 'stroke-width': v.width, style: 'stroke:var(--viz-1)' }));
+    if (v.points) heights.forEach((m, i) => marks.push(node('circle', { cx: x(i), cy: y(m), r: v.width + 1.5, style: 'fill:var(--viz-1)' })));
+    svg.replaceChildren(...marks);
+    svg.setAttribute('aria-label', `Tide height, ${Math.min(...heights)} to ${Math.max(...heights)} m; warning level ${v.warn} m. Readings every two hours: ${heights.join(', ')}.`);
+  }
+  chart.addEventListener('input', draw);
+  new ResizeObserver(draw).observe(svg);
+  draw();
+
+  const type = document.getElementById('type'), notice = document.getElementById('notice');
+  function set() {
+    const v = type.values;
+    Object.assign(notice.style, { fontSize: `${v.size}px`, lineHeight: v.leading, textAlign: v.align });
+  }
+  type.addEventListener('input', set);
+  set();
+</script>
+</body>
+</html>

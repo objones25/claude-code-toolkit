@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Cite box · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="cite-box.css">
+  <link rel="stylesheet" href="../demo.css">
+  <style>cite-box { max-width: 44rem; }</style>
+</head>
+<body>
+<main>
+  <h1>Citing the gauge readings</h1>
+  <p class="lede">The trust wrote each form by hand, with the version in it, so a quoted figure can be traced to the file it came from. Sample dataset.</p>
+  <cite-box label="Cite the stage readings, version 3" data-specimen>
+    <p data-format="APA">Ardle Catchment Trust. (2026). <i>River Ardle stage readings</i> (Version 3) [Data set]. https://data.example.org/records/DS-0042/v3</p>
+    <p data-format="Chicago">Ardle Catchment Trust. “River Ardle Stage Readings.” Version 3. Released December 1, 2026. https://data.example.org/records/DS-0042/v3.</p>
+    <pre data-format="BibTeX">@misc{ardle_stage_v3,
+  author  = {{Ardle Catchment Trust}},
+  title   = {River Ardle stage readings},
+  year    = {2026},
+  version = {3},
+  url     = {https://data.example.org/records/DS-0042/v3}
+}</pre>
+  </cite-box>
+
+  <h2>Crediting a photograph</h2>
+  <cite-box label="Credit line for the ferry bell photograph">
+    <p data-format="Caption">The Ardle ferry bell, 1862. Photo: Ardle Museum, 1988.14. CC BY 4.0.</p>
+    <p data-format="Web">Photo of the Ardle ferry bell by Ardle Museum, CC BY 4.0, https://data.example.org/objects/1988-14</p>
+  </cite-box>
+</main>
+<script src="cite-box.js"></script>
+</body>
+</html>

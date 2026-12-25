@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Departure list · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="departure-list.css">
+  <style>
+    body { min-height: 100vh; padding: var(--space-6) var(--space-5) var(--space-8); }
+    main { max-width: 62rem; margin-inline: auto; }
+    h1 { font-size: var(--text-2xl); }
+    h2 { font-size: var(--text-l); margin-top: var(--space-7); }
+    .lede, .note { max-width: 62ch; color: var(--ink-2); }
+    departure-list { max-width: 56rem; }
+    button.demo { margin-top: var(--space-4); font: var(--text-s) var(--font-mono); background: var(--surface); color: var(--ink); border: var(--border-w) solid var(--line-strong); border-radius: var(--radius-s); padding: var(--space-2) var(--space-3); cursor: pointer; }
+    button.demo:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Departures from Market Square</h1>
+  <p class="lede">A late bus shows both its new time and by how much. “No live data” means the bus has not reported, so the countdown is the timetable’s. Sample data, set at 18:02.</p>
+  <departure-list id="stop" now="2026-12-25T18:02:00" data-specimen>
+    <table>
+      <caption>Buses</caption>
+      <thead><tr><th scope="col">Due</th><th scope="col">Expected</th><th scope="col">To</th><th scope="col">Platform</th><th scope="col">Status</th><th scope="col">In</th></tr></thead>
+      <tbody>
+        <tr data-id="27" data-delay="0"><td><time datetime="2026-12-25T18:05:00">18:05</time></td><td data-col="expected">on time</td><th scope="row">27 Ardle Bridge</th><td data-col="platform">A</td><td data-col="status">Boarding</td><td data-col="due"></td></tr>
+        <tr data-id="14" data-delay="6"><td><time datetime="2026-12-25T18:12:00">18:12</time></td><td data-col="expected">18:18 +6</td><th scope="row">14 Osier Farm and Weir Cottages</th><td data-col="platform">C</td><td data-col="status">Held at depot</td><td data-col="due"></td></tr>
+        <tr data-id="3"><td><time datetime="2026-12-25T18:20:00">18:20</time></td><td data-col="expected">no live data</td><th scope="row">3 Hospital</th><td data-col="platform">B</td><td data-col="status">Scheduled</td><td data-col="due"></td></tr>
+        <tr data-id="x5" data-delay="-2"><td><time datetime="2026-12-25T19:40:00">19:40</time></td><td data-col="expected">19:38 −2</td><th scope="row">X5 Railway Station</th><td data-col="platform">A</td><td data-col="status">Running early</td><td data-col="due"></td></tr>
+      </tbody>
+    </table>
+  </departure-list>
+  <button class="demo" type="button" id="late">Delay the 27 by 3 more minutes</button>
+
+  <h2>A release queue on the same element</h2>
+  <departure-list id="releases" now="2026-12-25T13:50:00">
+    <table>
+      <caption>Releases waiting for their window</caption>
+      <thead><tr><th scope="col">Window</th><th scope="col">Expected</th><th scope="col">Release</th><th scope="col">Cluster</th><th scope="col">Status</th><th scope="col">In</th></tr></thead>
+      <tbody>
+        <tr data-id="api" data-delay="0"><td><time datetime="2026-12-25T14:00:00">14:00</time></td><td data-col="expected">on time</td><th scope="row">api-gateway 4.12</th><td data-col="platform">eu-west</td><td data-col="status">Approved</td><td data-col="due"></td></tr>
+        <tr data-id="billing" data-delay="25"><td><time datetime="2026-12-25T14:30:00">14:30</time></td><td data-col="expected">14:55 +25</td><th scope="row">billing-worker 2.0</th><td data-col="platform">eu-west</td><td data-col="status">Waiting on review</td><td data-col="due"></td></tr>
+      </tbody>
+    </table>
+  </departure-list>
+</main>
+<script src="../instrument.js"></script>
+<script src="departure-list.js"></script>
+<script>
+let delay = 0;
+document.getElementById('late').onclick = () => {
+  delay += 3;
+  document.getElementById('stop').update('27', { delay_min: delay, status: 'Delayed' });
+};
+</script>
+</body>
+</html>

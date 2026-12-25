@@ -5,27 +5,6 @@
   const v = g.atelierViz;
   const GAP = 16; // px between label centres
 
-  /* positions at least `gap` apart inside [lo, hi], keeping order and staying as close to `want` as possible */
-  v.spread = (want, gap, lo, hi) => {
-    if (gap * (want.length - 1) > hi - lo) throw new RangeError(`spread: ${want.length} labels need more than ${hi - lo}px`);
-    const order = want.map((_, i) => i).sort((a, b) => want[a] - want[b]);
-    const blocks = [];
-    for (const i of order) {
-      let block = { items: [i], sum: want[i] };
-      const start = (b) => Math.max(lo, Math.min(hi - gap * (b.items.length - 1), b.sum / b.items.length));
-      // a block that runs into the one before it merges with it and re-centres
-      while (blocks.length && start(blocks.at(-1)) + gap * blocks.at(-1).items.length > start(block)) {
-        const prev = blocks.pop();
-        block = { items: [...prev.items, ...block.items], sum: prev.sum + block.sum - gap * prev.items.length * block.items.length };
-      }
-      block.start = start;
-      blocks.push(block);
-    }
-    const out = [];
-    for (const b of blocks) b.items.forEach((i, k) => { out[i] = b.start(b) + k * gap; });
-    return out;
-  };
-
   v.slopeChart = (items, { labels, highlight = [], title, unit, digits, format, height = 320 } = {}) => {
     if (labels?.length !== 2) throw new TypeError('slopeChart: `labels` names the two time points');
     if (!items?.length || items.length > 60) throw new RangeError('slopeChart: 1 to 60 items');
@@ -82,6 +61,21 @@
     // arrow keys walk the items from the top of the later column
     v.marks(fig, [[...marks.keys()].sort((a, b) => right[a] - right[b]).map((i) => marks[i])]);
     v.table(fig, ['Item', labels[0], labels[1], 'Change'], items.map((d) => [d.name, fmt(d.before), fmt(d.after), change(d)]));
+    /* what chart-notes attaches to */
+    fig.chartFrame = {
+      svg: plot,
+      x: (at) => {
+        if (!labels.includes(at)) throw new RangeError(`slopeChart: ${at} is not one of ${labels.join(', ')}`);
+        return at === labels[0] ? 6 : 94;
+      },
+      y,
+      value: (name, at) => {
+        const d = items.find((item) => item.name === name);
+        if (!d) throw new RangeError(`slopeChart: no item called ${name}`);
+        return at === labels[0] ? d.before : d.after;
+      },
+      format: fmt,
+    };
     return fig;
   };
 })(globalThis);

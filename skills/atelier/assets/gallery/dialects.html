@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Dialects · atelier</title>
+  <script src="demo-chrome.js" data-no-bar></script>
+  <link rel="stylesheet" href="../dataviz/viz-core.css">
+  <link rel="stylesheet" href="../dataviz/kpi-tile/kpi-tile.css">
+  <link rel="stylesheet" href="../dataviz/uptime-strip/uptime-strip.css">
+  <link rel="stylesheet" href="../instruments/split-flap/split-flap.css">
+  <link rel="stylesheet" href="../instruments/digit-readout/digit-readout.css">
+  <link rel="stylesheet" href="../components/log-tail/log-tail.css">
+  <style>
+    body { max-width: 110rem; margin: 0 auto; padding: var(--space-7) var(--space-5) var(--space-8); }
+    .intro { max-width: 62ch; margin-bottom: var(--space-7); }
+    .intro h1 { font-size: var(--text-3xl); }
+    .intro p { color: var(--ink-2); font-size: var(--text-l); }
+    .dialects { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 40rem), 1fr)); gap: var(--space-5); }
+    .dash { padding: var(--space-5); border-radius: var(--radius-l); border: var(--frame); box-shadow: var(--shadow-1); display: grid; gap: var(--space-4); min-width: 0; }
+    .dash__head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; }
+    .dash__head h2 { font-size: var(--text-xl); margin: 0; }
+    .dash__theme { font: 500 var(--text-xs)/1 var(--font-mono); color: var(--accent); }
+    .dash__row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); align-items: start; }
+    @media (max-width: 34rem) { .dash__row { grid-template-columns: 1fr; } }
+    .dash__readouts { display: flex; gap: var(--space-4); flex-wrap: wrap; }
+    .dash__log { height: 11rem; }
+  </style>
+</head>
+<body>
+  <header class="intro">
+    <p><a href="index.html">← atelier</a></p>
+    <h1>Dialects</h1>
+    <p>One release-ops dashboard, the same data and the same five pieces, rendered in every theme. Nothing below is styled per theme. The difference between panels comes from the token contract alone: colors, type, corners, shadows, and how things move.</p>
+  </header>
+  <main class="dialects"></main>
+
+  <template id="t-dash">
+    <section class="dash">
+      <div class="dash__head"><h2>Release desk · Thursday</h2><span class="dash__theme"></span></div>
+      <split-flap cols="26" label="Deploy queue"></split-flap>
+      <div class="dash__row">
+        <div class="slot-kpi"></div>
+        <div class="dash__readouts">
+          <digit-readout digits="3" unit="ms" label="p95 latency"></digit-readout>
+          <digit-readout kind="nixie" digits="2" label="Open incidents"></digit-readout>
+        </div>
+      </div>
+      <div class="slot-uptime"></div>
+      <div class="dash__log"></div>
+    </section>
+  </template>
+
+  <script src="../dataviz/viz-core.js"></script>
+  <script src="../dataviz/kpi-tile/kpi-tile.js"></script>
+  <script src="../dataviz/uptime-strip/uptime-strip.js"></script>
+  <script src="../instruments/instrument.js"></script>
+  <script src="../instruments/split-flap/split-flap.js"></script>
+  <script src="../instruments/digit-readout/digit-readout.js"></script>
+  <script src="../components/log-tail/log-tail.js"></script>
+  <script>
+    const THEMES = window.ATELIER_THEMES;
+    const BOARD = ['14:02 API     DEPARTED', '14:10 WEB     BOARDING', '14:25 BILLING DELAYED 15', '15:00 SEARCH  ON TIME'];
+    const BUILD = [6.1, 6.4, 6.0, 6.8, 7.2, 6.9, 7.6, 8.1, 7.9, 8.4, 8.0, 8.6];
+    const day = (i) => new Date(Date.UTC(2026, 10, 24 + i)).toISOString().slice(0, 10);
+    const status = (svc, i) => (svc === 'Billing' && i === 21) ? { status: 'down', downtime_min: 52, note: 'Ledger lock' } : (svc === 'Search' && (i === 9 || i === 10)) ? { status: 'degraded', downtime_min: 18, note: 'Reindex' } : { status: 'ok' };
+    const SERVICES = ['API', 'Search', 'Billing'].map((name) => ({ name, days: Array.from({ length: 30 }, (_, i) => ({ date: day(i), ...status(name, i) })) }));
+    const LOG = [
+      ['14:02:11', 'info', 'api 2026.12.24-1 promoted to 100%'],
+      ['14:06:40', 'warn', 'billing canary error rate 0.8% (limit 0.5%)'],
+      ['14:07:02', 'info', 'billing rollout paused by release-bot'],
+      ['14:10:15', 'info', 'web 4.18.0 canary at 10%'],
+      ['14:12:58', 'error', 'billing: ledger lock timeout after 30s'],
+    ];
+
+    const main = document.querySelector('.dialects');
+    const tpl = document.getElementById('t-dash');
+    for (const t of THEMES) {
+      const dash = tpl.content.firstElementChild.cloneNode(true);
+      dash.dataset.theme = t;
+      dash.setAttribute('aria-label', `Release desk in the ${t} theme`);
+      dash.querySelector('.dash__theme').textContent = t;
+      main.append(dash);
+      dash.querySelector('split-flap').value = BOARD;
+      const [p95, inc] = dash.querySelectorAll('digit-readout');
+      p95.value = 218; inc.value = 2;
+      dash.querySelector('.slot-kpi').append(atelierViz.kpiTile({ label: 'Median build time', values: BUILD, unit: 'min', digits: 1, good: 'down', range: [5.8, 7.5], period: '12 builds ago' }));
+      dash.querySelector('.slot-uptime').append(atelierViz.uptimeStrip(SERVICES, { title: 'Last 30 days' }));
+      const tail = logTail(dash.querySelector('.dash__log'), { name: `deploys-${t}` });
+      LOG.forEach(([time, level, text]) => tail.append({ time, level, text }));
+    }
+  </script>
+</body>
+</html>

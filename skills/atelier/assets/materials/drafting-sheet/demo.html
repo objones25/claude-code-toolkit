@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Drafting sheet · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="drafting-sheet.css">
+  <link rel="stylesheet" href="../../dataviz/scale-bar/scale-bar.css">
+  <style>
+    main { max-width: 60rem; margin: 0 auto; padding: var(--space-7) var(--space-5) var(--space-8); display: grid; gap: var(--space-6); }
+    .card { background: var(--surface); border: var(--border-w) solid var(--line); border-radius: var(--radius-m); padding: var(--space-5); }
+    .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: var(--space-6); }
+    .num { font: var(--text-s) var(--font-mono); font-variant-numeric: tabular-nums; }
+    table { width: 100%; border-collapse: collapse; }
+    td, th { text-align: left; padding: var(--space-2) var(--space-3) var(--space-2) 0; border-bottom: var(--border-w) solid var(--line); }
+    h2 { font-size: var(--text-l); } p { max-width: 62ch; }
+    svg { width: 100%; height: auto; font: 11px var(--font-mono); fill: none; stroke: var(--ink); }
+    svg text { fill: var(--ink-2); stroke: none; }
+    .drafting-sheet { padding: var(--space-6); border-radius: var(--radius-m); }
+    .drafting-sheet--ledger { padding: 2rem var(--space-4) 2rem 4rem; }
+    .drafting-sheet--ledger > * { margin: 0; font-size: var(--text-s); }
+    .three { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: var(--space-5); }
+    .swatch { min-height: 12rem; }
+    .three > * { border: var(--border-w) solid var(--line); }
+  </style>
+</head>
+<body><main>
+  <section class="drafting-sheet drafting-sheet--frame" data-theme="blueprint">
+    <h1>Sensor bracket, rev C</h1>
+    <svg id="bracket" viewBox="0 0 520 248" role="img" aria-label="Bracket outline, 120 mm wide and 48 mm high, two 6 mm holes">
+      <path stroke-width="2" d="M60 40h360v144H300l-24-32h-72l-24 32H60z"/>
+      <circle cx="110" cy="112" r="9"/><circle cx="370" cy="112" r="9"/>
+      <path stroke="var(--accent)" d="M60 198v36M420 198v36M60 224h360M66 220l-6 4 6 4M414 220l6 4-6 4M436 40h36M436 184h36M462 40v144M458 46l4-6 4 6M458 178l4 6 4-6"/>
+      <text x="220" y="218">120.0 mm</text><text x="470" y="116">48</text><text x="96" y="86">2 x 6 dia</text>
+    </svg>
+    <scale-bar for="bracket" per-unit="0.333333" unit="mm"></scale-bar>
+    <dl class="drafting-sheet__title-block"><dt>Part</dt><dd>BR-0413</dd><dt>Material</dt><dd>6061-T6, 3 mm</dd></dl>
+  </section>
+  <div class="three">
+    <section class="drafting-sheet drafting-sheet--ledger">
+      <h2>Bench log</h2><p>09:10 buffer pH 7.41</p><p>09:42 sample 7 spun, 12 min</p><p>10:05 OD600 = 0.62</p><p>10:30 induced, 0.5 mM IPTG</p>
+    </section>
+    <section class="drafting-sheet swatch"><h2>Graph paper</h2><p class="num">8 px minor, 40 px major.</p></section>
+    <section class="drafting-sheet drafting-sheet--dots swatch"><h2>Dot grid</h2><p class="num">For diagram canvases and node editors.</p></section>
+    <section class="drafting-sheet drafting-sheet--iso swatch"><h2>Isometric</h2><p class="num">For assembly views and floor stacks.</p></section>
+  </div>
+</main>
+<script src="../../dataviz/scale-bar/scale-bar.js"></script>
+</body></html>

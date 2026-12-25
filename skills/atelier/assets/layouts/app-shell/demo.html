@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>App shell · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="../../dataviz/viz-core.css">
+  <link rel="stylesheet" href="../../dataviz/kpi-tile/kpi-tile.css">
+  <link rel="stylesheet" href="../../components/log-tail/log-tail.css">
+  <link rel="stylesheet" href="../../components/command-palette/command-palette.css">
+  <link rel="stylesheet" href="../../components/view-switch/view-switch.css">
+  <link rel="stylesheet" href="../../components/key-hint/key-hint.css">
+  <link rel="stylesheet" href="app-shell.css">
+  <link rel="stylesheet" href="../../components/nav-rail/nav-rail.css">
+</head>
+<body>
+<div class="app-shell" id="shell">
+  <div class="app-shell__frame">
+    <div class="app-shell__brand">Tidewater</div>
+    <header class="app-shell__top">
+      <span>Production, eu-west-1</span>
+      <button type="button" id="search">Search commands <kbd class="key-hint" data-keys="Mod+k"></kbd></button>
+    </header>
+    <nav class="app-shell__side" aria-label="Main">
+      <div class="nav-rail" id="rail">
+        <ul class="nav-rail__list">
+          <li><details class="nav-rail__group" open><summary>Delivery</summary><ul class="nav-rail__items">
+            <li><a class="nav-rail__link" href="#" aria-current="page"><span class="nav-rail__label">Deploys</span><span class="nav-rail__count">3</span></a></li>
+            <li><a class="nav-rail__link" href="#"><span class="nav-rail__label">Services</span><span class="nav-rail__count">14</span></a></li>
+            <li><a class="nav-rail__link" href="#"><span class="nav-rail__label">Schedules</span></a></li>
+          </ul></details></li>
+          <li><details class="nav-rail__group" open><summary>Operations</summary><ul class="nav-rail__items">
+            <li><a class="nav-rail__link" href="#"><span class="nav-rail__label">Logs</span></a></li>
+            <li><a class="nav-rail__link" href="#"><span class="nav-rail__label">Incidents</span><span class="nav-rail__count">1</span></a></li>
+            <li><a class="nav-rail__link" href="#"><span class="nav-rail__label">Settings</span></a></li>
+          </ul></details></li>
+        </ul>
+      </div>
+    </nav>
+    <main class="app-shell__main">
+      <div class="app-shell__heading">
+        <h1>Deploys</h1>
+        <fieldset class="view-switch view-switch--segmented">
+          <legend class="view-switch__legend">Time range</legend>
+          <label class="view-switch__option"><input type="radio" name="range" value="7d"><span>7 days</span></label>
+          <label class="view-switch__option"><input type="radio" name="range" value="30d" checked><span>30 days</span></label>
+        </fieldset>
+      </div>
+      <div class="app-shell__cards" id="cards"></div>
+      <section aria-label="billing-worker log"><div id="log"></div></section>
+      <p role="status" id="ran"></p>
+    </main>
+  </div>
+  <div class="app-shell__palette" id="slot"></div>
+</div>
+<script src="../../dataviz/viz-core.js"></script>
+<script src="../../dataviz/kpi-tile/kpi-tile.js"></script>
+<script src="../../components/log-tail/log-tail.js"></script>
+<script src="../../components/command-palette/command-palette.js"></script>
+<script src="../../components/key-hint/key-hint.js"></script>
+<script src="../../components/nav-rail/nav-rail.js"></script>
+<script>
+navRail(document.getElementById('rail'));
+keyHint();
+const days = Array.from({ length: 30 }, (_, i) => i);
+const wave = (base, amp, drift) => days.map((i) => +(base + amp * Math.sin(i * 1.7) + drift * i).toFixed(1));
+for (const t of [
+  { label: 'Median build time', values: wave(6.2, 0.7, 0.08), unit: 'min', good: 'down', range: [5.5, 8] },
+  { label: 'Deploys per day', values: wave(13, 3, 0.15).map(Math.round), good: 'up', range: [10, 22] },
+  { label: 'Change failure rate', values: wave(7, 1, -0.1), unit: '%', good: 'down', range: [3, 9] },
+]) {
+  const card = document.createElement('div');
+  card.className = 'app-shell__card';
+  card.append(atelierViz.kpiTile(t));
+  document.getElementById('cards').append(card);
+}
+const tail = logTail(document.getElementById('log'), { name: 'billing-worker' });
+tail.append([
+  { time: '09:00:12', level: 'info', text: 'deploy 4f2a91c started by mireille' },
+  { time: '09:01:40', level: 'info', text: 'image built in 88 s, 214 MB' },
+  { time: '09:02:05', level: 'warn', text: 'health check slow: 2.4 s, retrying once' },
+  { time: '09:02:09', level: 'info', text: 'health check passed, shifting 10% of traffic' },
+  { time: '09:03:30', level: 'error', text: 'invoice inv_88219: missing VAT id for DE customer; parked for review' },
+  { time: '09:04:02', level: 'info', text: 'traffic at 100%' },
+]);
+const say = (t) => () => { document.getElementById('ran').textContent = `Ran: ${t}`; };
+const palette = commandPalette({ parent: document.getElementById('slot'), commands: [
+  { group: 'Deploys', title: 'Roll back production', hint: 'to 4f2a91c', run: say('Roll back production') },
+  { group: 'Deploys', title: 'Pause the deploy queue', run: say('Pause the deploy queue') },
+  { group: 'Logs', title: 'Tail api-gateway logs', hint: 'eu-west-1', run: say('Tail api-gateway logs') },
+] });
+document.getElementById('search').onclick = palette.open;
+</script>
+</body>
+</html>

@@ -26,10 +26,8 @@
 
     const d = v.delta(now, base, good);
     const sign = d.diff > 0 ? '+' : d.diff < 0 ? '−' : '±';
-    // a change between two percentages is in points, not percent
-    const change = unit === '%'
-      ? `${sign}${v.formatter({ digits })(Math.abs(d.diff))} pts`
-      : `${sign}${fmt(Math.abs(d.diff))}${d.pct === null ? '' : ` (${sign}${Math.abs(d.pct).toFixed(1)}%)`}`;
+    const relative = unit === '%' || d.pct === null ? '' : ` (${sign}${Math.abs(d.pct).toFixed(1)}%)`;
+    const change = `${sign}${v.changeText(d.diff, { unit, digits, format })}${relative}`;
     const deltaText = `${change}, ${d.verdict === 'flat' ? 'no change' : d.verdict} vs ${span}`;
 
     let status = '';
@@ -41,10 +39,10 @@
     const head = v.html('div', { class: 'kpi__head' }, fig);
     v.html('div', { class: 'kpi__label' }, head, label);
     if (status && status !== 'normal') v.html('div', { class: 'kpi__flag' }, head, `! ${status}`);
-    v.html('div', { class: 'kpi__value' }, fig, fmt(now));
+    const value = v.html('div', { class: 'kpi__value' }, fig, fmt(now));
     const delta = v.html('div', { class: `kpi__delta kpi__delta--${d.verdict}` }, fig);
-    v.html('span', { 'aria-hidden': 'true' }, delta, `${v.arrow(d.diff)} `);
-    v.html('span', {}, delta, deltaText);
+    const arrow = v.html('span', { 'aria-hidden': 'true' }, delta, `${v.arrow(d.diff)} `);
+    const words = v.html('span', {}, delta, deltaText);
 
     const H = 44, PAD = 5;
     const lo = Math.min(min, range?.[0] ?? min), hi = Math.max(max, range?.[1] ?? max);
@@ -64,7 +62,16 @@
     v.html('span', {}, foot, `○ high ${fmt(max)}`);
     if (range) v.html('span', { class: 'kpi__legend' }, foot, `normal ${fmt(range[0])} to ${fmt(range[1])}`);
 
-    v.scrub(fig, [{ node: plot, label: `${label} history`, text: (i) => `${when(i)}: ${fmt(values[i])}` }], values.length, at);
+    /* scrubbing reads the past value in the headline and its date where the delta was, so no
+       floating tip has to cover either; the delta keeps its height so the plot does not move */
+    const read = (i) => {
+      const past = i !== null;
+      delta.style.minHeight = past ? `${delta.getBoundingClientRect().height}px` : '';
+      value.textContent = fmt(past ? values[i] : now);
+      arrow.hidden = past;
+      words.textContent = past ? when(i) : deltaText;
+    };
+    v.scrub(fig, [{ node: plot, label: `${label} history`, text: (i) => `${when(i)}: ${fmt(values[i])}` }], values.length, at, read);
     v.table(fig, ['When', label], values.map((x, i) => [when(i), fmt(x)]));
     return fig;
   };

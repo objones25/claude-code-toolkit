@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Ridgeline · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="../viz-core.css">
+  <link rel="stylesheet" href="../demo.css">
+  <link rel="stylesheet" href="ridgeline.css">
+  
+</head>
+<body>
+<main class="demo">
+<h1>Ridgeline</h1>
+<p>How one measure is distributed in each group. The tick marks the median; rows share the x axis and the height scale.</p>
+<div class="panel" id="latency"></div>
+<h2>By hour of day</h2>
+<div class="panel" id="hours" style="max-width: 36rem"></div>
+</main>
+<script src="../viz-core.js"></script>
+<script src="ridgeline.js"></script>
+<script>
+// sample data only: a seeded generator, so every load draws the same picture
+let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+const $ = (id) => document.getElementById(id);
+const V = atelierViz;
+const normal = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
+const sample = (n, median, spread, tail = 0) => Array.from({ length: n }, () => Math.min(900, Math.max(5, median * Math.exp(normal() * spread) + (rnd() < tail ? 300 + normal() * 60 : 0))));
+$('latency').append(V.ridgeline([
+  { name: 'GET /articles', samples: sample(4000, 80, 0.3) }, { name: 'GET /search', samples: sample(2500, 180, 0.35, 0.08) },
+  { name: 'POST /drafts', samples: sample(900, 140, 0.25) }, { name: 'POST /publish', samples: sample(400, 260, 0.3, 0.22) },
+  { name: 'GET /assets', samples: sample(5000, 45, 0.4) }, { name: 'GET /feed', samples: sample(1800, 120, 0.5) },
+], { unit: 'ms', domain: [0, 900], bins: 72, title: 'Request latency by endpoint' }));
+$('hours').append(V.ridgeline(Array.from({ length: 8 }, (_, i) => ({ name: `${String(i * 3).padStart(2, '0')}:00`, samples: sample(800, 90 + 130 * Math.exp(-(((i - 4) / 2) ** 2)), 0.3) })), { unit: 'ms', overlap: 1.7, rowHeight: 30, title: 'GET /search, through the day' }));
+</script>
+</body>
+</html>

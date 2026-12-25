@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>KPI tile with context · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="../viz-core.css">
+  <link rel="stylesheet" href="../demo.css">
+  <link rel="stylesheet" href="kpi-tile.css">
+  
+</head>
+<body>
+<main class="demo">
+<h1>KPI tile with context</h1>
+<p>Deploy pipeline, last 30 days. Each tile says what the number is now, how it moved, and whether that is normal.</p>
+<div class="grid" id="row"></div>
+<h2>As a hero</h2>
+<div class="panel" id="hero" style="--kpi-value-size: var(--text-3xl); max-width: 34rem"></div>
+
+</main>
+<script src="../viz-core.js"></script>
+<script src="kpi-tile.js"></script>
+
+<script>
+// sample data only: a seeded generator, so every load draws the same picture
+let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+const $ = (id) => document.getElementById(id);
+const V = atelierViz;
+const days = Array.from({ length: 30 }, (_, i) => new Date(Date.UTC(2026, 10, 25 + i)).toISOString().slice(0, 10));
+const walk = (base, noise, drift) => days.map((_, i) => +(base + drift * i + (rnd() - 0.5) * noise).toFixed(1));
+const build = walk(6.4, 1.6, 0.11);
+const tiles = [
+  { label: 'Median build time', values: build, unit: 'min', good: 'down', range: [5.5, 8], times: days },
+  { label: 'Deploys per day', values: walk(14, 8, 0.1).map(Math.round), good: 'up', range: [10, 22], times: days },
+  { label: 'Change failure rate', values: walk(7, 3, -0.09), unit: '%', good: 'down', range: [3, 9], times: days },
+  { label: 'Queue wait, p95', values: walk(48, 20, 0).map((x, i) => (i === 11 || i === 12 ? null : Math.round(x))), unit: 's', good: 'down', range: [30, 65], times: days },
+];
+for (const t of tiles) { const box = document.createElement('div'); box.className = 'panel'; box.append(V.kpiTile(t)); $('row').append(box); }
+$('hero').append(V.kpiTile({ ...tiles[0], label: 'Median build time, main branch', previous: 7.1, period: 'the 30 days before' }));
+
+</script>
+</body>
+</html>

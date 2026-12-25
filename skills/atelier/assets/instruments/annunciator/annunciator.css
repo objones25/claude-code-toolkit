@@ -14,7 +14,7 @@
 .annunciator__state { font: var(--text-xs) var(--font-mono); }
 .annunciator__lamp[data-state="normal"] { color: var(--ink-3); cursor: default; }
 /* lit: the window fills with a tint of its colour; the text keeps full contrast */
-.annunciator__lamp[data-state="new"], .annunciator__lamp[data-state="acked"] { background: color-mix(in oklch, var(--lamp) 32%, var(--surface)); border-color: var(--lamp); }
+.annunciator__lamp[data-state="new"], .annunciator__lamp[data-state="acked"] { background: color-mix(in oklch, var(--lamp) 28%, var(--surface)); border-color: var(--lamp); }
 .annunciator__lamp[data-state="new"] { animation: annunciator-flash var(--annunciator-flash, 800ms) steps(1, end) infinite; }
 .annunciator__lamp[data-state="cleared"] { border: 3px dashed var(--lamp); animation: annunciator-flash calc(var(--annunciator-flash, 800ms) * 2.5) steps(1, end) infinite; }
 .annunciator__lamp:focus-visible, .annunciator__all:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

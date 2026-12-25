@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Settings page · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="../../components/view-switch/view-switch.css">
+  <link rel="stylesheet" href="../../components/toast-stack/toast-stack.css">
+  <link rel="stylesheet" href="../../components/diff-view/diff-view.css">
+  <link rel="stylesheet" href="../../components/key-hint/key-hint.css">
+  <link rel="stylesheet" href="settings-page.css">
+</head>
+<body>
+<main class="settings-page">
+  <div class="settings-page__frame">
+    <header class="settings-page__head"><h1>Publishing</h1><p>The Harbour Gazette, news desk. Changes apply to stories published after you save.</p></header>
+    <nav class="settings-page__nav" aria-label="On this page">
+      <ul><li><a href="#schedule">Schedule</a></li><li><a href="#review">Review</a></li><li><a href="#alerts">Alerts</a></li><li><a href="#changes">Pending changes</a></li></ul>
+    </nav>
+    <div class="settings-page__content">
+      <section class="settings-page__section" id="schedule">
+        <h2>Schedule</h2>
+        <div class="settings-page__row"><div><label for="am">Morning edition</label><p>Queued stories go out together.</p></div><div><input type="time" id="am" value="06:00"></div></div>
+        <div class="settings-page__row"><div><label for="tz">Time zone</label><p>Used for embargoes too.</p></div><div><select id="tz"><option>Europe/London</option><option>Europe/Dublin</option></select></div></div>
+        <div class="settings-page__row"><div><span class="settings-page__label">Weekend cadence</span><p>How often the homepage reorders.</p></div><div>
+          <fieldset class="view-switch view-switch--segmented"><legend class="view-switch__legend">Weekend cadence</legend>
+            <label class="view-switch__option"><input type="radio" name="w" value="1" checked><span>Hourly</span></label>
+            <label class="view-switch__option"><input type="radio" name="w" value="3"><span>3 hours</span></label>
+          </fieldset></div></div>
+      </section>
+      <section class="settings-page__section" id="review">
+        <h2>Review</h2>
+        <div class="settings-page__row"><div><label for="second">Second read</label><p id="second-help">Required before a story about a court case goes live.</p></div><div><label class="settings-page__check"><input type="checkbox" id="second" checked aria-describedby="second-help"> Require a second editor</label></div></div>
+        <div class="settings-page__row"><div><label for="words">Long-read threshold</label><p>Above this, the copy desk is added.</p></div><div><input type="number" id="words" value="1800" step="100"> words</div></div>
+        <div class="settings-page__row"><div><label for="corr">Corrections address</label><p>Printed under every correction.</p></div><div><input type="email" id="corr" value="corrections@gazette.example"></div></div>
+      </section>
+      <section class="settings-page__section" id="alerts">
+        <h2>Alerts</h2>
+        <div class="settings-page__row"><div><label for="push">Breaking push limit</label><p>Per day, across all desks.</p></div><div><input type="number" id="push" value="4" min="0"></div></div>
+        <div class="settings-page__row"><div><span class="settings-page__label">Publish now</span><p>Skips the queue for the open story.</p></div><div><kbd class="key-hint" data-keys="Mod+Enter"></kbd></div></div>
+      </section>
+      <section class="settings-page__section" id="changes">
+        <h2>Pending changes</h2>
+        <p>What saving will change.</p>
+        <div id="diff" style="margin-block: var(--space-3)"></div>
+        <button type="button" class="settings-page__button" id="save">Save publishing settings</button>
+      </section>
+    </div>
+  </div>
+</main>
+<script src="../../components/toast-stack/toast-stack.js"></script>
+<script src="../../components/diff-view/diff-view.js"></script>
+<script src="../../components/key-hint/key-hint.js"></script>
+<script>
+keyHint();
+diffView(document.getElementById('diff'), { name: 'publishing.yaml', labels: ['Saved', 'Yours'], before: 'morning_edition: "06:30"\ntimezone: Europe/London\nsecond_read: courts\npush_limit: 6', after: 'morning_edition: "06:00"\ntimezone: Europe/London\nsecond_read: courts\npush_limit: 4' });
+const toasts = toastStack();
+document.getElementById('save').onclick = () => toasts.push({ kind: 'good', title: 'Settings saved', body: 'Morning edition moves to 06:00.' });
+const links = [...document.querySelectorAll('.settings-page__nav a')];
+const spy = () => {
+  const end = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+  const at = end ? links.at(-1) : links.findLast((a) => document.querySelector(a.hash).getBoundingClientRect().top < innerHeight * 0.3) ?? links[0];
+  links.forEach((a) => a.setAttribute('aria-current', a === at));
+};
+addEventListener('scroll', spy, { passive: true });
+spy();
+</script>
+</body>
+</html>

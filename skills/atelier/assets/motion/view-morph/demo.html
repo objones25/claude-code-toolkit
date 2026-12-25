@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>View morph · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="view-morph.css">
+  <style>
+    main { max-width: 62rem; margin: 0 auto; padding: var(--space-7) var(--space-5) var(--space-8); }
+    section { margin-top: var(--space-7); }
+    .lede { color: var(--ink-2); max-width: 38rem; }
+    .panel { background: var(--surface); border: var(--border-w) solid var(--line); border-radius: var(--radius-m); padding: var(--space-4) var(--space-5); }
+    .btn { background: var(--surface); border: var(--border-w) solid var(--line-strong); border-radius: var(--radius-s); padding: var(--space-1) var(--space-3); cursor: pointer; font-family: var(--font-mono); font-size: var(--text-s); }
+    .row { display: flex; gap: var(--space-4); justify-content: space-between; align-items: baseline; padding: var(--space-2) 0; border-bottom: var(--border-w) solid var(--line); }
+    .row > :last-child { color: var(--ink-3); font-family: var(--font-mono); font-size: var(--text-s); text-align: right; }
+    .mono { font-family: var(--font-mono); font-size: var(--text-s); }
+    .plain { list-style: none; margin: 0; padding: 0; }
+    ul.panel, ol.panel { padding-inline: var(--space-3); }
+  </style>
+</head>
+<body><main>
+  <h1>Release room</h1>
+  <section>
+    <h2>Deploy queue</h2>
+    <p style="display:flex;flex-wrap:wrap;gap:var(--space-2)"><button class="btn" id="sort">Sort by wait time</button> <button class="btn" id="promote">Promote last to front</button></p>
+    <ul class="plain panel" id="queue">
+      <li class="row" data-key="billing" data-wait="4"><span>billing-worker 2.9.0</span><span>waiting 4&nbsp;min</span></li>
+      <li class="row" data-key="search" data-wait="31"><span>search-indexer 11.2.3</span><span>waiting 31&nbsp;min</span></li>
+      <li class="row" data-key="auth" data-wait="12"><span>auth-service 7.0.1</span><span>waiting 12&nbsp;min</span></li>
+      <li class="row" data-key="web" data-wait="47"><span>web-frontend 2026.51</span><span>waiting 47&nbsp;min</span></li>
+      <li class="row" data-key="mail" data-wait="9"><span>mail-relay 1.4.8</span><span>waiting 9&nbsp;min</span></li>
+    </ul>
+  </section>
+  <section>
+    <h2>Lab sensors</h2>
+    <div id="stage"></div>
+  </section>
+</main>
+<script src="view-morph.js"></script>
+<script>
+const queue = document.getElementById('queue');
+const rows = () => [...queue.children].map((li) => [li, li.dataset.key]);
+document.getElementById('sort').onclick = () =>
+  viewMorph(() => queue.append(...[...queue.children].sort((a, b) => b.dataset.wait - a.dataset.wait)), rows);
+document.getElementById('promote').onclick = () => viewMorph(() => queue.prepend(queue.lastElementChild), rows);
+
+const sensors = {
+  incubator: ['Incubator 3', '37.0 °C', 'CO2 5.1%, humidity 93%. Door last opened 14:12.'],
+  freezer: ['Freezer B', '-79.4 °C', 'Compressor duty 61%. Next defrost 6 January.'],
+  room: ['Cold room', '4.2 °C', 'Alarm at 8 °C. Two excursions this month, both under 3 minutes.'],
+};
+const stage = document.getElementById('stage');
+let open = null;
+const render = () => {
+  if (open) {
+    const [name, value, note] = sensors[open];
+    stage.innerHTML = `<div class="panel" data-part="box"><button class="btn">Back to all sensors</button>
+      <h3 style="margin-top:var(--space-4)">${name}</h3>
+      <p data-part="value" style="font:var(--weight-display) var(--text-3xl)/1 var(--font-display);width:max-content">${value}</p><p>${note}</p></div>`;
+    stage.querySelector('button').onclick = () => go(null);
+  } else {
+    stage.innerHTML = '<div style="display:grid;gap:var(--space-4);grid-template-columns:repeat(auto-fit,minmax(8rem,1fr))"></div>';
+    for (const [id, [name, value]] of Object.entries(sensors)) {
+      const card = document.createElement('button');
+      card.className = 'panel'; card.dataset.id = id; card.style.cssText = 'text-align:left;cursor:pointer';
+      card.innerHTML = `${name}<br><span data-part="value" class="mono">${value}</span>`;
+      card.onclick = () => go(id);
+      stage.firstChild.append(card);
+    }
+  }
+};
+const parts = (id) => () => {
+  const box = open ? stage.querySelector('[data-part="box"]') : stage.querySelector(`[data-id="${id}"]`);
+  return [[box, 'box'], [box.querySelector('[data-part="value"]'), 'value']];
+};
+const go = async (next) => {
+  const id = next ?? open;
+  await viewMorph(() => { open = next; render(); }, parts(id));
+  stage.querySelector(next ? 'button' : `[data-id="${id}"]`).focus();
+};
+render();
+</script>
+</body></html>

@@ -1,0 +1,14 @@
+/* cite-box: <cite-box> <p data-format="APA">…</p> <pre data-format="BibTeX">…</pre> </cite-box>.
+   Without script the entries stack, each under its format name; cite-box.js adds the copy buttons. */
+cite-box { display: block; min-width: 0; color: var(--ink); background: var(--cite-box-bg, var(--surface)); border: var(--frame); border-radius: var(--radius-m); }
+cite-box > [data-format] { margin: 0; padding: var(--space-3) var(--space-4); font: var(--text-s)/var(--leading) var(--font-body); overflow-wrap: anywhere; }
+cite-box > pre[data-format] { font-family: var(--font-mono); white-space: pre-wrap; tab-size: 2; }
+cite-box:not(:defined) > [data-format]::before { content: attr(data-format); display: block; font: var(--weight-strong) var(--text-xs)/2 var(--font-mono); }
+cite-box:not(:defined) > [data-format] + [data-format], .cite-box__bar ~ .cite-box__bar { border-top: var(--border-w) solid var(--line-strong); }
+.cite-box__bar { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-2) 0 var(--space-4); }
+.cite-box__format { font: var(--weight-strong) var(--text-xs)/1.4 var(--font-mono); }
+.cite-box__copy { cursor: pointer; min-width: 9ch; white-space: nowrap; font: var(--text-xs)/1 var(--font-mono); color: var(--ink); background: transparent; border: var(--border-w) solid var(--line-strong); border-radius: var(--radius-s); padding: var(--space-2); }
+.cite-box__copy:hover { background: var(--surface-2); }
+.cite-box__copy:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.cite-box__status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.cite-box__status[data-failed] { position: static; width: auto; height: auto; clip-path: none; white-space: normal; padding: var(--space-2) var(--space-4); border-top: var(--border-w) solid var(--line-strong); font-size: var(--text-s); }

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Type specimen · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="type-specimen.css">
+  <style>
+    main { max-width: 66rem; margin: 0 auto; padding: var(--space-7) var(--space-5) var(--space-8); }
+    .worlds { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: var(--space-4); margin-top: var(--space-4); }
+    .worlds > div { padding: var(--space-4); border: var(--border-w) solid var(--line-strong); min-width: 0; }
+  </style>
+</head>
+<body><main>
+  <h1>Type specimen</h1>
+  <p>The sheet below describes whichever theme is selected.</p>
+  <type-specimen></type-specimen>
+
+  <h2>Every theme's faces</h2>
+  <p>The element reads the theme it sits in, so a wrapper is enough to compare candidates.</p>
+  <div class="worlds" id="worlds"></div>
+</main>
+<script src="type-specimen.js"></script>
+<script>
+for (const theme of window.ATELIER_THEMES) {
+  const card = document.createElement('div');
+  card.dataset.theme = theme;
+  const sheet = document.createElement('type-specimen');
+  sheet.setAttribute('compact', '');
+  sheet.setAttribute('label', theme);
+  card.append(sheet);
+  document.getElementById('worlds').append(card);
+}
+</script>
+</body></html>

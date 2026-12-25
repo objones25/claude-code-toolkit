@@ -104,6 +104,7 @@
       this.cells = Array.from({ length: n_rows * cols }, () => {
         const root = el('split-flap__cell', this.board);
         const parts = ['top', 'bottom', 'top split-flap__flap', 'bottom split-flap__flap'].map((p) => el(`split-flap__half split-flap__${p}`, root));
+        parts.forEach((p) => { p.dataset.qaClip = ''; }); // each half shows half a glyph
         return { root, parts: parts.map((p) => el('split-flap__glyph', p)).map((g) => { g.textContent = ' '; return g; }), flaps: parts.slice(2), char: ' ', queue: [] };
       });
     }

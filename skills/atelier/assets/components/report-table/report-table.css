@@ -1,0 +1,42 @@
+/* report-table: a read-only table for reports and docs. Plain HTML, no script.
+   <div class="report-table" role="region" aria-labelledby="CAPTION-ID" tabindex="0"><table>…</table></div> */
+.report-table { container-type: inline-size; overflow-x: auto; max-width: 100%; color: var(--ink); font-family: var(--font-body); font-size: var(--text-s);
+  /* a shadow at the right edge while there is more: the cover scrolls with the content and hides it at the end */
+  background:
+    linear-gradient(to left, var(--report-table-bg, var(--surface)) 40%, transparent) right / 2.5rem 100% no-repeat local,
+    linear-gradient(to left, color-mix(in oklch, var(--ink) 28%, transparent), transparent) right / 0.875rem 100% no-repeat scroll; }
+.report-table:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.report-table table { width: 100%; border-collapse: collapse; line-height: 1.4; }
+.report-table caption { text-align: left; font-weight: var(--weight-strong); padding-bottom: var(--space-2); }
+.report-table :is(th, td) { padding: var(--space-2) var(--space-3); text-align: left; vertical-align: baseline; border-bottom: var(--border-w) solid var(--line); }
+.report-table :is(th, td):first-child { padding-inline-start: 0; }
+.report-table :is(th, td):last-child { padding-inline-end: 0; }
+.report-table thead th { font-weight: var(--weight-strong); vertical-align: bottom; border-bottom-color: var(--line-strong); }
+.report-table__title { display: inline-block; position: sticky; left: 0; max-width: 100cqi; }
+.report-table__unit { display: block; font-weight: var(--weight-body); font-size: var(--text-xs); color: var(--ink-3); }
+.report-table tbody th { font-weight: var(--weight-body); min-width: 7rem; }
+.report-table :is(th, td).report-table__num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.report-table td.report-table__num { font-family: var(--font-mono); font-size: var(--text-xs); }
+
+/* the row name stays put while the rest scrolls */
+.report-table tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--report-table-bg, var(--surface)); }
+
+/* in-cell bar: --v is the share of the column's largest value, 0 to 1. A border, so forced colors keep it. */
+.report-table__bar { position: relative; min-width: 7rem; }
+.report-table__bar::after { content: ""; position: absolute; left: var(--space-3); bottom: 2px; width: calc((100% - 2 * var(--space-3)) * var(--v, 0)); border-bottom: 3px solid var(--report-table-bar, var(--accent)); }
+.report-table__bar:last-child::after { width: calc((100% - var(--space-3)) * var(--v, 0)); }
+
+/* the row the text is about: weight and a rule carry it, the tint only repeats it */
+.report-table tbody tr.report-table__row--mark > * { background: var(--report-table-row, var(--accent-soft)); color: var(--ink); font-weight: var(--weight-strong); }
+.report-table tbody tr.report-table__row--mark > th { box-shadow: inset 3px 0 0 var(--ink); padding-inline-start: var(--space-2); }
+.report-table tfoot :is(th, td) { border-bottom: 0; border-top: var(--border-w) solid var(--line-strong); font-weight: var(--weight-strong); }
+.report-table__note { margin: var(--space-2) 0 0; font-size: var(--text-xs); color: var(--ink-3); max-width: 68ch; }
+@media print { .report-table { overflow: visible; } .report-table tr > :first-child { position: static; } }
+/* forced colors drops gradients, so the box alone opts out and draws the edge in system colors; the table stays forced */
+@media (forced-colors: active) {
+  .report-table { forced-color-adjust: none; color: CanvasText; background:
+    linear-gradient(to left, Canvas 40%, transparent) right / 2.5rem 100% no-repeat local,
+    linear-gradient(to left, CanvasText, transparent) right / 0.875rem 100% no-repeat scroll Canvas; }
+  .report-table > * { forced-color-adjust: auto; }
+  .report-table:focus-visible { outline-color: Highlight; }
+}

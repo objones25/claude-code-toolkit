@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Theme wipe · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="theme-wipe.css">
+  <style>
+    main { max-width: 62rem; margin: 0 auto; padding: var(--space-7) var(--space-5) var(--space-8); }
+    section { margin-top: var(--space-7); }
+    .lede { color: var(--ink-2); max-width: 38rem; }
+    .panel { background: var(--surface); border: var(--border-w) solid var(--line); border-radius: var(--radius-m); padding: var(--space-4) var(--space-5); }
+    .btn { background: var(--surface); border: var(--border-w) solid var(--line-strong); border-radius: var(--radius-s); padding: var(--space-1) var(--space-3); cursor: pointer; font-family: var(--font-mono); font-size: var(--text-s); }
+    .row { display: flex; gap: var(--space-4); justify-content: space-between; align-items: baseline; padding: var(--space-2) 0; border-bottom: var(--border-w) solid var(--line); }
+    .row > :last-child { color: var(--ink-3); font-family: var(--font-mono); font-size: var(--text-s); text-align: right; }
+    .mono { font-family: var(--font-mono); font-size: var(--text-s); }
+    .plain { list-style: none; margin: 0; padding: 0; }
+    ul.panel, ol.panel { padding-inline: var(--space-3); }
+  </style>
+</head>
+<body><main>
+  <h1>Night shift, ward 6</h1>
+  <p id="themes" role="group" aria-label="Page theme" style="display:flex;flex-wrap:wrap;gap:var(--space-2)"></p>
+  <section class="panel">
+    <div class="row"><span>Bed 2, observations due</span><span>02:00</span></div>
+    <div class="row"><span>Bed 7, infusion ends</span><span>02:35</span></div>
+    <div class="row"><span>Bed 11, asleep, do not wake before rounds</span><span>06:00</span></div>
+  </section>
+  <section class="panel" id="preview" data-theme="paper">
+    <h2>Handover sheet</h2>
+    <p>Ward 6 to the day team at 07:00. Two discharges planned, one bed held for theatre.</p>
+    <button class="btn" id="flip">Night colours for this sheet</button>
+  </section>
+</main>
+<script src="theme-wipe.js"></script>
+<script>
+const bar = document.getElementById('themes');
+for (const name of ['paper', 'phosphor', 'blueprint', 'riso', 'swiss', 'nocturne', 'eink', 'museum', 'almanac', 'kinari', 'broadsheet', 'brutalist']) {
+  const b = document.createElement('button');
+  b.className = 'btn';
+  b.textContent = name;
+  b.onclick = (event) => {
+    themeWipe(name, { origin: event });
+    for (const other of bar.children) other.setAttribute('aria-pressed', other === b);
+  };
+  b.setAttribute('aria-pressed', document.documentElement.dataset.theme === name);
+  bar.append(b);
+}
+const preview = document.getElementById('preview');
+document.getElementById('flip').onclick = (event) =>
+  themeWipe(preview.dataset.theme === 'paper' ? 'nocturne' : 'paper', { origin: event, target: preview });
+</script>
+</body></html>

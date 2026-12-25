@@ -1,4 +1,8 @@
-/* formCheck(form, { rules, onSubmit }) -> { check(), destroy() }
+/* formCheck(form, { rules, onSubmit, summaryLabels = true, errorTitle = false }) -> { check(), destroy() }
+   form: a <form>, or any container inside one if you call check() yourself.
+   A <fieldset class="form-check__group"> of radios or checkboxes is one field: required with data-required
+   (or `required` on an input), and its rule gets the chosen value (radios) or array of values (checkboxes).
+   summaryLabels: false lists the messages alone. errorTitle: prefix document.title with "Error: " while the summary shows.
    Native constraints (required, type, pattern, min...) plus rules: { fieldName: (value, form) => message or '' }.
    Friendlier wording per field: data-msg-required, data-msg-type, data-msg-pattern (else the browser's message).
    onSubmit(FormData) may be async and may resolve to { fieldName: message } for errors only the server knows. */
@@ -11,22 +15,26 @@
     return node;
   };
 
-  function formCheck(form, { rules = {}, onSubmit }) {
+  function formCheck(form, { rules = {}, onSubmit, summaryLabels = true, errorTitle = false }) {
     if (typeof onSubmit !== 'function') throw new TypeError('formCheck: onSubmit is required');
     form.noValidate = true;
     form.classList.add('form-check');
-    const fields = [...form.querySelectorAll('.form-check__control')].map((control) => {
-      if (!control.name || !control.labels?.length) throw new Error('formCheck: every control needs a name and a <label>');
-      control.id ||= `form-check-${++uid}`;
+    const fields = [...form.querySelectorAll('.form-check__control, .form-check__group')].map((control) => {
+      const group = control.classList.contains('form-check__group');
+      const inputs = group ? [...control.querySelectorAll('input[type="radio"], input[type="checkbox"]')] : [control];
+      const name = inputs[0]?.name;
+      const label = (group ? control.querySelector('legend') : control.labels?.[0])?.textContent.trim();
+      if (!name || !label) throw new Error('formCheck: every control needs a name and a <label>, every group a <legend> and named inputs');
+      inputs[0].id ||= `form-check-${++uid}`;
       const error = el('span', 'form-check__error');
-      error.id = `${control.id}-error`;
-      control.closest('.form-check__field').append(error);
+      error.id = `${control.id || inputs[0].id}-error`;
+      (group ? control : control.closest('.form-check__field')).append(error);
       const hint = control.getAttribute('aria-describedby');
       control.setAttribute('aria-describedby', hint ? `${hint} ${error.id}` : error.id);
-      return { control, error, edited: false, server: '' };
+      return { control, group, inputs, name, label, error, edited: false, server: '' };
     });
     for (const name of Object.keys(rules)) {
-      if (!fields.some((f) => f.control.name === name)) throw new Error(`formCheck: rule for unknown field "${name}"`);
+      if (!fields.some((f) => f.name === name)) throw new Error(`formCheck: rule for unknown field "${name}"`);
     }
     const summary = el('div', 'form-check__summary');
     summary.tabIndex = -1;
@@ -38,30 +46,46 @@
     const holdFocus = (e) => e.preventDefault();
     button?.addEventListener('mousedown', holdFocus);
 
-    function message({ control, server }) {
+    function groupMessage({ control, inputs, name, server }) {
+      const chosen = inputs.filter((i) => i.checked).map((i) => i.value);
+      if (!chosen.length && (control.hasAttribute('data-required') || inputs.some((i) => i.required))) return control.dataset.msgRequired || 'Choose an option';
+      return rules[name]?.(inputs[0].type === 'radio' ? (chosen[0] ?? '') : chosen, form) || server;
+    }
+    function message(field) {
+      if (field.group) return groupMessage(field);
+      const { control, name, server } = field;
       control.setCustomValidity('');
       const v = control.validity;
       if (!v.valid) {
         const own = v.valueMissing ? control.dataset.msgRequired : v.typeMismatch ? control.dataset.msgType : v.patternMismatch ? control.dataset.msgPattern : '';
         return own || control.validationMessage;
       }
-      const custom = rules[control.name]?.(control.value, form) || server;
+      const custom = rules[name]?.(control.value, form) || server;
       control.setCustomValidity(custom);
       return custom;
     }
     function show(field, text) {
       field.error.textContent = text;
-      if (text) field.control.setAttribute('aria-invalid', 'true');
-      else field.control.removeAttribute('aria-invalid');
+      for (const input of field.inputs) {
+        if (text) input.setAttribute('aria-invalid', 'true');
+        else input.removeAttribute('aria-invalid');
+      }
+      if (field.group) field.control.toggleAttribute('data-invalid', !!text);
+    }
+    let titled = false;
+    function mark(on) {
+      if (on && !document.title.startsWith('Error: ')) { document.title = `Error: ${document.title}`; titled = true; }
+      else if (!on && titled) { document.title = document.title.replace(/^Error: /, ''); titled = false; }
     }
     function summarise(title, items) {
       summary.hidden = !title;
+      if (errorTitle) mark(!!title);
       if (!title) return;
       const list = el('ul');
       for (const [field, text] of items) {
-        const li = el('li'), a = el('a', '', `${field.control.labels[0].textContent.trim()}: ${text}`);
-        a.href = `#${field.control.id}`;
-        a.addEventListener('click', (e) => { e.preventDefault(); field.control.focus(); });
+        const li = el('li'), a = el('a', '', summaryLabels ? `${field.label}: ${text}` : text);
+        a.href = `#${field.inputs[0].id}`;
+        a.addEventListener('click', (e) => { e.preventDefault(); field.inputs[0].focus(); });
         li.append(a);
         list.append(li);
       }
@@ -80,15 +104,18 @@
     }
 
     // Complain only after the reader leaves a field they changed; once complaining, clear as soon as it is fixed.
-    const find = (e) => fields.find((f) => f.control === e.target);
+    const find = (e) => fields.find((f) => f.inputs.includes(e.target));
     const onInput = (e) => {
       const field = find(e);
       if (!field) return;
       field.edited = true;
       field.server = '';
-      if (field.control.hasAttribute('aria-invalid')) show(field, message(field));
+      if (field.inputs[0].hasAttribute('aria-invalid')) show(field, message(field));
     };
-    const onLeave = (e) => { const field = find(e); if (field?.edited) show(field, message(field)); };
+    const onLeave = (e) => {
+      const field = find(e);
+      if (field?.edited && !field.inputs.includes(e.relatedTarget)) show(field, message(field)); // moving within a group is not leaving it
+    };
 
     async function submit(e) {
       e.preventDefault();
@@ -103,7 +130,7 @@
         const errors = await onSubmit(new FormData(form));
         if (errors && Object.keys(errors).length) {
           for (const [name, text] of Object.entries(errors)) {
-            const field = fields.find((f) => f.control.name === name);
+            const field = fields.find((f) => f.name === name);
             if (!field) throw new Error(`formCheck: server error for unknown field "${name}"`);
             field.server = text;
           }
@@ -132,6 +159,7 @@
         button?.removeEventListener('mousedown', holdFocus);
         fields.forEach((f) => f.error.remove());
         summary.remove();
+        mark(false);
       },
     };
   }

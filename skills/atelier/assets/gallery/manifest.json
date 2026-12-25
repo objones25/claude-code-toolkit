@@ -1,0 +1,1363 @@
+{
+  "kits": [
+    {
+      "kit": "atelier-foundations",
+      "letter": "A",
+      "title": "foundations",
+      "description": "Installs atelier's design-token contract (color, type, space, shape, motion) and its twelve themes into a web project, or forges a new theme from a seed hue or project name. Use before adding any other atelier kit to a project, when a page or dashboard needs a coherent theme, light and dark, or a brand-like identity that passes WCAG contrast, or when mapping a project's existing CSS variables onto atelier's.",
+      "pieces": [
+        {
+          "id": "A-01",
+          "name": "theme-forge",
+          "title": "Theme forge",
+          "summary": "Makes a new atelier theme from a seed hue, or from any text such as a project name. It fills all 30 color tokens plus fonts and corner radii, measures every text and UI pair against WCAG 2, and moves the lightness of any color that misses until it passes.…",
+          "demo": "foundations/theme-forge/demo.html",
+          "files": [
+            "forge.js",
+            "theme-forge.css",
+            "theme-forge.js"
+          ]
+        }
+      ],
+      "docs": false
+    },
+    {
+      "kit": "atelier-motion",
+      "letter": "B",
+      "title": "motion",
+      "description": "Motion for dashboards, apps and reports that follows the theme's own easing and durations: spring easings, staggered entrances, scroll reveals, view-transition reorder and card-to-detail morphs, live table re-sorting, a circular theme switch, print-registration entrances, rolling KPI digits, skeleton-to-content handoffs, inline saved confirmations, button and card hover and press states, and fading highlights on live data that changed. Use when a user asks to add animation or transitions, make an interface feel less static, or show what changed in live data. No build step, no dependencies.",
+      "pieces": [
+        {
+          "id": "B-01",
+          "name": "change-wake",
+          "title": "change-wake",
+          "summary": "Whatever text just changed inside a region stays highlighted and underlined, then fades over a few seconds. For live dashboards, logs and config views where \"what moved?\" is the question. It uses the CSS Custom Highlight API, so your framework's DOM is…",
+          "demo": "motion/change-wake/demo.html",
+          "files": [
+            "change-wake.css",
+            "change-wake.js"
+          ]
+        },
+        {
+          "id": "B-02",
+          "name": "digit-roll",
+          "title": "digit-roll",
+          "summary": "An odometer for KPI values: digits roll to the new number, units stay aligned when the number grows. Use it for a handful of headline values that change while someone watches. Not for table columns or anything updating more than about once a second.",
+          "demo": "motion/digit-roll/demo.html",
+          "files": [
+            "digit-roll.css",
+            "digit-roll.js"
+          ]
+        },
+        {
+          "id": "B-03",
+          "name": "load-handoff",
+          "title": "load-handoff",
+          "summary": "The moment a skeleton turns into content: each placeholder bar travels to where its value landed and dissolves, and the box eases to its new height, so nothing jumps. For tiles and cards fed by a request. Not for long lists or tables, where an instant swap…",
+          "demo": "motion/load-handoff/demo.html",
+          "files": [
+            "load-handoff.css",
+            "load-handoff.js"
+          ]
+        },
+        {
+          "id": "B-04",
+          "name": "press-feel",
+          "title": "press-feel",
+          "summary": "Hover and press for buttons and clickable cards. The same class takes on each theme's character through its shadows and motion: soft lift, offset-print press, inversion, stepped frames. Use it on things that do something when clicked, and nothing else.",
+          "demo": "motion/press-feel/demo.html",
+          "files": [
+            "press-feel.css"
+          ]
+        },
+        {
+          "id": "B-05",
+          "name": "press-registration",
+          "title": "press-registration",
+          "summary": "Two ink plates arrive out of register and snap together on a spring. An entrance for a headline, a cover number or a few cards, in any theme. Not for body text or tables: the letters are unreadable until the plates meet.",
+          "demo": "motion/press-registration/demo.html",
+          "files": [
+            "press-registration.css"
+          ]
+        },
+        {
+          "id": "B-06",
+          "name": "rank-shift",
+          "title": "rank-shift",
+          "summary": "Re-sorts a table body, list or grid and slides each row from where it was, then shows how many places it moved. For leaderboards, \"slowest first\" tables and queues that reorder while people watch. The page stays clickable, unlike view-morph. Not for…",
+          "demo": "motion/rank-shift/demo.html",
+          "files": [
+            "rank-shift.css",
+            "rank-shift.js"
+          ]
+        },
+        {
+          "id": "B-07",
+          "name": "saved-confirm",
+          "title": "saved-confirm",
+          "summary": "A tick and the word \"Saved\" appear on the control that was just saved, settle, and leave. For autosaving settings, toggles and editable table rows, where a toast in a corner is too far from the eye. Not for failures (those need to stay, with a way to…",
+          "demo": "motion/saved-confirm/demo.html",
+          "files": [
+            "saved-confirm.css",
+            "saved-confirm.js"
+          ]
+        },
+        {
+          "id": "B-08",
+          "name": "spring-lab",
+          "title": "spring-lab",
+          "summary": "Three damped springs (gentle, snappy, bouncy) compiled to CSS linear() easings, with a curve explorer. Use it for things that move in space: drawers, toggles, panels, pills. Not for color or opacity, where overshoot does nothing or clips. Under a steps()…",
+          "demo": "motion/spring-lab/demo.html",
+          "files": [
+            "spring-lab.css",
+            "spring-lab.js"
+          ]
+        },
+        {
+          "id": "B-09",
+          "name": "stagger-in",
+          "title": "stagger-in",
+          "summary": "Entrances in two forms. On load, the children of a container arrive one after another. On a long report, blocks rise as they are scrolled into view, rules draw themselves and a bar shows reading progress. Use it once per view, on first load or when a list…",
+          "demo": "motion/stagger-in/demo.html",
+          "files": [
+            "stagger-in.css"
+          ]
+        },
+        {
+          "id": "B-10",
+          "name": "theme-wipe",
+          "title": "theme-wipe",
+          "summary": "Switches data-theme and reveals the new theme as a circle spreading from the button that was pressed. For a theme or light/dark control. Not for automatic theme changes (system preference, time of day), which should not draw attention.",
+          "demo": "motion/theme-wipe/demo.html",
+          "files": [
+            "theme-wipe.css",
+            "theme-wipe.js"
+          ]
+        },
+        {
+          "id": "B-11",
+          "name": "view-morph",
+          "title": "view-morph",
+          "summary": "One function that animates any DOM change between keyed elements with the View Transitions API: list reorder, promote to top, card to detail. Use it when the user should be able to follow where a thing went. Not for high-frequency live updates, because the…",
+          "demo": "motion/view-morph/demo.html",
+          "files": [
+            "view-morph.css",
+            "view-morph.js"
+          ]
+        }
+      ],
+      "docs": false
+    },
+    {
+      "kit": "atelier-materials",
+      "letter": "C",
+      "title": "materials",
+      "description": "Surface materials and print effects to lay over or under any element - paper/film grain, risograph overprint, halftone dot fills, two-tone dithered/halftone/engraved images, hatch patterns for charts, CRT scanlines with phosphor bloom, letterpress deboss, cut-paper heroes and empty states, scroll-driven press registration, and graph-paper/blueprint backgrounds. Use when a UI, dashboard, chart or hero looks flat or generic and needs a physical, printed or screen texture, or charts must stay readable without color.",
+      "pieces": [
+        {
+          "id": "C-01",
+          "name": "crt-screen",
+          "title": "CRT screen",
+          "summary": "Scanlines, tube vignette and phosphor bloom on one panel: a terminal, a log tail, a big readout. Use it on a single element in a page, inside data-theme=\"phosphor\": the panel paints itself with that theme's --bg and --ink, so on a light theme without it…",
+          "demo": "materials/crt-screen/demo.html",
+          "files": [
+            "crt-screen.css"
+          ]
+        },
+        {
+          "id": "C-02",
+          "name": "cut-paper",
+          "title": "Cut paper",
+          "summary": "Stacked paper cut-outs: a scene of hills and a disc for a hero, or two loose sheets behind a card for an empty state. Not behind charts or tables.",
+          "demo": "materials/cut-paper/demo.html",
+          "files": [
+            "cut-paper.css"
+          ]
+        },
+        {
+          "id": "C-03",
+          "name": "drafting-sheet",
+          "title": "Drafting sheet",
+          "summary": "Ruled backgrounds from the line tokens: graph paper, dot grid, isometric, lab ledger, plus an inset frame and a drawing title block. Behind diagrams, node editors, specs and notebooks. Not behind dense tables, where the rules fight the row lines. For a…",
+          "demo": "materials/drafting-sheet/demo.html",
+          "files": [
+            "drafting-sheet.css"
+          ]
+        },
+        {
+          "id": "C-04",
+          "name": "engraving-hatch",
+          "title": "Engraving hatch",
+          "summary": "Six ruled patterns that tell chart series apart without color, and a card shadow drawn in strokes instead of blur. For stacked bars, legends, printed reports and e-ink. Past six series, group them.",
+          "demo": "materials/engraving-hatch/demo.html",
+          "files": [
+            "engraving-hatch.css"
+          ]
+        },
+        {
+          "id": "C-05",
+          "name": "halftone-fill",
+          "title": "Halftone fill",
+          "summary": "A 45 degree dot screen whose inked area follows a number from 0 to 1. Heatmap cells that survive greyscale, or a hero background that dissolves toward the headline. For photographs use tone-screen.",
+          "demo": "materials/halftone-fill/demo.html",
+          "files": [
+            "halftone-fill.css"
+          ]
+        },
+        {
+          "id": "C-06",
+          "name": "hatch-patterns-svg",
+          "title": "Hatch patterns for SVG",
+          "summary": "The six engraving hatches as SVG fills, so bars and areas in an SVG chart stay readable without color. Numbers 1 to 6 match the .engraving-hatch--N CSS classes, so an HTML legend can use those. Past six series, group them.",
+          "demo": "materials/hatch-patterns-svg/demo.html",
+          "files": [
+            "hatch-patterns-svg.js"
+          ]
+        },
+        {
+          "id": "C-07",
+          "name": "heading-overprint",
+          "title": "Heading overprint",
+          "summary": "A second ink slightly out of register behind a heading, driven by the --heading-overprint token so a theme decides whether headings print that way. For h1 and h2; smaller text reads as blurred.",
+          "demo": "materials/heading-overprint/demo.html",
+          "files": [
+            "heading-overprint.css"
+          ]
+        },
+        {
+          "id": "C-08",
+          "name": "letterpress-deboss",
+          "title": "Letterpress deboss",
+          "summary": "Type, wells and toggle keys pressed into the stock, with shadow and highlight derived from the background color. For a masthead, a few big figures, or a row of filter keys. Not for body text: the impression muddies small letters.",
+          "demo": "materials/letterpress-deboss/demo.html",
+          "files": [
+            "letterpress-deboss.css"
+          ]
+        },
+        {
+          "id": "C-09",
+          "name": "paper-grain",
+          "title": "Paper grain",
+          "summary": "Film or paper speckle over (or under) a surface. Use it on covers, heroes and editorial cards to take the flatness off large fills. Skip it on dense tables of small numbers, or use --under.",
+          "demo": "materials/paper-grain/demo.html",
+          "files": [
+            "paper-grain.css"
+          ]
+        },
+        {
+          "id": "C-10",
+          "name": "press-reveal",
+          "title": "Press reveal",
+          "summary": "Scroll-driven registration: two color plates slide into place under the black plate as a heading or card scrolls into view. For section openers in a long article or report. Use it on a few landmarks, not on every block.",
+          "demo": "materials/press-reveal/demo.html",
+          "files": [
+            "press-reveal.css"
+          ]
+        },
+        {
+          "id": "C-11",
+          "name": "riso-overprint",
+          "title": "Riso overprint",
+          "summary": "Two spot-color plates printed slightly out of register, overprinting where they cross. For one headline, a poster block, or a two-series bar comparison (this period against last). Not for body text or for more than two series.",
+          "demo": "materials/riso-overprint/demo.html",
+          "files": [
+            "riso-overprint.css"
+          ]
+        },
+        {
+          "id": "C-12",
+          "name": "tone-screen",
+          "title": "Tone screen",
+          "summary": "<tone-screen> redraws a photograph in two token colors as ordered (Bayer 8x8) dither, a halftone dot screen or an engraved line screen whose strokes swell with tone. For article art, thumbnails on low-bandwidth or e-ink views, and heroes that must match…",
+          "demo": "materials/tone-screen/demo.html",
+          "files": [
+            "tone-screen.js"
+          ]
+        }
+      ],
+      "docs": false
+    },
+    {
+      "kit": "atelier-fields",
+      "letter": "D",
+      "title": "fields",
+      "description": "Theme-aware backdrops and data fields as custom elements with no dependencies (contour maps from noise or a real grid, wind and current arrows, traffic rain, history-as-water cards, a dot matrix that spells words, banknote engraving). Use when a hero, status panel, stat tile, empty state, certificate, login panel or divider needs texture that carries meaning and text can sit on, or for a terrain, heatmap or vector-field picture. Not for charts that must be read precisely.",
+      "pieces": [
+        {
+          "id": "D-01",
+          "name": "field-contour",
+          "title": "field-contour",
+          "summary": "Topographic contour lines. With no data it is a slowly shifting backdrop, every fifth line heavier, and the pointer raises a small hill. With elevation it maps your own grid (terrain, snow depth, load by hour and weekday): still, tinted by height, index…",
+          "demo": "fields/field-contour/demo.html",
+          "files": [
+            "field-contour.js"
+          ]
+        },
+        {
+          "id": "D-02",
+          "name": "field-dots",
+          "title": "field-dots",
+          "summary": "A dot matrix that breathes, and swells around the pointer. Give it a word (a version number, a latency, a count) and the matrix spells it in the accent using the theme display face: a release hero or a stat sign with no image. Keep words to a few…",
+          "demo": "fields/field-dots/demo.html",
+          "files": [
+            "field-dots.js"
+          ]
+        },
+        {
+          "id": "D-03",
+          "name": "field-engrave",
+          "title": "field-engrave",
+          "summary": "Parallel cut lines that bend and swell over a hidden relief, like the engraving on a banknote. For certificates, membership or billing cards, report covers, and thin section dividers. Put text on a solid plate inside it, or mask it. Not for live…",
+          "demo": "fields/field-engrave/demo.html",
+          "files": [
+            "field-engrave.js"
+          ]
+        },
+        {
+          "id": "D-04",
+          "name": "field-flow",
+          "title": "field-flow",
+          "summary": "Arrows drawn from a real vector field: wind, current, drift, commuter flow. Longer and heavier means faster; at or above strong an arrow gets a second barb and the accent. One station is a 1x1 grid. It draws nothing without data: use another field if you…",
+          "demo": "fields/field-flow/demo.html",
+          "files": [
+            "field-flow.js"
+          ]
+        },
+        {
+          "id": "D-05",
+          "name": "field-rain",
+          "title": "field-rain",
+          "summary": "Rain whose density and pace follow a live number, such as requests per second, with failed requests falling as crosses. For a status panel or a service list where one glance should say quiet or busy. It is an impression, so print the number too.",
+          "demo": "fields/field-rain/demo.html",
+          "files": [
+            "field-rain.js"
+          ]
+        },
+        {
+          "id": "D-06",
+          "name": "field-tide",
+          "title": "field-tide",
+          "summary": "A card or divider whose backdrop is its own history: the series fills from the bottom as ruled water, with an optional dashed threshold and hatching above it. For capacity, storage, budget burn or water level. It is a sketch of the trend with no axis; use…",
+          "demo": "fields/field-tide/demo.html",
+          "files": [
+            "field-tide.js"
+          ]
+        }
+      ],
+      "docs": false
+    },
+    {
+      "kit": "atelier-dataviz",
+      "letter": "E",
+      "title": "dataviz",
+      "description": "Small, dense, accessible SVG charts as dependency-free vanilla JS (KPI tile with sparkline, bullet chart, horizon chart, calendar heatmap, waffle, uptime strip, small multiples, ridgeline, Marey timetable for pipelines, interval plot, slope chart, sparkline table, line and fan charts with notes, quantile dot plot, quota meter, inline sparkline, uncertain date spans, scale bar). Use when building or restyling a dashboard, status page, ops or lab monitor, or report in plain HTML, or when a page needs a compact chart without a chart library. Not for large exploratory charts, zoom and pan, or thousands of marks per view.",
+      "pieces": [
+        {
+          "id": "E-01",
+          "name": "bullet-chart",
+          "title": "Bullet chart",
+          "summary": "One measure against a target over three qualitative bands, a row each. It replaces gauges and progress bars for budgets, coverage and service objectives. Values start at zero; it does not draw negative measures.",
+          "demo": "dataviz/bullet-chart/demo.html",
+          "files": [
+            "bullet-chart.css",
+            "bullet-chart.js"
+          ]
+        },
+        {
+          "id": "E-02",
+          "name": "calendar-heatmap",
+          "title": "Calendar heatmap",
+          "summary": "One cell per day, weeks as columns. Shows weekly rhythm and gaps in daily counts such as publishes, runs or incidents. It is poor for reading exact differences; that is what the tooltip and table are for. Values must be 0 or more.",
+          "demo": "dataviz/calendar-heatmap/demo.html",
+          "files": [
+            "calendar-heatmap.css",
+            "calendar-heatmap.js"
+          ]
+        },
+        {
+          "id": "E-03",
+          "name": "chart-notes",
+          "title": "Chart notes",
+          "summary": "Numbered callouts, shaded ranges and threshold lines on a line-chart, fan-chart or slope-chart. Use them for what the lines cannot say: what happened, what was agreed. Do not annotate the peak a reader can already see. With up to four notes on a chart at…",
+          "demo": "dataviz/chart-notes/demo.html",
+          "files": [
+            "chart-notes.css",
+            "chart-notes.js"
+          ]
+        },
+        {
+          "id": "E-04",
+          "name": "date-span",
+          "title": "Date span",
+          "summary": "Dated items on one axis where \"about\", \"before\", \"not sure\" and \"still going\" do not look like exact dates. Use it for collections, roadmaps with soft dates, incident reconstruction or career history. For a plan with exact dates and dependencies use a…",
+          "demo": "dataviz/date-span/demo.html",
+          "files": [
+            "date-span.css",
+            "date-span.js"
+          ]
+        },
+        {
+          "id": "E-05",
+          "name": "fan-chart",
+          "title": "Fan chart",
+          "summary": "Observed history as a line, then a central forecast inside bands of stated coverage, with up to three named scenarios. For capacity, spend and finish-date forecasts. It will not render without method, a sentence saying how the bands were built, which is…",
+          "demo": "dataviz/fan-chart/demo.html",
+          "files": [
+            "fan-chart.css",
+            "fan-chart.js"
+          ]
+        },
+        {
+          "id": "E-06",
+          "name": "horizon-chart",
+          "title": "Horizon chart",
+          "summary": "Dozens of time series in 28px rows. The value range is cut into bands that are drawn on top of each other, each stronger than the last, so a row keeps its resolution at a fraction of the height. Use it for load per host or readings per sensor. It needs a…",
+          "demo": "dataviz/horizon-chart/demo.html",
+          "files": [
+            "horizon-chart.css",
+            "horizon-chart.js"
+          ]
+        },
+        {
+          "id": "E-07",
+          "name": "inline-spark",
+          "title": "inline-spark",
+          "summary": "A sparkline the size of a word, for the sentence or list item that quotes the number. It shows shape and nothing else: no axis, its own vertical scale, the last value dotted. So write the value beside it, and do not put two of them side by side to compare…",
+          "demo": "dataviz/inline-spark/demo.html",
+          "files": [
+            "inline-spark.css",
+            "inline-spark.js"
+          ]
+        },
+        {
+          "id": "E-08",
+          "name": "interval-plot",
+          "title": "Interval plot",
+          "summary": "One estimate and its interval per row, with an optional baseline: experiment results, benchmark timings, evaluation scores. Use it whenever a decision rests on whether a difference is real. Do not use it for counts or totals that have no uncertainty; a…",
+          "demo": "dataviz/interval-plot/demo.html",
+          "files": [
+            "interval-plot.css",
+            "interval-plot.js"
+          ]
+        },
+        {
+          "id": "E-09",
+          "name": "kpi-tile",
+          "title": "KPI tile with context",
+          "summary": "The current value, the change against a named period, and a sparkline with the normal range, low, high and latest point. Use it for a headline number whose direction and normality matter. For a number with a fixed target, use the bullet chart.",
+          "demo": "dataviz/kpi-tile/demo.html",
+          "files": [
+            "kpi-tile.css",
+            "kpi-tile.js"
+          ]
+        },
+        {
+          "id": "E-10",
+          "name": "line-chart",
+          "title": "Line chart",
+          "summary": "Several series over the same times, each named at the end of its line, with no legend to look up. Highlight the one or two that matter; the rest are neutral, told apart by shade and dash. Up to 12 series. Use slope-chart for two time points and…",
+          "demo": "dataviz/line-chart/demo.html",
+          "files": [
+            "line-chart.css",
+            "line-chart.js"
+          ]
+        },
+        {
+          "id": "E-11",
+          "name": "marey-chart",
+          "title": "Marey chart",
+          "summary": "A train timetable for runs that pass through the same stages in order: CI jobs, batches, orders. x is time, y is the stage, one line per run. Slope is speed and a flat stretch is waiting, so queueing shows as a shape you can see across runs. It does not…",
+          "demo": "dataviz/marey-chart/demo.html",
+          "files": [
+            "marey-chart.css",
+            "marey-chart.js"
+          ]
+        },
+        {
+          "id": "E-12",
+          "name": "quantile-dots",
+          "title": "quantile-dots",
+          "summary": "A distribution drawn as a fixed number of equally likely dots, with a threshold you can move: \"4 in 20 above 300 ms\". Readers count instead of judging area under a curve. For the chance of missing a latency target, an arrival time or a finish date. Not for…",
+          "demo": "dataviz/quantile-dots/demo.html",
+          "files": [
+            "quantile-dots.css",
+            "quantile-dots.js"
+          ]
+        },
+        {
+          "id": "E-13",
+          "name": "quota-meter",
+          "title": "Quota meter",
+          "summary": "Usage against an allowance, with the date it runs out if the pace holds. It answers \"when do we get cut off or start paying\". bullet-chart answers \"are we at target\", and level-meter shows a live level that jitters.",
+          "demo": "dataviz/quota-meter/demo.html",
+          "files": [
+            "quota-meter.css",
+            "quota-meter.js"
+          ]
+        },
+        {
+          "id": "E-14",
+          "name": "ridgeline",
+          "title": "Ridgeline",
+          "summary": "Stacked, slightly overlapping histograms that compare how a measure is distributed across groups: latency by endpoint or by hour. Overlap hides some of the row above, so read numbers from the p50 / p95 column. No smoothing is applied.",
+          "demo": "dataviz/ridgeline/demo.html",
+          "files": [
+            "ridgeline.css",
+            "ridgeline.js"
+          ]
+        },
+        {
+          "id": "E-15",
+          "name": "scale-bar",
+          "title": "Scale bar",
+          "summary": "A bar with a round length (1, 2 or 5 × 10ⁿ) that stays true while the drawing it measures is resized. Use it under plans, sections, maps, micrographs and screenshots. A written ratio such as \"1:100\" is wrong as soon as the figure changes size. Do not add…",
+          "demo": "dataviz/scale-bar/demo.html",
+          "files": [
+            "scale-bar.css",
+            "scale-bar.js"
+          ]
+        },
+        {
+          "id": "E-16",
+          "name": "slope-chart",
+          "title": "Slope chart",
+          "summary": "Many items at two points in time: before and after a change, last year and this year. The angle shows who moved and which way, and crossings show changes of rank. Every item keeps its label; crowded labels are spread and led back to their value. Use a…",
+          "demo": "dataviz/slope-chart/demo.html",
+          "files": [
+            "slope-chart.css",
+            "slope-chart.js"
+          ]
+        },
+        {
+          "id": "E-17",
+          "name": "small-multiples",
+          "title": "Small multiples",
+          "summary": "One small line panel per entity on one shared y scale, with the average of all panels dashed behind each. Use it where overlaid lines would tangle. For more than about thirty rows, use the horizon chart.",
+          "demo": "dataviz/small-multiples/demo.html",
+          "files": [
+            "small-multiples.css",
+            "small-multiples.js"
+          ]
+        },
+        {
+          "id": "E-18",
+          "name": "sparkline-table",
+          "title": "Sparkline table",
+          "summary": "A plain sortable table with a trend column: one sparkline per row with low, high and last marked, plus those numbers and the change. Use it to scan many measures or entities where exact values matter as much as shape. It is for reading; for selecting and…",
+          "demo": "dataviz/sparkline-table/demo.html",
+          "files": [
+            "sparkline-table.css",
+            "sparkline-table.js"
+          ]
+        },
+        {
+          "id": "E-19",
+          "name": "uptime-strip",
+          "title": "Uptime strip",
+          "summary": "One tick per day per service with the uptime percentage. A healthy day is a short tick, so trouble is what stands out. Also fits cron runs and test history. With 90 days, each day is about 3px wide on a phone, so there the incidents are read from the table.",
+          "demo": "dataviz/uptime-strip/demo.html",
+          "files": [
+            "uptime-strip.css",
+            "uptime-strip.js"
+          ]
+        },
+        {
+          "id": "E-20",
+          "name": "waffle-chart",
+          "title": "Waffle chart",
+          "summary": "A share of a whole as 100 squares a reader can count. Good for test results or quota use. Four parts at most; do not use it to compare several wholes (use bullet rows).",
+          "demo": "dataviz/waffle-chart/demo.html",
+          "files": [
+            "waffle-chart.css",
+            "waffle-chart.js"
+          ]
+        }
+      ],
+      "docs": false
+    },
+    {
+      "kit": "atelier-instruments",
+      "letter": "F",
+      "title": "instruments",
+      "description": "Physical-object widgets for showing live state in web dashboards and apps (split-flap departure board, seven-segment and nixie readouts, analog dial gauge, strip-chart recorder, receipt-printer run log, punch-card feature-flag matrix, flight-strip job queue, ticker tape, latching annunciator alarm panel, peak-hold level meter, mechanical tally counter). Use when a page shows status, a hero number, a live signal, a run log, a job queue, alarms or boolean flags and should feel like an instrument rather than another card grid.",
+      "pieces": [
+        {
+          "id": "F-01",
+          "name": "annunciator",
+          "title": "Annunciator panel",
+          "summary": "A grid of labelled warning lamps that latch until someone acknowledges them, so an alarm that came and went is still seen. For a fixed, known set of conditions, roughly 4 to 30. For open-ended events use a log; do not use it for ordinary status.",
+          "demo": "instruments/annunciator/demo.html",
+          "files": [
+            "annunciator.css",
+            "annunciator.js"
+          ]
+        },
+        {
+          "id": "F-02",
+          "name": "departure-list",
+          "title": "Departure list",
+          "summary": "A real table of what is leaving next: scheduled time, expected time or delay, destination, platform, status and a countdown. Use it for buses, release windows or a job queue with due times, where columns, long names and \"late by how much\" matter.…",
+          "demo": "instruments/departure-list/demo.html",
+          "files": [
+            "departure-list.css",
+            "departure-list.js"
+          ]
+        },
+        {
+          "id": "F-03",
+          "name": "dial-gauge",
+          "title": "Dial gauge",
+          "summary": "An analog meter with a damped needle and labelled zones, for one bounded value where \"which band is it in\" matters more than the digits. For many values side by side, a bullet chart is denser; for progress or unbounded counts, use something else.",
+          "demo": "instruments/dial-gauge/demo.html",
+          "files": [
+            "dial-gauge.css",
+            "dial-gauge.js"
+          ]
+        },
+        {
+          "id": "F-04",
+          "name": "digit-readout",
+          "title": "Digit readout",
+          "summary": "One number that should be read from across the room: a build clock, queue depth, p95. segment draws seven-segment digits with the unlit segments faintly visible; nixie draws glass tubes with every digit stacked and one lit. Do not use it for prose or for a…",
+          "demo": "instruments/digit-readout/demo.html",
+          "files": [
+            "digit-readout.css",
+            "digit-readout.js"
+          ]
+        },
+        {
+          "id": "F-05",
+          "name": "flight-strip",
+          "title": "Flight-strip queue",
+          "summary": "A job queue drawn as racked flight strips: narrow rows with fixed fields that move between bays. Denser than a kanban board, for queues where id, owner and time matter. Not for cards with long descriptions.",
+          "demo": "instruments/flight-strip/demo.html",
+          "files": [
+            "flight-strip.css",
+            "flight-strip.js"
+          ]
+        },
+        {
+          "id": "F-06",
+          "name": "level-meter",
+          "title": "Level meter",
+          "summary": "Bars with fast attack, slow release and a held peak, for levels that jitter: audio, CPU, GPU, IO. The peak marker shows a spike that was too short to see. For a value that changes rarely, use a plain meter or the dial gauge. It is a display of numbers you…",
+          "demo": "instruments/level-meter/demo.html",
+          "files": [
+            "level-meter.css",
+            "level-meter.js"
+          ]
+        },
+        {
+          "id": "F-07",
+          "name": "punch-card",
+          "title": "Punch-card flags",
+          "summary": "A boolean matrix drawn as a punch card: feature flags by environment, tests by platform, permissions. A punched hole is on; an unpunched one shows its printed column number. Not for tri-state or percentage rollouts.",
+          "demo": "instruments/punch-card/demo.html",
+          "files": [
+            "punch-card.css",
+            "punch-card.js"
+          ]
+        },
+        {
+          "id": "F-08",
+          "name": "receipt-log",
+          "title": "Receipt-printer run log",
+          "summary": "A run log that prints like a till receipt: steps, durations, costs and a total, with paper feeding up out of a slot. Good for agent runs, eval jobs and publish logs. For high-volume logs or searching, use a real log view.",
+          "demo": "instruments/receipt-log/demo.html",
+          "files": [
+            "receipt-log.css",
+            "receipt-log.js"
+          ]
+        },
+        {
+          "id": "F-09",
+          "name": "split-flap",
+          "title": "Split-flap board",
+          "summary": "A departure board for a few rows of status that change rarely: deploys, departures, an embargo line. The flip pulls the eye to the cell that changed. Do not use it for values that change every few seconds or for long text.",
+          "demo": "instruments/split-flap/demo.html",
+          "files": [
+            "split-flap.css",
+            "split-flap.js"
+          ]
+        },
+        {
+          "id": "F-10",
+          "name": "strip-chart",
+          "title": "Strip-chart recorder",
+          "summary": "A pen writing a live signal onto paper that keeps moving, with dated annotations. Better than a redrawing line chart for \"what just happened\": the moment a door opened or a deploy landed stays on the paper. Not for long history or comparing several series.",
+          "demo": "instruments/strip-chart/demo.html",
+          "files": [
+            "strip-chart.css",
+            "strip-chart.js"
+          ]
+        },
+        {
+          "id": "F-11",
+          "name": "tally-counter",
+          "title": "Tally counter",
+          "summary": "A mechanical counter whose wheels roll over with a carry, for a count that people like watching go up: visitors, deploys, days since. For rates or large changing values, use a readout.",
+          "demo": "instruments/tally-counter/demo.html",
+          "files": [
+            "tally-counter.css",
+            "tally-counter.js"
+          ]
+        },
+        {
+          "id": "F-12",
+          "name": "ticker-tape",
+          "title": "Ticker tape",
+          "summary": "A slow horizontal tape of short events or prices, for ambient awareness in a header or on a wall screen. Do not put anything there that must be read: use a list or an alarm.",
+          "demo": "instruments/ticker-tape/demo.html",
+          "files": [
+            "ticker-tape.css",
+            "ticker-tape.js"
+          ]
+        }
+      ],
+      "docs": false
+    },
+    {
+      "kit": "atelier-components",
+      "letter": "G",
+      "title": "components",
+      "description": "Use when building or restyling the everyday parts of an app or dashboard so they stop looking generic - command palette, keyboard-shortcut chips and a \"?\" shortcut sheet, sidebar navigation, file upload drop zone, toasts, data tables, undo or hold-to-confirm for destructive buttons, form validation, live log tail, side-by-side diff, dropdown menu and tooltip, segmented control and tabs, loading skeletons, empty and error states, bulk actions, filters, code blocks, comparisons, file trees, task lists, session timeout, undo history. Vanilla HTML/CSS/JS, keyboard-complete, themed only through atelier tokens.",
+      "pieces": [
+        {
+          "id": "G-01",
+          "name": "action-bar",
+          "title": "Action bar",
+          "summary": "Bulk actions for whatever is selected in a table or list. It appears under the list, stays at the bottom of the screen while the list scrolls, says how many are selected and clears on Escape. Use it where selecting rows should lead to doing something. For…",
+          "demo": "components/action-bar/demo.html",
+          "files": [
+            "action-bar.css",
+            "action-bar.js"
+          ]
+        },
+        {
+          "id": "G-02",
+          "name": "anchor-menu",
+          "title": "Anchor menu and tooltip",
+          "summary": "A dropdown menu and a tooltip placed with CSS anchor positioning, with measured coordinates where the browser lacks it. Use the menu for row actions and the tooltip for one sentence of why. Never put anything interactive in the tooltip.",
+          "demo": "components/anchor-menu/demo.html",
+          "files": [
+            "anchor-menu.css",
+            "anchor-menu.js"
+          ]
+        },
+        {
+          "id": "G-03",
+          "name": "answer-review",
+          "title": "Answer review",
+          "summary": "A ruled list of questions and answers, each with a \"Change\" link that goes to the exact field and back. It is the \"check your answers\" step before sending a form, and also works for a record's details. For tabular comparison use compare-table; for a change…",
+          "demo": "components/answer-review/demo.html",
+          "files": [
+            "answer-review.css",
+            "answer-review.js"
+          ]
+        },
+        {
+          "id": "G-04",
+          "name": "cite-box",
+          "title": "Cite box",
+          "summary": "Ready-made citations or credit lines in the formats the author chooses, each with a copy button. Use it on datasets, reports, benchmark results, docs versions and pictures that people will quote. It does not generate citations from metadata: the Library of…",
+          "demo": "components/cite-box/demo.html",
+          "files": [
+            "cite-box.css",
+            "cite-box.js"
+          ]
+        },
+        {
+          "id": "G-05",
+          "name": "code-block",
+          "title": "Code block",
+          "summary": "Code with a filename header, a copy button that confirms in place, and language tabs that stay in step across the page. Use for install commands, API examples and config files in docs. It does not highlight syntax by itself and is not an editor; for two…",
+          "demo": "components/code-block/demo.html",
+          "files": [
+            "code-block.css",
+            "code-block.js"
+          ]
+        },
+        {
+          "id": "G-06",
+          "name": "command-palette",
+          "title": "Command palette",
+          "summary": "A searchable list of every action, on a native <dialog>. Reach for it when an app has more actions than fit in its toolbar, especially ones used by keyboard. Skip it for under about eight actions, where buttons are faster.",
+          "demo": "components/command-palette/demo.html",
+          "files": [
+            "command-palette.css",
+            "command-palette.js"
+          ]
+        },
+        {
+          "id": "G-07",
+          "name": "compare-ab",
+          "title": "Compare A and B",
+          "summary": "Two states of one form. Switch between them, copy the one on screen onto the other, reset it, and read a list of what differs. For alert thresholds, chart settings and estimates where a change is weighed before it is saved. It does not save; read get(side)…",
+          "demo": "components/compare-ab/demo.html",
+          "files": [
+            "compare-ab.css",
+            "compare-ab.js"
+          ]
+        },
+        {
+          "id": "G-08",
+          "name": "compare-table",
+          "title": "Compare table",
+          "summary": "Plans or options side by side, one feature per row, with the plan names pinned while you scroll. Use it when limits need comparing on one line. For rows people act on use data-table.",
+          "demo": "components/compare-table/demo.html",
+          "files": [
+            "compare-table.css",
+            "compare-table.js"
+          ]
+        },
+        {
+          "id": "G-09",
+          "name": "compare-wipe",
+          "title": "Compare wipe",
+          "summary": "Before and after on top of each other with a divider you drag, or both in full side by side. Use it for redesigns, visual regressions and retouched pictures that line up. For text changes use diff-view; if the two do not share a layout, show them side by side.",
+          "demo": "components/compare-wipe/demo.html",
+          "files": [
+            "compare-wipe.css",
+            "compare-wipe.js"
+          ]
+        },
+        {
+          "id": "G-10",
+          "name": "data-table",
+          "title": "Data table",
+          "summary": "A sortable table with keyboard row selection and inline edit. Use for queues and inventories people act on. A table that is only read should be a plain <table>, which is simpler for screen readers than a grid.",
+          "demo": "components/data-table/demo.html",
+          "files": [
+            "data-table.css",
+            "data-table.js"
+          ]
+        },
+        {
+          "id": "G-11",
+          "name": "date-phrase",
+          "title": "Date phrase",
+          "summary": "\"3 days ago\" in place of a date, with the exact date on focus or hover. Use it in feeds and logs where age matters more than the day. Keep the plain date where people quote or compare it: invoices, contracts, release notes.",
+          "demo": "components/date-phrase/demo.html",
+          "files": [
+            "date-phrase.css",
+            "date-phrase.js"
+          ]
+        },
+        {
+          "id": "G-12",
+          "name": "diff-view",
+          "title": "Diff view",
+          "summary": "Side-by-side comparison that turns unified when its container is narrow. Use for config changes, prompt revisions and copy corrections. It diffs by line and marks one changed span per line pair; for code review with syntax colour or files over 2000 lines,…",
+          "demo": "components/diff-view/demo.html",
+          "files": [
+            "diff-view.css",
+            "diff-view.js"
+          ]
+        },
+        {
+          "id": "G-13",
+          "name": "file-drop",
+          "title": "File drop",
+          "summary": "A drop zone that is also a real file input, with progress, cancel and retry per file, and a refusal that says why. Use for any upload. It does not split large files or resume them.",
+          "demo": "components/file-drop/demo.html",
+          "files": [
+            "file-drop.css",
+            "file-drop.js"
+          ]
+        },
+        {
+          "id": "G-14",
+          "name": "file-tree",
+          "title": "File tree",
+          "summary": "A folding tree of files or pages that works like the one in an editor: arrows, type-ahead, and a word on each added, changed or deleted file. Use it to browse a repository or a set of docs. For a short, static listing in prose, plain nested <details> needs…",
+          "demo": "components/file-tree/demo.html",
+          "files": [
+            "file-tree.css",
+            "file-tree.js"
+          ]
+        },
+        {
+          "id": "G-15",
+          "name": "filter-bar",
+          "title": "Filter bar",
+          "summary": "A search field and facet chips that show what each one is filtering by, for narrowing a table or list. Use it when people return to the same list with different questions. A short list needs only a search field, and running actions belongs in command-palette.",
+          "demo": "components/filter-bar/demo.html",
+          "files": [
+            "filter-bar.css",
+            "filter-bar.js"
+          ]
+        },
+        {
+          "id": "G-16",
+          "name": "form-check",
+          "title": "Form check",
+          "summary": "Inline validation with timing people don't hate, plus an error summary. A field complains only after you change it and leave, clears as soon as it is fixed, and submit lists everything wrong with links. Use for any form over two fields.",
+          "demo": "components/form-check/demo.html",
+          "files": [
+            "form-check.css",
+            "form-check.js"
+          ]
+        },
+        {
+          "id": "G-17",
+          "name": "ghost-tile",
+          "title": "Ghost tile: loading, empty and failed",
+          "summary": "A dashboard tile whose skeleton and empty-state example are its own markup, ghosted. The loading shape can't drift from the content, and an empty tile shows what will appear before saying how to get it. Use for any tile fed by a request. Not for waits over…",
+          "demo": "components/ghost-tile/demo.html",
+          "files": [
+            "ghost-tile.css",
+            "ghost-tile.js"
+          ]
+        },
+        {
+          "id": "G-18",
+          "name": "history-chain",
+          "title": "History chain",
+          "summary": "Who held something, from when to when, and how it passed on, as a ruled list. Gaps in the record are rows of their own that say so. Use it for provenance, service ownership, dataset lineage or custody during an incident. It is not an activity feed; for…",
+          "demo": "components/history-chain/demo.html",
+          "files": [
+            "history-chain.css"
+          ]
+        },
+        {
+          "id": "G-19",
+          "name": "key-hint",
+          "title": "Key hint",
+          "summary": "Keycaps that sink and light while the real key is held, so reading a shortcut doubles as trying it. Use in shortcut sheets, footers, empty states and menus. Don't decorate every button with one.",
+          "demo": "components/key-hint/demo.html",
+          "files": [
+            "key-hint.css",
+            "key-hint.js"
+          ]
+        },
+        {
+          "id": "G-20",
+          "name": "link-peek",
+          "title": "Link peek",
+          "summary": "A small card that shows where an in-site link goes, on hover or keyboard focus: a title, a line of metadata and the first few lines. Use it in docs, incident reports and changelogs where readers check a reference without losing their place. Don't put it on…",
+          "demo": "components/link-peek/demo.html",
+          "files": [
+            "link-peek.css",
+            "link-peek.js"
+          ]
+        },
+        {
+          "id": "G-21",
+          "name": "log-tail",
+          "title": "Live log tail",
+          "summary": "A bounded log that follows the newest line until the reader scrolls up, then holds their place and counts what arrived. Use for build output, workers and sensor streams. For searching a large history, use a real log tool.",
+          "demo": "components/log-tail/demo.html",
+          "files": [
+            "log-tail.css",
+            "log-tail.js"
+          ]
+        },
+        {
+          "id": "G-22",
+          "name": "nav-rail",
+          "title": "Nav rail",
+          "summary": "Sidebar navigation with folding groups that collapses to a narrow rail of short labels, with no icon font. Use it in the side column of an app. For under six destinations, a plain row of links is enough.",
+          "demo": "components/nav-rail/demo.html",
+          "files": [
+            "nav-rail.css",
+            "nav-rail.js"
+          ]
+        },
+        {
+          "id": "G-23",
+          "name": "paint-grid",
+          "title": "Paint grid",
+          "summary": "An on/off grid of rows by slots that you paint by dragging: quiet hours, maintenance windows, on-call cover, a step sequencer. It states the selection in words underneath. For named flags that are not contiguous, such as features by environment, use…",
+          "demo": "components/paint-grid/demo.html",
+          "files": [
+            "paint-grid.css",
+            "paint-grid.js"
+          ]
+        },
+        {
+          "id": "G-24",
+          "name": "param-list",
+          "title": "Param list",
+          "summary": "Documents the fields of an API request or the props of a component: name, type, whether it is required, default and description, with nested fields behind a disclosure and a link for every field. Use it once descriptions run past a line or objects nest. A…",
+          "demo": "components/param-list/demo.html",
+          "files": [
+            "param-list.css",
+            "param-list.js"
+          ]
+        },
+        {
+          "id": "G-25",
+          "name": "range-filter",
+          "title": "Range filter",
+          "summary": "A two-thumb range over a histogram, with the number of rows it keeps (\"312 of 4,810 requests\") updating as you move. For latency, price, age and date-like numbers on a dashboard or search page. It counts and reports the range; filtering your table is your…",
+          "demo": "components/range-filter/demo.html",
+          "files": [
+            "range-filter.css",
+            "range-filter.js"
+          ]
+        },
+        {
+          "id": "G-26",
+          "name": "report-table",
+          "title": "report-table",
+          "summary": "A read-only table for reports and docs: units once in the headers, tabular figures aligned right, an optional bar under one column's numbers, one marked row, and a row name that stays put while a narrow screen scrolls the rest. Plain HTML and CSS. For…",
+          "demo": "components/report-table/demo.html",
+          "files": [
+            "report-table.css"
+          ]
+        },
+        {
+          "id": "G-27",
+          "name": "scrub-number",
+          "title": "Scrub number",
+          "summary": "A number inside a sentence that the reader drags or arrows to change, with the values that depend on it recomputed. For capacity, cost and recipe explanations. Do not use it for a setting that saves, or in a form; use an input there.",
+          "demo": "components/scrub-number/demo.html",
+          "files": [
+            "scrub-number.css",
+            "scrub-number.js"
+          ]
+        },
+        {
+          "id": "G-28",
+          "name": "shortcut-sheet",
+          "title": "Shortcut sheet",
+          "summary": "The \"?\" overlay: every shortcut, grouped and filterable. It reads the command-palette action list and binds the keys itself, so the sheet, the palette hints and what the keys do can't disagree.",
+          "demo": "components/shortcut-sheet/demo.html",
+          "files": [
+            "shortcut-sheet.css",
+            "shortcut-sheet.js"
+          ]
+        },
+        {
+          "id": "G-29",
+          "name": "status-tag",
+          "title": "Status tag",
+          "summary": "A short label that says what state something is in, with a shape per state so colour is never the only signal. Use it in table rows, lists and record headers for states that need attention or are changing. It is not a button, link or filter, and not every…",
+          "demo": "components/status-tag/demo.html",
+          "files": [
+            "status-tag.css"
+          ]
+        },
+        {
+          "id": "G-30",
+          "name": "task-list",
+          "title": "Task list",
+          "summary": "Named tasks, each with a status, done in any order and picked up again later. Use it for long applications, onboarding and release checklists. If the steps have a fixed order, use step-form; if the job fits one sitting, use a plain form.",
+          "demo": "components/task-list/demo.html",
+          "files": [
+            "task-list.css",
+            "task-list.js"
+          ]
+        },
+        {
+          "id": "G-31",
+          "name": "timeout-warning",
+          "title": "Timeout warning",
+          "summary": "A modal that says a session is about to end and offers to keep it. Use it wherever the server signs people out after inactivity. Do not use it for a time limit on a task, and do not announce the limit long in advance.",
+          "demo": "components/timeout-warning/demo.html",
+          "files": [
+            "timeout-warning.css",
+            "timeout-warning.js"
+          ]
+        },
+        {
+          "id": "G-32",
+          "name": "toast-stack",
+          "title": "Toast stack",
+          "summary": "Passive confirmations in a popover stack, each also written to a history list. Use for \"saved\", \"published\", \"restored\". Don't use it as the only place for an error the person must act on, or the only route to an action.",
+          "demo": "components/toast-stack/demo.html",
+          "files": [
+            "toast-stack.css",
+            "toast-stack.js"
+          ]
+        },
+        {
+          "id": "G-33",
+          "name": "tune-panel",
+          "title": "Tune panel",
+          "summary": "A dense inspector: labelled rows in collapsible groups, each number draggable by its label or its value, a reset on any row that has changed, and \"Copy values\" as JSON. For explorables, chart options and theme tuning, where many values sit beside the thing…",
+          "demo": "components/tune-panel/demo.html",
+          "files": [
+            "tune-panel.css",
+            "tune-panel.js"
+          ]
+        },
+        {
+          "id": "G-34",
+          "name": "undo-action",
+          "title": "Undo instead of confirm",
+          "summary": "Destructive buttons without \"Are you sure?\". undoActions acts at once and offers Undo in a toast. holdAction is for what can't be reversed: it fires only after the button is held. Prefer undo whenever the delete can be soft.",
+          "demo": "components/undo-action/demo.html",
+          "files": [
+            "undo-action.css",
+            "undo-action.js"
+          ]
+        },
+        {
+          "id": "G-35",
+          "name": "undo-history",
+          "title": "Undo history",
+          "summary": "A list of the changes made, newest on top, with a marker on the current state. Choosing an entry walks the document back or forward to it. Use it where people make a series of reversible edits and need to see them. For one destructive button with a way…",
+          "demo": "components/undo-history/demo.html",
+          "files": [
+            "undo-history.css",
+            "undo-history.js"
+          ]
+        },
+        {
+          "id": "G-36",
+          "name": "view-switch",
+          "title": "View switch: segmented control and tabs",
+          "summary": "One sliding marker for two jobs. The segmented control picks a value (time range, density) and is plain radio buttons. Tabs swap panels. Use the segmented control for two to four short options; past that use a <select>.",
+          "demo": "components/view-switch/demo.html",
+          "files": [
+            "view-switch.css",
+            "view-switch.js"
+          ]
+        }
+      ],
+      "docs": false
+    },
+    {
+      "kit": "atelier-layouts",
+      "letter": "H",
+      "title": "layouts",
+      "description": "Use when starting a new page or app and it needs a whole-page layout - app shell with sidebar and command palette, operations dashboard grid, editorial report or long-read with sidenotes, settings or record detail page, documentation site, a wall TV status board, a public status page, changelog, step-by-step figure or form, record page or route diagram. Copy a template, then fill its named regions with real content and pieces from the other atelier kits. CSS grid and container queries, themed only through atelier tokens.",
+      "pieces": [
+        {
+          "id": "H-01",
+          "name": "app-shell",
+          "title": "App shell",
+          "summary": "The frame of a tool people keep open: brand, top bar, side navigation, content, and a slot where a command palette mounts. Use it for an app with several sections. For a single view, use the ops grid or no shell at all. Under 48rem the side navigation…",
+          "demo": "layouts/app-shell/demo.html",
+          "files": [
+            "app-shell.css"
+          ]
+        },
+        {
+          "id": "H-02",
+          "name": "changelog",
+          "title": "Changelog",
+          "summary": "Releases newest first, with the date in a rail that stays beside its entry, prose for the big change and a tagged list for the small ones. With script it filters by tag. Use a plain list for a feed of one-line notices.",
+          "demo": "layouts/changelog/demo.html",
+          "files": [
+            "changelog.css",
+            "changelog.js"
+          ]
+        },
+        {
+          "id": "H-03",
+          "name": "docs-page",
+          "title": "Docs page",
+          "summary": "Three columns: site navigation, article, and the headings on this page. Use it for documentation with more than a handful of pages. Under 68rem the page headings move into a box above the article; under 46rem it is one column and the site navigation folds…",
+          "demo": "layouts/docs-page/demo.html",
+          "files": [
+            "docs-page.css",
+            "docs-page.js"
+          ]
+        },
+        {
+          "id": "H-04",
+          "name": "line-diagram",
+          "title": "Line diagram",
+          "summary": "A route as a list of stops on one line: done, you are here, ahead, skipped and closed. Use it for a release pipeline, an order, onboarding or a real route, where the question is \"where am I and what is left\". For many runs against time use marey-chart; for…",
+          "demo": "layouts/line-diagram/demo.html",
+          "files": [
+            "line-diagram.css"
+          ]
+        },
+        {
+          "id": "H-05",
+          "name": "long-read",
+          "title": "Editorial long-read",
+          "summary": "A report or article: title block, a text measure, sidenotes in the margin, figures that break out of the measure, and footnotes. Use it for something read once, top to bottom. From 58rem of width, notes move to the margin; below that they sit inline with a…",
+          "demo": "layouts/long-read/demo.html",
+          "files": [
+            "long-read.css"
+          ]
+        },
+        {
+          "id": "H-06",
+          "name": "ops-grid",
+          "title": "Ops dashboard grid",
+          "summary": "A dashboard with a fixed reading order: a KPI row, one hero instrument, one main chart and a side log. Use it when one thing matters most and the rest explains it. If every panel is equally important, use small multiples. At 76rem and up, hero, chart and…",
+          "demo": "layouts/ops-grid/demo.html",
+          "files": [
+            "ops-grid.css"
+          ]
+        },
+        {
+          "id": "H-07",
+          "name": "record",
+          "title": "Record",
+          "summary": "One page for one thing: a service, model, dataset, project or catalogue object. An identifier, a title, a short block of key facts, named groups of fields, a permalink and the date the record was last updated. Use it where people arrive to check a fact. It…",
+          "demo": "layouts/record/demo.html",
+          "files": [
+            "record.css"
+          ]
+        },
+        {
+          "id": "H-08",
+          "name": "settings-page",
+          "title": "Settings and detail page",
+          "summary": "Sections of labelled rows with an in-page navigation that stays in view. Use it for preferences or for one record's details (a customer, a device). For two or three fields, a plain form is enough. Under 48rem the navigation becomes a sticky strip across…",
+          "demo": "layouts/settings-page/demo.html",
+          "files": [
+            "settings-page.css"
+          ]
+        },
+        {
+          "id": "H-09",
+          "name": "status-page",
+          "title": "Status page",
+          "summary": "A public service-status page: a banner, disrupted services listed worst first with a reason and an expected end, healthy ones folded into one \"N others: operational\" line, 90 days of uptime per service and past incidents by day. Use it for a service other…",
+          "demo": "layouts/status-page/demo.html",
+          "files": [
+            "status-page.css",
+            "status-page.js"
+          ]
+        },
+        {
+          "id": "H-10",
+          "name": "step-figure",
+          "title": "Step figure",
+          "summary": "One figure read one state at a time, with Previous, Next and a scrubber. For a rollout, a retry ladder, an algorithm. Nothing plays by itself and the ends do not loop. With layout=\"scrolly\" in a box at least 720px wide, the figure sticks while the step…",
+          "demo": "layouts/step-figure/demo.html",
+          "files": [
+            "step-figure.css",
+            "step-figure.js"
+          ]
+        },
+        {
+          "id": "H-11",
+          "name": "step-form",
+          "title": "Step form",
+          "summary": "One question per page, with a back link, a step count and a check-your-answers page at the end. Use it for applications and set-up flows that people do once, on any device. For a form someone fills daily, or two or three fields, use one page with…",
+          "demo": "layouts/step-form/demo.html",
+          "files": [
+            "step-form.css",
+            "step-form.js"
+          ]
+        },
+        {
+          "id": "H-12",
+          "name": "wall-board",
+          "title": "Wall status board",
+          "summary": "One screen for a TV across the room: a heading with a clock, a main board, a side column of big numbers and a bottom strip. No scrolling on a landscape screen, so it holds a fixed, small amount: about four board rows, three numbers and two service strips.…",
+          "demo": "layouts/wall-board/demo.html",
+          "files": [
+            "wall-board.css"
+          ]
+        }
+      ],
+      "docs": false
+    },
+    {
+      "kit": "atelier-type",
+      "letter": "I",
+      "title": "type",
+      "description": "Typography pieces for web pages, dashboards and reports that follow the theme's fonts and tokens: a type specimen sheet, headlines fitted to their container, numbers whose weight tracks a live value, drop caps, sidenotes, pull quotes and small caps, decimal-aligned data tables with units and fractions, a sentence that inks in on scroll, words keyed to a figure, popover footnotes and a type tester. Use when a user asks to improve typography, present or compare fonts, make a headline fill the width, typeset an article, or make numbers in a table line up. No build step, no dependencies.",
+      "pieces": [
+        {
+          "id": "I-01",
+          "name": "data-numerals",
+          "title": "data-numerals",
+          "summary": "Numeral handling for dashboards and reports: a table that lines up decimal points (CSS has no text-align: \".\" that you can rely on), small muted units, built fractions, and tabular or proportional figure classes. Data cells use the mono token, because not…",
+          "demo": "type/data-numerals/demo.html",
+          "files": [
+            "data-numerals.css",
+            "data-numerals.js"
+          ]
+        },
+        {
+          "id": "I-02",
+          "name": "editorial",
+          "title": "editorial",
+          "summary": "Long-reading details as one stylesheet: drop cap, small caps for acronyms, a pull quote with its opening mark hung in the margin, numbered figure captions, and sidenotes that sit beside the text when there is room and drop inline when there is not. For…",
+          "demo": "type/editorial/demo.html",
+          "files": [
+            "editorial.css"
+          ]
+        },
+        {
+          "id": "I-03",
+          "name": "figure-words",
+          "title": "figure-words",
+          "summary": "Words in the prose are keyed to parts of a figure, so the reader never goes to a legend and back. Each key is a colour and a line style, on the word's underline and on the mark. Pointing at or focusing either one thickens it and fades the other lines. Use…",
+          "demo": "type/figure-words/demo.html",
+          "files": [
+            "figure-words.css",
+            "figure-words.js"
+          ]
+        },
+        {
+          "id": "I-04",
+          "name": "fit-headline",
+          "title": "fit-headline",
+          "summary": "A line of type that fills its container exactly: mastheads, stacked lockups, one-figure cards. Each element is one line, so stack several for a lockup. Not for long headings or anything a reader has to compare across cards, because the size depends on the…",
+          "demo": "type/fit-headline/demo.html",
+          "files": [
+            "fit-headline.css",
+            "fit-headline.js"
+          ]
+        },
+        {
+          "id": "I-05",
+          "name": "footnote-pop",
+          "title": "footnote-pop",
+          "summary": "A footnote marker opens its note beside it, so the reader does not jump to the end and back. The end list stays as the record, with its back-links. For long reading with a few notes. If the page has room for margin notes, the sidenotes in editorial are…",
+          "demo": "type/footnote-pop/demo.html",
+          "files": [
+            "footnote-pop.css",
+            "footnote-pop.js"
+          ]
+        },
+        {
+          "id": "I-06",
+          "name": "kinetic-line",
+          "title": "kinetic-line",
+          "summary": "One sentence that inks in word by word as the reader scrolls it up the screen. Use it once on a page, for the line you would otherwise set as a pull quote. Not for body text, and not on a line that is already on screen when the page loads near the top of…",
+          "demo": "type/kinetic-line/demo.html",
+          "files": [
+            "kinetic-line.css",
+            "kinetic-line.js"
+          ]
+        },
+        {
+          "id": "I-07",
+          "name": "live-weight",
+          "title": "live-weight",
+          "summary": "A number whose font weight follows its value, so the loaded rows of a fleet table stand out before anyone reads a digit. The second part, .live-weight-hover, thickens a nav link on hover, focus and aria-current without moving its neighbours. Weight is a…",
+          "demo": "type/live-weight/demo.html",
+          "files": [
+            "live-weight.css",
+            "live-weight.js"
+          ]
+        },
+        {
+          "id": "I-08",
+          "name": "type-specimen",
+          "title": "type-specimen",
+          "summary": "A specimen sheet of whatever theme the element sits in: the three faces with their loaded weights, the type scale with rendered pixel sizes, the three weight tokens, tabular against proportional figures, and a paragraph at the measure with its characters…",
+          "demo": "type/type-specimen/demo.html",
+          "files": [
+            "type-specimen.css",
+            "type-specimen.js"
+          ]
+        },
+        {
+          "id": "I-09",
+          "name": "type-tester",
+          "title": "type-tester",
+          "summary": "A foundry-style specimen tester: your own words in a face the theme loads, with size, leading, tracking, weight, width and OpenType features. Use it to choose a theme or to check a headline before committing to it. type-specimen shows a whole theme's type;…",
+          "demo": "type/type-tester/demo.html",
+          "files": [
+            "type-tester.css",
+            "type-tester.js"
+          ]
+        }
+      ],
+      "docs": false
+    }
+  ]
+}

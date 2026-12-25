@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Param list · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="param-list.css">
+  <link rel="stylesheet" href="../demo.css">
+</head>
+<body>
+<main>
+  <h1>Create a refund</h1>
+  <p class="lede">Every field has its own link. A link to a nested field opens the way to it.</p>
+  <p class="meta">POST /v1/refunds</p>
+  <div id="refund" data-specimen></div>
+  <p>A declined refund returns <a href="#refund-destination.bank.account_last4">the account it was aimed at</a>, so support can read it back to the customer.</p>
+
+  <h2>Uptime strip properties</h2>
+  <section class="panel"><div id="uptime"></div></section>
+</main>
+<script src="param-list.js"></script>
+<script>
+  paramList(document.getElementById('refund'), {
+    label: 'Refund parameters',
+    params: [
+      { name: 'payment', type: 'string', required: true, description: 'The payment to refund, such as `pay_9Qk2`.' },
+      { name: 'amount', type: 'integer', description: 'In the smallest unit of the payment currency. Leave it out to refund what remains.' },
+      { name: 'reason', type: 'string', default: '"requested_by_customer"', description: 'One of `duplicate`, `fraudulent` or `requested_by_customer`.' },
+      { name: 'notify', type: 'boolean', default: true, description: 'Whether the customer is emailed a receipt.' },
+      { name: 'destination', type: 'object', description: 'Where the money goes when the original card is closed.', children: [
+        { name: 'method', type: 'string', required: true, description: 'Either `bank` or `credit`.' },
+        { name: 'bank', type: 'object', description: 'Required when `method` is `bank`.', children: [
+          { name: 'routing', type: 'string', required: true, description: 'Sort code or routing number.' },
+          { name: 'account_last4', type: 'string', description: 'Echoed back in the response. The full number is never returned.' },
+        ] },
+      ] },
+      { name: 'metadata', type: 'map<string, string>', default: '{}', description: 'Up to 20 keys of your own, such as a support ticket number.' },
+    ],
+  });
+  paramList(document.getElementById('uptime'), {
+    label: 'Uptime strip properties',
+    params: [
+      { name: 'days', type: 'DayStatus[]', required: true, description: 'Oldest first. Longer arrays are cut to `limit`.', children: [
+        { name: 'date', type: 'string', required: true, description: 'ISO date, shown in the tooltip.' },
+        { name: 'downtime_s', type: 'number', default: 0, description: 'Seconds the service did not answer that day.' },
+      ] },
+      { name: 'limit', type: 'number', default: 90, description: 'Days shown.' },
+      { name: 'label', type: 'string', required: true, description: 'Service name, read out before the figures.' },
+    ],
+  });
+</script>
+</body>
+</html>

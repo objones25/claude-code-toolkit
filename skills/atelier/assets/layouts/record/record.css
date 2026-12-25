@@ -1,0 +1,24 @@
+/* record: one page for one thing. __header (__id, __title, dl.__lead), section.__group (dl.__fields), __foot.
+   Every dl row is a <div> holding one dt and its dd. */
+.record { container: record / inline-size; max-width: var(--record-measure, 46rem); color: var(--ink); font: var(--weight-body) var(--text-m)/var(--leading) var(--font-body); overflow-wrap: anywhere; }
+:where(.record, .record *) { box-sizing: border-box; }
+.record :is(h1, h2, h3, p, dl, dd) { margin: 0; }
+.record__id { font: var(--text-s) var(--font-mono); color: var(--ink-2); }
+.record__title { font: var(--weight-display) var(--text-xl)/var(--leading-tight) var(--font-display); letter-spacing: var(--tracking-display); }
+.record .record__lead { margin-top: var(--space-4); background: var(--surface); border: var(--frame); border-radius: var(--radius-m); padding: var(--space-2) var(--space-4); }
+.record__group { margin-top: var(--space-6); }
+.record__group :is(h2, h3) { font: var(--weight-display) var(--text-l)/var(--leading-tight) var(--font-display); letter-spacing: var(--tracking-display); padding-bottom: var(--space-2); border-bottom: var(--border-w) solid var(--line-strong); }
+.record :is(.record__lead, .record__fields) > div { display: grid; grid-template-columns: var(--record-label-width, 11rem) minmax(0, 1fr); column-gap: var(--space-4); padding: var(--space-2) 0; }
+.record :is(.record__lead, .record__fields) > div + div { border-top: var(--border-w) solid var(--line); }
+.record dt { color: var(--ink-2); }
+.record dd { font-variant-numeric: tabular-nums; }
+/* an empty field says so, instead of looking like a layout gap */
+.record dd:empty::before { content: "Not recorded"; color: var(--ink-2); }
+.record__foot { margin-top: var(--space-6); padding-top: var(--space-3); border-top: var(--border-w) solid var(--line-strong); font-size: var(--text-s); color: var(--ink-2); display: grid; gap: var(--space-1); }
+.record__foot a { font-family: var(--font-mono); }
+.record a { color: var(--accent); text-underline-offset: 0.18em; }
+.record a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@container record (max-width: 34rem) {
+  .record :is(.record__lead, .record__fields) > div { grid-template-columns: minmax(0, 1fr); }
+  .record dt { font-size: var(--text-s); }
+}

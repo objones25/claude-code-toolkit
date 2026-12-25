@@ -7,10 +7,13 @@ Files are in `assets/type/<piece>/`. Every piece needs `assets/foundations/token
 - [Using this kit](#using-this-kit)
 - [data-numerals](#data-numerals): `data-numerals.css`, `data-numerals.js`
 - [editorial](#editorial): `editorial.css`
+- [figure-words](#figure-words): `figure-words.css`, `figure-words.js`
 - [fit-headline](#fit-headline): `fit-headline.css`, `fit-headline.js`
+- [footnote-pop](#footnote-pop): `footnote-pop.css`, `footnote-pop.js`
 - [kinetic-line](#kinetic-line): `kinetic-line.css`, `kinetic-line.js`
 - [live-weight](#live-weight): `live-weight.css`, `live-weight.js`
 - [type-specimen](#type-specimen): `type-specimen.css`, `type-specimen.js`
+- [type-tester](#type-tester): ``
 
 ## Using this kit
 
@@ -29,6 +32,9 @@ Checked 2026-12-24 in Chromium against the files Google Fonts serves:
 | editorial | Drop cap, small caps, pull quote, captions, sidenotes | `editorial.css` |
 | data-numerals | Decimal alignment, units, fractions, figure classes | `data-numerals.js`, `.css` |
 | kinetic-line | A sentence that inks in word by word on scroll | `kinetic-line.js`, `.css` |
+| figure-words | Words in prose keyed to parts of a figure | `figure-words.js`, `.css` |
+| footnote-pop | Footnotes that open beside their marker | `footnote-pop.js`, `.css` |
+| type-tester | Try your own words in a loaded face, with size, weight and features | `type-tester.js`, `.css` |
 
 ### Install a piece
 
@@ -73,7 +79,7 @@ Each number must be the first text in its cell, with any unit in an element afte
 `oldstyle` and `zero` change nothing with the Google Fonts files the themes load (checked 2026-12-24 in Chromium: none of the faces tried had either feature). They work with self-hosted full font files that include `onum` and `zero`.
 
 ### Accessibility and motion
-A normal table; splitting a number into two spans does not change its text. Built fractions are read as superscript, slash, subscript; add words where that would be ambiguous. Nothing animates.
+If the table can be wider than its container, wrap it in `<div style="overflow-x:auto" tabindex="0" role="region" aria-label="...">` so keyboard users can scroll it. Under 30rem the cells tighten and row names wrap. A normal table; splitting a number into two spans does not change its text. Built fractions are read as superscript, slash, subscript; add words where that would be ambiguous. Nothing animates.
 
 ### Source
 [MDN font-variant-numeric](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/font-variant-numeric).
@@ -105,6 +111,36 @@ Sidenotes are inline in the source, so they are read where they are cited. The q
 ### Source
 Sidenotes beside the text: [Tufte CSS](https://edwardtufte.github.io/tufte-css/). Measure and line spacing: [Butterick](https://practicaltypography.com/summary-of-key-rules.html).
 
+## figure-words
+
+Words in the prose are keyed to parts of a figure, so the reader never goes to a legend and back. Each key is a colour and a line style, on the word's underline and on the mark. Pointing at or focusing either one thickens it and fades the other lines. Use it for an explanation that walks through a chart or diagram, with four named parts at most; a fifth throws. Do not key every noun.
+
+### Use
+Copy `figure-words.js` and `figure-words.css`. Put the same `data-part` on the word and on the mark. A mark is anything with `data-part` inside an `<svg>` or a `[data-figure]` box. Label the lines in the drawing as well, so the key works on paper.
+
+```html
+<link rel="stylesheet" href="figure-words.css">
+<figure-words>
+  <p><span data-part="p95">p95 latency</span> rose while the <span data-part="p50">median</span> held.</p>
+  <svg viewBox="0 0 300 80" role="group" aria-label="Latency, 11:00 to 17:00">
+    <g data-part="p95" data-label="p95 latency, the solid line, rises from 210 to 376 ms"><path class="figure-words__hit" d="M0 60L150 55L250 15"/><path d="M0 60L150 55L250 15"/></g>
+    <g data-part="p50" data-label="Median latency, the dashed line, stays near 93 ms"><path class="figure-words__hit" d="M0 72L250 71"/><path d="M0 72L250 71"/></g>
+  </svg>
+</figure-words>
+<script src="figure-words.js"></script>
+```
+
+Give the SVG `role="group"`, not `role="img"`: its marks take focus. `.figure-words__hit` is an optional wide invisible copy of a thin line. The four styles are solid, dashed, dotted and double (dash-dot on lines). Styles for marks cover `path`, `line` and `polyline`; for filled areas add your own pattern.
+
+### Knobs
+`--figure-words-dim` (0.35: opacity of the other lines), `--figure-words-mark` (`--accent-soft`: fill behind the active word), `--figure-words-rule` (3px underline). Colours come from `--viz-1` to `--viz-4`.
+
+### Accessibility and motion
+Each word is a tab stop described by its mark's `data-label`, so a screen reader hears what the line does. Each mark is a tab stop with the same label. Escape clears the highlight. Words are never dimmed and keep the ink colour. Without script the text and figure read as normal, unkeyed, so keep direct labels in the drawing. The fade is instant under reduced motion. Forced colors keeps the line styles.
+
+### Source
+Coloured terms matching the diagram: [Bartosz Ciechanowski, Mechanical Watch](https://ciechanow.ski/mechanical-watch/) and [Red Blob Games, the little things](https://www.redblobgames.com/making-of/little-things/).
+
 ## fit-headline
 
 A line of type that fills its container exactly: mastheads, stacked lockups, one-figure cards. Each element is one line, so stack several for a lockup. Not for long headings or anything a reader has to compare across cards, because the size depends on the length of the words; use the `.fit-headline-balance` class for those.
@@ -128,6 +164,34 @@ The text stays ordinary text inside your heading. It refits to the width, so it 
 
 ### Source
 [MDN text-wrap](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/text-wrap) for `balance` and its line limits; [MDN clamp()](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/clamp) for the fallback size.
+
+## footnote-pop
+
+A footnote marker opens its note beside it, so the reader does not jump to the end and back. The end list stays as the record, with its back-links. For long reading with a few notes. If the page has room for margin notes, the sidenotes in `editorial` are better: nothing to open.
+
+### Use
+Copy `footnote-pop.js` and `footnote-pop.css`. Write ordinary end notes, mark each reference with `data-footnote` and each back-link with `data-footnote-back` (it is left out of the popover copy).
+
+```html
+<link rel="stylesheet" href="footnote-pop.css">
+<p>Readings began in 1883.<sup><a data-footnote href="#fn1" id="ref1">1</a></sup></p>
+<ol>
+  <li id="fn1">The mark was re-cut in 1921. <a data-footnote-back href="#ref1" aria-label="Back to the text, note 1">↩</a></li>
+</ol>
+<script src="footnote-pop.js"></script>
+<script>footnotePop();</script>
+```
+
+`footnotePop(root = document)` returns `{ destroy() }`, which puts the links back. A reference to a missing id throws. The note is copied when this runs, so call it after the text is in place.
+
+### Knobs
+`--footnote-pop-width` (20rem), `--footnote-pop-color` (`--accent`: markers).
+
+### Accessibility and motion
+Each marker becomes a button named "Footnote 1" that reports whether it is expanded. It uses the native `popover` attribute: Enter or Space opens, Escape or a click elsewhere closes, focus stays on the marker and Tab moves into any link in the note. The button keeps the link's id, so the list's back-links still return to it. Without script, or without popover support, the markers stay links to the list. Printing shows the list. Nothing animates.
+
+### Source
+Pop-in notes: [Gwern, sidenotes](https://gwern.net/sidenote) and [Tufte CSS](https://edwardtufte.github.io/tufte-css/).
 
 ## kinetic-line
 
@@ -181,7 +245,7 @@ Variable axes per family: [Google Fonts metadata](https://fonts.google.com/metad
 
 ## type-specimen
 
-A specimen sheet of whatever theme the element sits in: the three faces with their loaded weights, the type scale with rendered pixel sizes, the three weight tokens, tabular against proportional figures, and a paragraph at the measure with its characters per line. A Japanese line appears when the theme's fonts declare kana. Use it to choose or present a theme, or to check a project's own font mapping. It is a design tool, not a page component.
+A specimen sheet of whatever theme the element sits in: the three faces with their loaded weights, the type scale with rendered pixel sizes, the three weight tokens, tabular against proportional figures, and a paragraph at the measure with its characters per line. A Japanese line appears when the theme's fonts declare kana. Use it to choose or present a theme, or to check a project's own font mapping. It is a design tool, not a page component. To try your own words in one face, with size, spacing and OpenType features, use `type-tester`.
 
 The sheet measures, so it tells you when a face cannot line digits up even with `tabular-nums`. In the files Google Fonts served on 2026-12-24 that was so for Fraunces, Instrument Serif and Libre Franklin among the theme faces.
 
@@ -203,3 +267,29 @@ Real text in sections with `h3` headings. The measured results are written out i
 
 ### Source
 Line length of 45-90 characters and line spacing of 120-145% come from [Butterick's summary of key rules](https://practicaltypography.com/summary-of-key-rules.html). Figure variants: [MDN font-variant-numeric](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/font-variant-numeric).
+
+## type-tester
+
+A foundry-style specimen tester: your own words in a face the theme loads, with size, leading, tracking, weight, width and OpenType features. Use it to choose a theme or to check a headline before committing to it. `type-specimen` shows a whole theme's type; this one is for trying a line. It is a design tool, not a page component.
+
+Controls follow the face. Weight and width sliders appear when the loaded font declares a range, a weight list when it ships separate cuts, and a feature toggle only when it changes the width of a test string.
+
+### Use
+Copy `type-tester.js` and `type-tester.css`. The fonts must be loaded by the page.
+
+```html
+<link rel="stylesheet" href="type-tester.css">
+<type-tester label="Headline" size="72">Ferry times change on the 3rd of March</type-tester>
+<script src="type-tester.js"></script>
+```
+
+### Knobs
+Attributes: `label`, `face` (`display`, `body`, `mono`), `size` (px, 12 to 160), `axes` for axes the browser cannot report, as `"opsz 9 144, GRAD -50 100"` (an `opsz` slider shows only if it changes widths in the current face; other declared axes always show), `features` (tags to show even if the width test misses them: `liga dlig kern tnum onum zero frac case ss01`). CSS: `--type-tester-rule` (2px). Initial text is the element's content.
+
+Limits: a feature that redraws a glyph at the same width (many slashed zeros) is missed unless listed. Fonts served by Google Fonts often omit features, so a face may show few toggles. Browsers stop applying ligatures when tracking is not zero.
+
+### Accessibility and motion
+The sample is a labelled textarea that grows with its text. All controls are native sliders, selects and checkboxes; slider values are written beside them and announced with their units. A line under the controls names the family and what it offers. Nothing animates. Without script the element shows its text as written.
+
+### Source
+Tester blocks: [Pangram Pangram, Neue Montreal](https://pangrampangram.com/products/neue-montreal) and [GT America specimen](https://www.grillitype.com/typeface/gt-america).

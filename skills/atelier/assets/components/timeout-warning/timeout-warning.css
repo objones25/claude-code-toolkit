@@ -1,0 +1,18 @@
+/* timeout-warning: a native modal dialog. No ring, no motion; the sentence is the countdown. */
+timeout-warning { display: contents; }
+.timeout-warning__dialog {
+  box-sizing: border-box; width: min(var(--timeout-warning-width, 30rem), calc(100vw - var(--space-6))); max-height: calc(100dvh - var(--space-6));
+  padding: var(--space-5); color: var(--ink); background: var(--surface); font: var(--weight-body) var(--text-m)/var(--leading) var(--font-body);
+  border: var(--border-w) solid var(--line-strong); border-radius: var(--radius-m); box-shadow: var(--shadow-2);
+}
+.timeout-warning__dialog::backdrop { background: color-mix(in oklab, var(--bg) 78%, transparent); }
+.timeout-warning__title { margin: 0 0 var(--space-3); padding: 0; border: 0; font: var(--weight-display) var(--text-l)/var(--leading-tight) var(--font-display); }
+.timeout-warning__dialog p { margin: 0 0 var(--space-3); }
+.timeout-warning__left { font-variant-numeric: tabular-nums; }
+.timeout-warning__stay {
+  cursor: pointer; font: var(--weight-strong) var(--text-s)/1 var(--font-body); color: var(--accent-ink); background: var(--accent);
+  border: var(--border-w) solid var(--accent); border-radius: var(--radius-s); padding: var(--space-3) var(--space-5);
+}
+.timeout-warning__stay:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.timeout-warning__dialog .timeout-warning__live { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:root:has(.timeout-warning__dialog[open]) { overflow: hidden; }

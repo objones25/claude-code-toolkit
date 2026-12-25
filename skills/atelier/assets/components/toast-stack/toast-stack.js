@@ -27,7 +27,7 @@
     parent.append(root, live);
     const timers = new Map();
     const closers = new WeakMap();
-    let paused = false;
+    let paused = false, hovered = false, focused = false;
     let origin = null; // where keyboard focus was before it came into the stack
 
     const arm = (node) => {
@@ -36,7 +36,9 @@
       t.since = Date.now();
       t.id = setTimeout(() => dismiss(node), t.left_ms);
     };
-    const hold = (on) => {
+    /* any one reason holds every timer: pointer on the stack, focus in it, or nobody able to see it */
+    const sync = () => {
+      const on = document.hidden || hovered || focused;
       if (on === paused) return;
       paused = on;
       for (const [node, t] of timers) {
@@ -45,17 +47,20 @@
         t.left_ms = Math.max(1000, t.left_ms - (Date.now() - t.since));
       }
     };
-    root.addEventListener('pointerenter', () => hold(true));
-    root.addEventListener('pointerleave', () => hold(root.contains(document.activeElement)));
+    root.addEventListener('pointerenter', () => { hovered = true; sync(); });
+    root.addEventListener('pointerleave', () => { hovered = false; sync(); });
+    document.addEventListener('visibilitychange', sync);
+    sync();
     root.addEventListener('focusin', (e) => {
       if (e.relatedTarget && !root.contains(e.relatedTarget)) origin = e.relatedTarget;
-      hold(true);
+      focused = true;
+      sync();
     });
-    root.addEventListener('focusout', (e) => { if (!root.contains(e.relatedTarget)) hold(root.matches(':hover')); });
+    root.addEventListener('focusout', (e) => { if (!root.contains(e.relatedTarget)) { focused = false; sync(); } });
 
     function remove(node) {
       node.remove();
-      if (!list.children.length) { if (root.matches(':popover-open')) root.hidePopover(); hold(false); }
+      if (!list.children.length) { if (root.matches(':popover-open')) root.hidePopover(); hovered = focused = false; sync(); }
     }
     function dismiss(node) {
       if (node.hasAttribute('data-leaving')) return;
@@ -117,7 +122,7 @@
     }
     return {
       push,
-      destroy() { timers.forEach((t) => clearTimeout(t.id)); root.remove(); live.remove(); },
+      destroy() { document.removeEventListener('visibilitychange', sync); timers.forEach((t) => clearTimeout(t.id)); root.remove(); live.remove(); },
     };
   }
   window.toastStack = toastStack;

@@ -7,11 +7,19 @@ Files are in `assets/dataviz/<piece>/`. Every piece needs `assets/foundations/to
 - [Using this kit](#using-this-kit)
 - [Bullet chart](#bullet-chart): `bullet-chart.css`, `bullet-chart.js`
 - [Calendar heatmap](#calendar-heatmap): `calendar-heatmap.css`, `calendar-heatmap.js`
+- [Chart notes](#chart-notes): `chart-notes.css`, `chart-notes.js`
+- [Date span](#date-span): `date-span.css`, `date-span.js`
+- [Fan chart](#fan-chart): `fan-chart.css`, `fan-chart.js`
 - [Horizon chart](#horizon-chart): `horizon-chart.css`, `horizon-chart.js`
+- [inline-spark](#inline-spark): `inline-spark.css`, `inline-spark.js`
 - [Interval plot](#interval-plot): `interval-plot.css`, `interval-plot.js`
 - [KPI tile with context](#kpi-tile-with-context): `kpi-tile.css`, `kpi-tile.js`
+- [Line chart](#line-chart): `line-chart.css`, `line-chart.js`
 - [Marey chart](#marey-chart): `marey-chart.css`, `marey-chart.js`
+- [quantile-dots](#quantile-dots): `quantile-dots.css`, `quantile-dots.js`
+- [Quota meter](#quota-meter): `quota-meter.css`, `quota-meter.js`
 - [Ridgeline](#ridgeline): `ridgeline.css`, `ridgeline.js`
+- [Scale bar](#scale-bar): `scale-bar.css`, `scale-bar.js`
 - [Slope chart](#slope-chart): `slope-chart.css`, `slope-chart.js`
 - [Small multiples](#small-multiples): `small-multiples.css`, `small-multiples.js`
 - [Sparkline table](#sparkline-table): `sparkline-table.css`, `sparkline-table.js`
@@ -20,7 +28,7 @@ Files are in `assets/dataviz/<piece>/`. Every piece needs `assets/foundations/to
 
 ## Using this kit
 
-Each piece is a function on `window.atelierViz` that takes plain data and returns a `<figure>` holding SVG, HTML labels, tooltips and a data table. They size themselves with percentages and take every color from tokens, so resizing and theme changes need no redraw and there is nothing to destroy. To update data, build a new element and `replaceWith` the old one.
+Most pieces are functions on `window.atelierViz` that take plain data and return a `<figure>` holding SVG, HTML labels, tooltips and a data table (chart-notes annotates one; inline-spark and scale-bar are custom elements). They size themselves with percentages and take every color from tokens, so resizing and theme changes need no redraw and there is nothing to destroy. To update data, build a new element and `replaceWith` the old one.
 
 ### Pieces
 
@@ -38,12 +46,20 @@ Each piece is a function on `window.atelierViz` that takes plain data and return
 | interval-plot | is the difference real | `intervalPlot(rows, {interval, baseline})` |
 | slope-chart | who moved between two dates | `slopeChart(items, {labels})` |
 | sparkline-table | many trends beside their numbers | `sparklineTable(rows, {times})` |
+| line-chart | how do several series move, named at the line end | `lineChart(series, {times})` |
+| chart-notes | what happened here (notes on line, fan or slope charts) | `chartNotes(figure, notes)` |
+| fan-chart | where is it heading, and how sure | `fanChart({history, forecast}, {method})` |
+| quantile-dots | what are the chances of missing a threshold | `quantileDots(samples, {method, threshold})` |
+| quota-meter | when does the allowance run out | `quotaMeter({label, used, limit, periodStart, periodEnd, asOf})` |
+| inline-spark | what shape is the number in this sentence | `<inline-spark>` |
+| date-span | when, with dates that are uncertain or open | `dateSpan(rows)` |
+| scale-bar | how long is this on a plan or image | `<scale-bar>` |
 
 Each piece is `assets/dataviz/<name>/<name>.js` and `.css`. Signatures and options are in each README.
 
 ### Install
 
-1. Copy `assets/dataviz/viz-core.js`, `assets/dataviz/viz-core.css`, and the `.js` and `.css` of the pieces you use.
+1. Copy `assets/dataviz/viz-core.js`, `assets/dataviz/viz-core.css`, and the `.js` and `.css` of the pieces you use. fan-chart also needs `line-chart.{js,css}`. scale-bar needs no core.
 2. Load the foundations `tokens.css` (and a theme), or map the project's own variables onto the ones used here:
 
 ```css
@@ -151,6 +167,142 @@ The key gives the upper bound of each bin. Zero is an empty outline, no data a d
 
 [D3 calendar](https://observablehq.com/@d3/calendar/2).
 
+## Chart notes
+
+Numbered callouts, shaded ranges and threshold lines on a `line-chart`, `fan-chart` or `slope-chart`. Use them for what the lines cannot say: what happened, what was agreed. Do not annotate the peak a reader can already see. With up to four notes on a chart at least 640px wide, the text sits above the plot with a leader to its mark; otherwise the notes are a numbered list under the chart.
+
+### Use
+
+Copy the files of the chart you annotate, then `chart-notes.js` and `chart-notes.css`.
+
+```html
+<link rel="stylesheet" href="viz-core.css">
+<link rel="stylesheet" href="line-chart.css">
+<link rel="stylesheet" href="chart-notes.css">
+<div id="slot"></div>
+<script src="viz-core.js"></script>
+<script src="line-chart.js"></script>
+<script src="chart-notes.js"></script>
+<script>
+const chart = atelierViz.lineChart([{ name: 'web', values: [9.8, 9.6, 8.1] }], { times: ['Oct', 'Nov', 'Dec'], unit: 'min' });
+document.getElementById('slot').append(atelierViz.chartNotes(chart, [
+  { at: 'Dec', series: 'web', text: 'Cache keyed on the lockfile' },
+  { y: 9, text: 'Budget: 9 minutes' },
+]));
+</script>
+```
+
+Signature: `atelierViz.chartNotes(figure, notes, options) -> figure`.
+
+A note has `text` and one of: `{ at, series }` (a point), `{ from, to }` (a shaded time range, line and fan charts), `{ y }` (a threshold line), `{ band: [lo, hi] }` (a shaded value range, cut at the plot edge). Notes are numbered left to right. On a fan chart `series` is `observed` or `central`. For a slope chart, `at` is one of its `labels` and `series` is an item name. A note outside the chart's scale throws.
+
+### Knobs
+
+CSS: `--chart-notes-ink`, `--chart-notes-range`. JS: `collapse_px` (default 640). `figure.destroy()` disconnects the resize observer.
+
+### Accessibility and motion
+
+The notes are a real ordered list, each followed by hidden text saying what it points at. Markers and leaders are hidden from screen readers. Notes add no tab stops. Nothing animates.
+
+### Source
+
+[Datawrapper text annotations](https://www.datawrapper.de/docs/how-to-create-text-annotations) ("Show as key on mobile") and [range highlights](https://www.datawrapper.de/blog/better-more-responsive-annotations-in-datawrapper-data-visualizations).
+
+## Date span
+
+Dated items on one axis where "about", "before", "not sure" and "still going" do not look like exact dates. Use it for collections, roadmaps with soft dates, incident reconstruction or career history. For a plan with exact dates and dependencies use a Gantt tool.
+
+### Use
+
+Copy `assets/dataviz/viz-core.js`, `viz-core.css`, `date-span.js`, `date-span.css`. The page needs `tokens.css` and a theme, and must be UTF-8.
+
+```html
+<link rel="stylesheet" href="viz-core.css">
+<link rel="stylesheet" href="date-span.css">
+<div id="slot"></div>
+<script src="viz-core.js"></script>
+<script src="date-span.js"></script>
+<script>
+document.getElementById('slot').append(atelierViz.dateSpan([
+  { label: 'River chart', date: '1890~' },
+  { label: 'Seal', date: '[..1872]' },
+  { label: 'Footbridge', date: '1903/..' },
+], { title: 'Objects by date' }));
+</script>
+```
+
+`atelierViz.dateSpan(rows, { title, min, max }) -> HTMLElement`. `rows`: 1 to 100 of `{ label, date }`. `min` and `max` are years.
+
+#### The EDTF subset
+
+| `date` | Printed | Drawn |
+| --- | --- | --- |
+| `1890`, `1924-03`, `1924-03-09` | 1890, March 1924, 9 March 1924 | square ends |
+| `1890~` | c. 1890 | hatched end |
+| `1890?` | possibly 1890 | square end with "?" |
+| `1890%` | possibly c. 1890 | hatched end with "?" |
+| `189X`, `18XX` | 1890s; 1800 to 1899, year not known | dashed outline |
+| `[..1720]`, `[2001..]` | 1720 or before, 2001 or after | thin line with an arrow |
+| `1809/1820` | 1809 to 1820 | bar |
+| `2001/..`, `../1720` | 2001 onward, up to 1720 | bar running to the edge, arrow |
+| `1985/`, `/1720` | 1985 to an unknown date, and the reverse | bar breaking into pieces |
+| `""` | date unknown | faint dotted line |
+
+Anything else throws a `RangeError` naming the input: BC and five-digit years, times, seasons, sets such as `[1667,1668]`, qualifiers on one part of a date, `X` in a month, an interval that ends before it starts. `atelierViz.parseDate(s)` and `atelierViz.dateWords(s)` are usable on their own.
+
+### Knobs
+
+- `--date-span-color` (viz-1), `--date-span-text` (15rem, the label column), `--date-span-fuzz` (22px). The hatching is a fixed width that means "about"; it is not a measured error.
+
+### Accessibility and motion
+
+The words are printed beside every mark. One tab stop; up and down move between rows. The "Data" table has the words and the EDTF strings. Kinds differ in shape, so greyscale and forced colours work. Nothing animates.
+
+### Source
+
+Notation: the [Library of Congress EDTF specification](https://www.loc.gov/standards/datetime/). Soft dates in use: [British Library archives](https://searcharchives.bl.uk/?q=map&search_field=all_fields).
+
+## Fan chart
+
+Observed history as a line, then a central forecast inside bands of stated coverage, with up to three named scenarios. For capacity, spend and finish-date forecasts. It will not render without `method`, a sentence saying how the bands were built, which is printed under the chart. If you have no basis for the bands, draw scenario lines in a `line-chart` instead. The chart cannot check that your bands are honest, only that they nest and that you have said where they came from.
+
+### Use
+
+Copy `viz-core.js`, `viz-core.css`, `line-chart.js`, `line-chart.css`, `fan-chart.js` and `fan-chart.css`.
+
+```html
+<link rel="stylesheet" href="viz-core.css">
+<link rel="stylesheet" href="line-chart.css">
+<link rel="stylesheet" href="fan-chart.css">
+<div id="slot"></div>
+<script src="viz-core.js"></script>
+<script src="line-chart.js"></script>
+<script src="fan-chart.js"></script>
+<script>
+document.getElementById('slot').append(atelierViz.fanChart({
+  history: [{ t: 'Nov', value: 63 }, { t: 'Dec', value: 65 }],
+  forecast: [{ t: 'Jan', mid: 67, bands: [[66, 68], [65, 70]] }],
+  scenarios: [{ name: 'Launch', values: [74] }],
+}, { method: 'Quantiles of one-month errors over the last 24 months.', levels: [50, 90], unit: 'TB' }));
+</script>
+```
+
+Signature: `atelierViz.fanChart({ history, forecast, scenarios? }, options) -> HTMLElement`.
+
+Each forecast point has `mid` and one `[lo, hi]` per level, innermost first. Options: `method` (required), `levels` (required, 1 to 4 increasing percentages), `title`, `unit`, `digits`, `format`, `height` (px, default 280).
+
+### Knobs
+
+CSS: `--fan-chart-ink` (bands and central line), `--fan-chart-history`.
+
+### Accessibility and motion
+
+One tab stop: the plot is a slider whose value reads the observation, or the central forecast, every band and every scenario. A "Data" table lists all of them, and the method is ordinary text. The central line is dashed and history solid, so the split does not rest on color. Nothing animates.
+
+### Source
+
+[OBR on presenting forecast uncertainty](https://obr.uk/box/presenting-uncertainty-in-our-forecasts/) and [Datawrapper confidence intervals](https://www.datawrapper.de/docs/how-to-show-confidence-intervals-in-datawrapper-line-charts).
+
 ## Horizon chart
 
 Dozens of time series in 28px rows. The value range is cut into bands that are drawn on top of each other, each stronger than the last, so a row keeps its resolution at a fraction of the height. Use it for load per host or readings per sensor. It needs a short explanation for first-time readers (the key helps); for six series or fewer, use small multiples.
@@ -188,6 +340,31 @@ A column at the right shows every series at the cursor time, latest by default. 
 ### Source
 
 [D3 horizon chart](https://observablehq.com/@d3/horizon-chart/2). Drawn as step columns, so a band edge is never invented between samples.
+
+## inline-spark
+
+A sparkline the size of a word, for the sentence or list item that quotes the number. It shows shape and nothing else: no axis, its own vertical scale, the last value dotted. So write the value beside it, and do not put two of them side by side to compare heights. For many series with low, high and change use `sparkline-table`.
+
+### Use
+Copy `viz-core.js`, `inline-spark.js` and `inline-spark.css`.
+
+```html
+<link rel="stylesheet" href="inline-spark.css">
+<p>p95 latency <inline-spark values="262 251 244 - 231 219" label="p95 latency" unit="ms"></inline-spark> ended at 219&nbsp;ms.</p>
+<script src="viz-core.js"></script>
+<script src="inline-spark.js"></script>
+```
+
+Attributes: `values` (1 to 60 numbers, spaces or commas, `-` for a gap), `label` (required), `unit`. Changing them redraws.
+
+### Knobs
+`--inline-spark-w` (4em), `--inline-spark-stroke` (the text colour), `--inline-spark-last` (`--accent`).
+
+### Accessibility and motion
+The drawing is an image named with the label and the first, last, lowest and highest values, plus how many are missing. Without script the element is empty and the sentence still carries the number. Nothing animates. Forced colors draws it in the text colour.
+
+### Source
+Small drawings set in sentences: [Red Blob Games, the little things](https://www.redblobgames.com/making-of/little-things/). Sparklines: [Tufte, sparkline theory](https://www.edwardtufte.com/notebook/sparkline-theory-and-practice-edward-tufte/).
 
 ## Interval plot
 
@@ -268,11 +445,49 @@ CSS: `--kpi-stroke`, `--kpi-now`, `--kpi-band`, `--kpi-value-size` (raise it for
 
 ### Accessibility and motion
 
-The figure label reads value, normality and delta. The arrow follows the sign of the change; better or worse is written as a word and colored; out of range is written too. The sparkline is a slider: arrow keys move through time and announce each value. A data table is under "Data". Nothing animates, so reduced motion shows the same chart.
+The figure label reads value, normality and delta. The arrow follows the sign of the change; better or worse is written as a word and colored; out of range is written too. The sparkline is a slider: arrow keys move through time and announce each value. While scrubbing, by pointer or keys, the headline shows that point's value and the delta line shows its time; both return on leave. A data table is under "Data". Nothing animates, so reduced motion shows the same chart.
 
 ### Source
 
 Sparkline with a normal band: [Tufte, sparkline theory](https://www.edwardtufte.com/notebook/sparkline-theory-and-practice-edward-tufte/).
+
+## Line chart
+
+Several series over the same times, each named at the end of its line, with no legend to look up. Highlight the one or two that matter; the rest are neutral, told apart by shade and dash. Up to 12 series. Use `slope-chart` for two time points and `small-multiples` when the lines cross so often that none can be followed. The vertical scale fits the data and does not start at zero.
+
+### Use
+
+Copy `assets/dataviz/viz-core.js` and `viz-core.css`, `line-chart.js` and `line-chart.css`. The page needs the foundations `tokens.css` and a theme (or those variables mapped to its own).
+
+```html
+<link rel="stylesheet" href="viz-core.css">
+<link rel="stylesheet" href="line-chart.css">
+<div id="slot"></div>
+<script src="viz-core.js"></script>
+<script src="line-chart.js"></script>
+<script>
+document.getElementById('slot').append(atelierViz.lineChart([
+  { name: 'web', values: [9.8, 9.6, 8.1] },
+  { name: 'api', values: [6.4, null, 7.2] },
+], { times: ['Oct', 'Nov', 'Dec'], highlight: ['web'], unit: 'min', title: 'Build time' }));
+</script>
+```
+
+Signature: `atelierViz.lineChart(series, options) -> HTMLElement`.
+
+`series`: `[{ name, values }]`. `null` is a gap, but every series needs a value at the last time, where its name sits. Options: `times` (required, one label per value), `highlight`, `title`, `unit`, `digits`, `format`, `height` (px, default 260, grows so all names fit).
+
+### Knobs
+
+CSS: `--line-chart-stroke` (highlighted), `--line-chart-muted` (the rest).
+
+### Accessibility and motion
+
+One tab stop. The plot is a slider: left and right, Page Up, Page Down, Home and End move a cursor, and each position reads out the time and every series. A "Data" table holds all values. Highlighted lines are thicker and their names bold. Under 26rem the names become numbers with a key below. Nothing animates.
+
+### Source
+
+End-of-line labels as on [Our World in Data](https://ourworldindata.org/grapher/life-expectancy) and the [FT coronavirus tracker](https://ig.ft.com/coronavirus-chart/).
 
 ## Marey chart
 
@@ -300,7 +515,7 @@ Signature: `atelierViz.mareyChart(runs, options) -> HTMLElement`.
 
 `runs`: `[{ name, queued?, stages: [{ start, end, status? }] }]`, 1 to 200. Times are numbers in one unit. `stages[i]` belongs to the i-th stage name; a run may stop early. `end: null` on the last stage means still running. `status: 'failed'` marks the end with a cross. Overlapping or backwards times throw.
 
-Options: `stages` (names in order, required), `stallAfter` (waits this long or longer are drawn thick and labelled), `now` (required if a run is still running), `tick(t)` (formats axis and start times), `unit` (of durations, default `'min'`), `digits`, `title`, `rowHeight` (px, default 56).
+Options: `stages` (names in order, required), `stallAfter` (waits this long or longer are drawn thick and labelled; waits that coincide at one stage are stacked, five deep, then counted as `+n`), `now` (required if a run is still running), `tick(t)` (formats axis and start times), `unit` (of durations, default `'min'`), `digits`, `title`, `rowHeight` (px, default 56).
 
 ### Knobs
 
@@ -313,6 +528,80 @@ The line above the chart names the longest wait. Stalls are thicker and labelled
 ### Source
 
 [Tufte, graphical timetables](https://www.edwardtufte.com/notebook/graphical-timetables/).
+
+## quantile-dots
+
+A distribution drawn as a fixed number of equally likely dots, with a threshold you can move: "4 in 20 above 300 ms". Readers count instead of judging area under a curve. For the chance of missing a latency target, an arrival time or a finish date. Not for comparing many groups (use `ridgeline`) or a forecast over time (use `fan-chart`).
+
+It will not render without `method`, a sentence saying where the samples came from, which is printed under the plot.
+
+### Use
+Copy `viz-core.js`, `viz-core.css`, `quantile-dots.js` and `quantile-dots.css`.
+
+```html
+<link rel="stylesheet" href="viz-core.css">
+<link rel="stylesheet" href="quantile-dots.css">
+<div id="slot"></div>
+<script src="viz-core.js"></script>
+<script src="quantile-dots.js"></script>
+<script>
+document.getElementById('slot').append(atelierViz.quantileDots(
+  [182, 205, 214, 231, 240, 244, 262, 290, 335, 480],
+  { method: 'Ten timed requests, 24 December.', unit: 'ms', threshold: 300 },
+));
+</script>
+```
+
+Signature: `atelierViz.quantileDots(samples, options) -> HTMLElement`. Options: `method` (required), `dots` (20; 10 to 100, and above 50 counting stops being quick), `threshold` (moved to the nearest column edge), `title`, `unit`, `digits`, `format`.
+
+Dot `i` of `n` is the sample quantile at `(i + 0.5) / n`, with linear interpolation. Columns are equal steps of 1, 2 or 5 times a power of ten, and hold values above their left edge up to and including their right edge. The count is in dots, so it is a chance rounded to 1 in `n`. Events rarer than that do not show; say so where a tail matters.
+
+### Knobs
+`--quantile-dots-color` (`--ink-2`), `--quantile-dots-past` (`--accent`), `--quantile-dots-size` (1.5rem at most per dot).
+
+### Accessibility and motion
+The plot is an image named with the range and the current count. The threshold is a native range input whose value reads as the count sentence. Dots past it are hollow as well as recoloured. A "Data" table lists every dot's quantile, and the method is ordinary text. Nothing animates.
+
+### Source
+Quantile dot plots: [Wilke, Fundamentals of Data Visualization, visualizing uncertainty](https://clauswilke.com/dataviz/visualizing-uncertainty.html).
+
+## Quota meter
+
+Usage against an allowance, with the date it runs out if the pace holds. It answers "when do we get cut off or start paying". `bullet-chart` answers "are we at target", and `level-meter` shows a live level that jitters.
+
+### Use
+
+Copy `assets/dataviz/viz-core.js`, `viz-core.css`, `quota-meter.js`, `quota-meter.css`. The page needs `tokens.css` and a theme, and must be UTF-8.
+
+```html
+<link rel="stylesheet" href="viz-core.css">
+<link rel="stylesheet" href="quota-meter.css">
+<div id="slot"></div>
+<script src="viz-core.js"></script>
+<script src="quota-meter.js"></script>
+<script>
+document.getElementById('slot').append(atelierViz.quotaMeter({
+  label: 'Build minutes', unit: 'min', used: 2240, limit: 3000,
+  periodStart: '2026-12-01', periodEnd: '2027-01-01', asOf: '2026-12-21',
+}));
+</script>
+```
+
+### Knobs
+
+- Options: `label`, `used`, `limit`, `unit`, `digits` (0), `periodStart`, `periodEnd` (the reset), `asOf`, `warnAt` (0.8). Dates are ISO, read and shown in UTC.
+- `atelierViz.quotaProjection(options)` returns `{ state, rate_per_day, atReset, runout }`.
+- `state` is `limit` at or over the allowance, `warning` from `warnAt` or when the projection runs out before the reset, else `ok`.
+- The projection is a straight line: `used` divided by the days since `periodStart`. With less than a day of data there is none. It does not know about weekends or bursts.
+- `--quota-height`, `--quota-fill`, `--quota-warn`, `--quota-limit`.
+
+### Accessibility and motion
+
+The bar is a `role="meter"` whose value text gives the amounts and the state. `aria-valuenow` stops at the limit, so overage is in the text. The state is a glyph and words with a rule beside them, never color alone; projected use and overage are hatched. The method behind the date is written under it. Nothing animates.
+
+### Source
+
+[PostHog pricing](https://posthog.com/pricing), [APG meter pattern](https://www.w3.org/WAI/ARIA/apg/patterns/meter/).
 
 ## Ridgeline
 
@@ -351,6 +640,39 @@ One tab stop; up and down move between groups and highlight the row. The tooltip
 ### Source
 
 [D3 ridgeline plot](https://observablehq.com/@d3/ridgeline-plot).
+
+## Scale bar
+
+A bar with a round length (1, 2 or 5 × 10ⁿ) that stays true while the drawing it measures is resized. Use it under plans, sections, maps, micrographs and screenshots. A written ratio such as "1:100" is wrong as soon as the figure changes size. Do not add one to a picture with no real scale.
+
+### Use
+
+Copy `assets/dataviz/scale-bar/scale-bar.css` and `scale-bar.js`. The page needs `tokens.css` and a theme.
+
+```html
+<link rel="stylesheet" href="scale-bar.css">
+<svg id="plan" viewBox="0 0 800 260" width="100%" role="img" aria-label="Weir section"><path d="M0 200H250L300 70H360L640 200H800" fill="none" stroke="currentColor"/></svg>
+<scale-bar for="plan" per-unit="15" unit="mm"></scale-bar>
+<script src="scale-bar.js"></script>
+```
+
+### Knobs
+
+- `for` with `per-unit`: the id of an `<svg>` with a `viewBox` (real length of one viewBox unit) or an `<img>` (of one natural pixel).
+- `per-px`, without `for`: real length of one CSS pixel. Use it for a canvas or a zoomable view and set it when the zoom changes.
+- `unit`: printed after the number. No conversion is done, so choose a unit that gives readable numbers.
+- `--scale-bar-max` (10rem), `--scale-bar-color`.
+- `el.update()` after a CSS transform, which `ResizeObserver` does not report. `scaleBar.pick(units_per_px, max_px)` returns `{ value, px }`.
+
+A drawing stretched unevenly throws, because one bar could not be true both ways. A drawing with no size hides the bar.
+
+### Accessibility and motion
+
+The element is an image named "Scale: this bar is 2,000 mm", with the same length printed under it. It is not announced when it changes. The two segments are borders, so forced colours keep them. Nothing animates.
+
+### Source
+
+[Ordnance Survey guidance on scale](https://docs.os.uk/more-than-maps/geographic-data-visualisation/guide-to-cartography/scale).
 
 ## Slope chart
 
@@ -453,7 +775,7 @@ document.getElementById('slot').append(atelierViz.sparklineTable([
 
 Signature: `atelierViz.sparklineTable(rows, options) -> HTMLElement`.
 
-`rows`: `[{ name, values: (number|null)[], unit?, digits?, format? }]`, 1 to 200, equal lengths, oldest first. Options: `times`, `shared` (one scale for all rows; default each row has its own, and the caption says which), `nameLabel`, `title`, `unit`, `digits`, `format`, `height` (px, default 28). Change is last minus first.
+`rows`: `[{ name, values: (number|null)[], unit?, digits?, format? }]`, 1 to 200, equal lengths, oldest first. Options: `times`, `shared` (one scale for all rows; default each row has its own, and the caption says which), `nameLabel`, `title`, `unit`, `digits`, `format`, `height` (px, default 28). Change is last minus first; for a `%` column it reads in points (`pts`).
 
 ### Knobs
 
@@ -490,7 +812,7 @@ document.getElementById('slot').append(atelierViz.uptimeStrip([{ name: 'Search',
 </script>
 ```
 
-Signature: `atelierViz.uptimeStrip(services, { title? }) -> HTMLElement`.
+Signature: `atelierViz.uptimeStrip(services, { title?, formatDate? }) -> HTMLElement`. The dates under each strip read "25 December"; pass `formatDate(date)` for another form, or if `date` is not one `new Date` can read. A `title` over a single service stands in for its name.
 
 `services`: `[{ name, days: [{ date, status: 'ok'|'degraded'|'down'|'none', downtime_min?, note? }] }]`, oldest first, up to 400 days. Uptime is 1 minus downtime divided by the minutes in days that have data, rounded down to two decimals.
 

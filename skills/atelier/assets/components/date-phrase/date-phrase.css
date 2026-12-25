@@ -1,0 +1,12 @@
+date-phrase { position: relative; display: inline-block; white-space: nowrap; }
+date-phrase > time { font-variant-numeric: tabular-nums; }
+date-phrase > time[tabindex] { text-decoration: underline dotted var(--date-phrase-underline, var(--line-strong)); text-underline-offset: 0.25em; cursor: default; }
+date-phrase > time:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.date-phrase__tip {
+  position: absolute; bottom: 100%; left: 0; z-index: 10; width: max-content; max-width: min(18rem, calc(100vw - var(--space-4))); white-space: normal;
+  padding: var(--space-1) var(--space-2); border-radius: var(--radius-s); border: var(--border-w) solid var(--ink);
+  background: var(--date-phrase-tip-bg, var(--ink)); color: var(--date-phrase-tip-ink, var(--bg));
+  font: var(--weight-body) var(--text-xs)/1.4 var(--font-mono); text-align: left; font-variant-numeric: tabular-nums;
+}
+.date-phrase__tip[hidden] { display: none; }
+@media print { .date-phrase__tip { display: none; } }

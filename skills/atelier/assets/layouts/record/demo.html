@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Record · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="record.css">
+  <style>
+    body { min-height: 100vh; padding: var(--space-6) var(--space-5) var(--space-8); }
+    main { max-width: 62rem; margin-inline: auto; }
+    h1 { font-size: var(--text-2xl); }
+    h2 { font-size: var(--text-l); margin-top: var(--space-7); }
+    .lede, .note { max-width: 62ch; color: var(--ink-2); }
+  </style>
+</head>
+<body>
+<main>
+  <article class="record" data-specimen>
+    <header class="record__header">
+      <p class="record__id">DS-0042</p>
+      <h1 class="record__title">River Ardle stage readings</h1>
+      <dl class="record__lead">
+        <div><dt>What it is</dt><dd>Water level every 5 minutes at four gauges</dd></div>
+        <div><dt>Held by</dt><dd>Ardle Catchment Trust, hydrology</dd></div>
+        <div><dt>Covers</dt><dd>3 April 2019 to 30 November 2026</dd></div>
+        <div><dt>Status</dt><dd>Provisional after 1 October 2026</dd></div>
+        <div><dt>Licence</dt><dd>CC BY 4.0</dd></div>
+      </dl>
+    </header>
+    <section class="record__group">
+      <h2>Measurement</h2>
+      <dl class="record__fields">
+        <div><dt>Sensor</dt><dd>Downward-looking radar, ±3 mm</dd></div>
+        <div><dt>Datum</dt><dd>41.62 m above ordnance datum at Ardle Bridge</dd></div>
+        <div><dt>Missing values</dt><dd>Left empty, never filled by interpolation</dd></div>
+        <div><dt>Last calibration</dt><dd></dd></div>
+      </dl>
+    </section>
+    <section class="record__group">
+      <h2>Files</h2>
+      <dl class="record__fields">
+        <div><dt>Readings</dt><dd><a href="#files">ardle-stage-v3.csv</a>, 41 MB</dd></div>
+        <div><dt>Station list</dt><dd><a href="#files">stations.geojson</a>, 3 kB</dd></div>
+      </dl>
+    </section>
+    <footer class="record__foot" id="files">
+      <p>Permalink <a href="https://data.example.org/records/DS-0042">https://data.example.org/records/DS-0042</a></p>
+      <p>Record updated <time datetime="2026-12-01">1 December 2026</time>. This dates the description, not the readings. Sample data.</p>
+    </footer>
+  </article>
+
+  <h2>The same page for a service</h2>
+  <article class="record">
+    <header class="record__header">
+      <p class="record__id">svc/flood-alerts</p>
+      <h3 class="record__title">Flood alert sender</h3>
+      <dl class="record__lead">
+        <div><dt>Does</dt><dd>Texts wardens when a gauge passes its alarm level</dd></div>
+        <div><dt>Owned by</dt><dd>Duty officer rota B</dd></div>
+        <div><dt>Runs in</dt><dd>eu-west, two instances</dd></div>
+      </dl>
+    </header>
+    <section class="record__group">
+      <h3>Dependencies</h3>
+      <dl class="record__fields">
+        <div><dt>Reads</dt><dd>DS-0042, stage readings</dd></div>
+        <div><dt>Sends through</dt><dd>SMS gateway, fallback to email</dd></div>
+        <div><dt>Runbook</dt><dd></dd></div>
+      </dl>
+    </section>
+    <footer class="record__foot"><p>Permalink <a href="https://data.example.org/records/flood-alerts">https://data.example.org/records/flood-alerts</a></p><p>Record updated <time datetime="2026-10-14">14 October 2026</time>. Sample data.</p></footer>
+  </article>
+</main>
+</body>
+</html>

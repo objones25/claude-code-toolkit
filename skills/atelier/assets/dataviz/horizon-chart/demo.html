@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Horizon chart · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="../viz-core.css">
+  <link rel="stylesheet" href="../demo.css">
+  <link rel="stylesheet" href="horizon-chart.css">
+  
+</head>
+<body>
+<main class="demo">
+<h1>Horizon chart</h1>
+<p>Twelve hosts, 24 hours at 15-minute steps, in the height of one line chart. A stronger shade means a higher band. Hover or use the arrow keys to read every host at one moment.</p>
+<div class="panel" id="cpu"></div>
+<h2>Three bands, taller rows</h2>
+<div class="panel" id="lab"></div>
+</main>
+<script src="../viz-core.js"></script>
+<script src="horizon-chart.js"></script>
+<script>
+// sample data only: a seeded generator, so every load draws the same picture
+let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+const $ = (id) => document.getElementById(id);
+const V = atelierViz;
+const times = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`);
+const load = (base, peakAt, amp) => times.map((_, i) => Math.round(Math.max(2, Math.min(100, base + amp * Math.exp(-(((i - peakAt) / 10) ** 2)) + (rnd() - 0.5) * 14))));
+$('cpu').append(V.horizonChart(['web-1', 'web-2', 'web-3', 'web-4', 'api-1', 'api-2', 'api-3', 'worker-1', 'worker-2', 'db-primary', 'db-replica', 'cache-1'].map((name, n) => {
+  const values = load(12 + rnd() * 22, 30 + n * 4, n === 9 ? 70 : 30 + rnd() * 35);
+  if (name === 'worker-2') values.fill(null, 40, 47);
+  return { name, values };
+}), { times, max: 100, unit: '%', title: 'CPU by host, 23 December' }));
+$('lab').append(V.horizonChart(['Incubator A', 'Incubator B', 'Cold room'].map((name, n) => ({ name, values: load(30 + n * 6, 50, 15) })), { times, bands: 3, rowHeight: 40, unit: '% RH', title: 'Relative humidity' }));
+</script>
+</body>
+</html>

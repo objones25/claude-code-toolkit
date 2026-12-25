@@ -21,7 +21,10 @@
     }
     const when = (i) => times?.[i] ?? `point ${i + 1}`;
     const at = (i) => (count === 1 ? 50 : (i / (count - 1)) * 100);
-    const data = rows.map((r) => ({ ...r, s: v.summary(r.values), fmt: v.formatter({ unit: r.unit ?? unit, digits: r.digits ?? digits, format: r.format ?? format }) }));
+    const data = rows.map((r) => {
+      const opts = { unit: r.unit ?? unit, digits: r.digits ?? digits, format: r.format ?? format };
+      return { ...r, opts, s: v.summary(r.values), fmt: v.formatter(opts) };
+    });
     const lo = Math.min(...data.map((d) => d.s.min)), hi = Math.max(...data.map((d) => d.s.max));
     const change = (d) => +(d.s.last - d.s.first).toPrecision(12);
 
@@ -49,7 +52,7 @@
       v.html('td', { class: 'sparktable__minor' }, tr, d.fmt(d.s.max));
       v.html('td', { class: 'sparktable__now' }, tr, d.fmt(d.s.last));
       const diff = change(d);
-      v.html('td', { class: 'sparktable__change' }, tr, `${diff > 0 ? '▲ +' : diff < 0 ? '▼ −' : '■ ±'}${d.fmt(Math.abs(diff))}`);
+      v.html('td', { class: 'sparktable__change' }, tr, `${diff > 0 ? '▲ +' : diff < 0 ? '▼ −' : '■ ±'}${v.changeText(diff, d.opts)}`);
       return { d, tr, node: plot, label: `${d.name} trend`, text: (i) => `${d.name}, ${when(i)}: ${d.fmt(d.values[i])}` };
     });
     v.scrub(fig, built, count, at);

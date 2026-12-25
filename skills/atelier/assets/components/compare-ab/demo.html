@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Compare A and B · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="../demo.css">
+  <link rel="stylesheet" href="../view-switch/view-switch.css">
+  <link rel="stylesheet" href="compare-ab.css">
+  <style>
+    .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); gap: var(--space-4); }
+    .field { display: grid; gap: var(--space-1); align-content: start; }
+    .fields input[type="number"], .fields select { width: 100%; box-sizing: border-box; font: inherit; color: var(--ink); background: var(--surface); border: var(--border-w) solid var(--line-strong); border-radius: var(--radius-s); padding: var(--space-2); }
+    .fields fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); align-content: start; }
+    .fields legend { padding: 0; margin-bottom: var(--space-1); }
+    .fields input[type="checkbox"], .fields input[type="radio"] { accent-color: var(--accent); }
+    .total { margin: var(--space-4) 0 0; font-family: var(--font-display); font-size: var(--text-xl); }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Compare A and B</h1>
+  <p class="lede">Keep two versions of a form. Switch between them, copy one onto the other, and read exactly what differs before you save. Sample figures.</p>
+
+  <h2>Checkout latency alert</h2>
+  <compare-ab id="alert" label="Checkout latency alert" data-specimen><form class="fields">
+    <label class="field">p99 limit, ms <input type="number" name="p99" value="250" min="50" step="10" data-unit="ms"></label>
+    <label class="field">For at least, minutes <input type="number" name="window" value="5" min="1" data-unit="min"></label>
+    <label class="field">Notify <select name="notify"><option value="oncall" selected>On-call phone</option><option value="channel">Team channel</option></select></label>
+    <fieldset><legend>Severity</legend><label><input type="radio" name="severity" value="page" checked> Page</label><label><input type="radio" name="severity" value="ticket"> Ticket</label></fieldset>
+    <label><input type="checkbox" name="night" checked> Also at night</label>
+  </form></compare-ab>
+
+  <h2>Room hire estimate</h2>
+  <compare-ab id="hire" label="Room hire estimate"><form class="fields">
+    <label class="field">Hours a week <input type="number" name="hours" value="6" min="1" max="60" data-unit="h"></label>
+    <label class="field">Rate per hour, € <input type="number" name="rate" value="18" min="0"></label>
+    <label class="field">Weeks <input type="number" name="weeks" value="38" min="1" max="52" data-unit="weeks"></label>
+    <p class="total" style="grid-column:1/-1">€<output id="total" name="total"></output> a year</p>
+  </form></compare-ab>
+</main>
+<script src="compare-ab.js"></script>
+<script>
+  document.getElementById('alert').set('b', { p99: '400', window: '10', night: false });
+  const hire = document.getElementById('hire');
+  const total = () => {
+    const [hours, rate, weeks] = ['hours', 'rate', 'weeks'].map((n) => Number(hire.querySelector(`[name="${n}"]`).value));
+    document.getElementById('total').value = (hours * rate * weeks).toLocaleString('en-US');
+  };
+  hire.addEventListener('input', total);
+  total();
+  hire.set('b', { hours: '10', rate: '15' });
+</script>
+</body>
+</html>

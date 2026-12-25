@@ -20,3 +20,8 @@ table.data-numerals-table { border-collapse: collapse; width: 100%; }
 .data-numerals-table :is(th, td):first-child { text-align: left; }
 .data-numerals-table td:not(:first-child) { font-family: var(--data-numerals-font, var(--font-mono)); font-size: var(--text-s); font-variant-numeric: tabular-nums; }
 .data-numerals__frac { display: inline-block; text-align: left; }
+/* phones: tighter cells, and the row names may wrap; the figures never do */
+@media (max-width: 30rem) {
+  .data-numerals-table :is(th, td) { padding-inline: var(--space-1); }
+  .data-numerals-table :is(th, td):first-child { white-space: normal; }
+}

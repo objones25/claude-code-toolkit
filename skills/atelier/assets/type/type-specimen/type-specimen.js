@@ -17,7 +17,7 @@
   const face = (n, role) => { n.style.fontFamily = `var(${role[1]})`; n.style.fontWeight = `var(${role[2]})`; return n; };
   const familyName = (stack) => stack.split(',')[0].replace(/["']/g, '').trim();
   const facesOf = (name) => [...document.fonts].filter((f) => f.family.replace(/["']/g, '') === name);
-  const loadedWeights = (name) => [...new Set(facesOf(name).map((f) => f.weight))].sort();
+  const loadedWeights = (name) => [...new Set(facesOf(name).map((f) => f.weight.replace(' ', '–')))].sort(); // a variable face declares a range, "400 700"
   // does any declared subset of the family cover hiragana (U+3042)?
   const hasKana = (name) => facesOf(name).some((f) => f.unicodeRange.split(',').some((range) => {
     const [lo, hi = lo] = range.trim().slice(2).split('-');

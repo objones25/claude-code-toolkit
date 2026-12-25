@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Filter bar · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="filter-bar.css">
+  <link rel="stylesheet" href="../data-table/data-table.css">
+  <link rel="stylesheet" href="../demo.css">
+</head>
+<body>
+<main>
+  <h1>Find the deploy that broke</h1>
+  <p class="lede">Each chip says what it is filtering by. Press / to search, Backspace in the empty field to drop the last filter.</p>
+  <h2 class="meta" style="margin-top:0">Deploy queue</h2>
+  <div id="deploy-filter" data-specimen></div>
+  <div id="queue" style="margin-top:var(--space-3);--data-table-height:19rem"></div>
+
+  <h2>Corrections log</h2>
+  <div id="log-filter"></div>
+  <ul id="log" style="list-style:none;padding:0;margin:var(--space-3) 0 0"></ul>
+  <p id="log-empty" class="meta" hidden>No correction matches. Clear a filter or try a word from the headline.</p>
+</main>
+<script src="filter-bar.js"></script>
+<script src="../data-table/data-table.js"></script>
+<script>
+  const services = ['api-gateway', 'billing-worker', 'web', 'search-indexer', 'mailer'];
+  const deploys = Array.from({ length: 24 }, (_, i) => ({
+    id: i, build: (0xb07de44 + i * 7919).toString(16), service: services[i % 5],
+    status: ['Live', 'Live', 'Failed', 'Building', 'Live'][(i * 3) % 5], owner: ['Mireille', 'Tomasz', 'Ngozi', 'Arun'][i % 4],
+  }));
+  const columns = ['build', 'service', 'status', 'owner'].map((key) => ({ key, label: key[0].toUpperCase() + key.slice(1) }));
+  const table = dataTable(document.getElementById('queue'), { label: 'Deploy queue', columns, rows: deploys, empty: 'No deploy matches. Clear a filter or search for a build or service.' });
+  const bar = filterBar(document.getElementById('deploy-filter'), {
+    label: 'deploys',
+    facets: [
+      { key: 'status', label: 'Status', options: ['Live', 'Building', 'Failed'] },
+      { key: 'service', label: 'Service', options: services },
+      { key: 'owner', label: 'Owner', options: ['Mireille', 'Tomasz', 'Ngozi', 'Arun'] },
+    ],
+    onChange: (state) => {
+      const rows = deploys.filter((d) => filterBar.match(d, state, ['build', 'service', 'owner']));
+      table.setRows(rows);
+      bar.setCount(rows.length, deploys.length);
+    },
+  });
+  bar.set({ facets: { status: ['Failed'] } });
+
+  const log = [
+    { date: '24 Dec', desk: 'Metro', kind: 'Figure', text: 'Harbor dredging: cost is $4.1 million, not $41 million' },
+    { date: '22 Dec', desk: 'Courts', kind: 'Name', text: 'Judge in the zoning appeal is Adaeze Okwu' },
+    { date: '19 Dec', desk: 'Metro', kind: 'Date', text: 'Council vote was on Tuesday, 16 December' },
+    { date: '15 Dec', desk: 'Science', kind: 'Figure', text: 'River stage peaked at 2.31 m at Ardle Bridge' },
+    { date: '11 Dec', desk: 'Courts', kind: 'Figure', text: 'Settlement covers 212 tenants' },
+  ];
+  const list = document.getElementById('log');
+  const show = (items) => {
+    list.replaceChildren(...items.map((c) => {
+      const li = document.createElement('li');
+      li.style.cssText = 'padding:var(--space-3) 0;border-bottom:var(--border-w) solid var(--line)';
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.textContent = `${c.date} · ${c.desk} · ${c.kind}`;
+      li.append(meta, c.text);
+      return li;
+    }));
+    document.getElementById('log-empty').hidden = items.length > 0;
+  };
+  const logBar = filterBar(document.getElementById('log-filter'), {
+    label: 'corrections', hotkey: false,
+    facets: [{ key: 'desk', label: 'Desk', options: ['Metro', 'Courts', 'Science'] }, { key: 'kind', label: 'Kind', options: ['Figure', 'Name', 'Date'] }],
+    onChange: (state) => { const hits = log.filter((c) => filterBar.match(c, state)); show(hits); logBar.setCount(hits.length, log.length); },
+  });
+  logBar.set({});
+</script>
+</body>
+</html>

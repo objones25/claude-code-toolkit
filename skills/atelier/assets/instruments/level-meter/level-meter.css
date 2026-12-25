@@ -3,7 +3,7 @@
   font: var(--text-s) var(--font-mono); font-variant-numeric: tabular-nums;
 }
 .level-meter__label { display: block; margin-bottom: var(--space-2); font-family: var(--font-body); color: var(--ink-2); }
-.level-meter__row { display: grid; grid-template-columns: minmax(1.5ch, max-content) minmax(0, 1fr) 10ch; align-items: center; gap: var(--space-2); margin-top: 3px; }
+.level-meter__row { display: grid; grid-template-columns: minmax(1.5ch, max-content) minmax(0, 1fr) 12ch; align-items: center; gap: var(--space-2); margin-top: 3px; }
 .level-meter__text { text-align: end; white-space: nowrap; }
 .level-meter__track {
   --lit: calc(var(--level-meter-at, 0) * 100%);

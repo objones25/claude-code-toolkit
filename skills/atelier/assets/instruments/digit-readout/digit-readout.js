@@ -67,8 +67,12 @@
     cell(colon, nixie) {
       const node = add('span', colon ? 'digit-readout__colon' : 'digit-readout__digit', this.tubes);
       if (colon) node.textContent = ':';
-      else if (nixie) for (const g of '-0123456789') add('span', 'digit-readout__glyph', node).textContent = g;
+      else if (nixie) {
+        node.dataset.qaOverlap = ''; // every cathode sits on the others, as in a real tube
+        for (const g of '-0123456789') add('span', 'digit-readout__glyph', node).textContent = g;
+      }
       else {
+        node.dataset.qaOverflow = ''; // the segments lean, so their box pokes a pixel past the digit
         const svg = node.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
         svg.setAttribute('viewBox', '-1 -1 12 20');
         for (const points of SHAPES) svg.appendChild(document.createElementNS(svg.namespaceURI, 'polygon')).setAttribute('points', points);

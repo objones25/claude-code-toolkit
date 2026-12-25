@@ -3,6 +3,6 @@
 .horizon__read { text-align: right; }
 .horizon__rows .viz__plot { border-bottom: var(--border-w) solid var(--line); box-sizing: content-box; cursor: crosshair; }
 .horizon__gap { stroke: var(--ink-3); stroke-width: 1px; stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
-.horizon__axis { display: flex; justify-content: space-between; gap: var(--space-2); color: var(--ink-3); }
+.horizon__axis { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); color: var(--ink-3); }
 .horizon__axis b { color: var(--ink); font-weight: var(--weight-strong); }
 .horizon__swatch { width: 10px; height: 10px; outline: var(--border-w) solid var(--line-strong); outline-offset: -1px; }

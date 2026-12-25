@@ -1,0 +1,19 @@
+.quota__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); margin-bottom: var(--space-2); }
+.quota__label { font-size: var(--text-s); font-weight: var(--weight-strong); }
+.quota__of.viz__num { font-size: var(--text-s); }
+.quota__bar { position: relative; height: var(--quota-height, 0.75rem); background: var(--surface-2); box-shadow: inset 0 0 0 var(--border-w) var(--line-strong); border-radius: var(--radius-s); overflow: hidden; }
+.quota__bar > span { position: absolute; top: 0; bottom: 0; }
+.quota__fill { left: 0; background: var(--quota-fill, var(--ink-2)); }
+/* projected use before the reset: hatched, so it never reads as used */
+.quota__ahead { background: repeating-linear-gradient(135deg, var(--ink-3) 0 1.5px, transparent 1.5px 5px); }
+.quota__over { background: repeating-linear-gradient(45deg, var(--quota-limit, var(--bad)) 0 4px, var(--surface) 4px 6px); border-left: 2px solid var(--ink); }
+.quota--warning .quota__fill { background: var(--quota-warn, var(--warn)); }
+.quota--limit .quota__fill { background: var(--quota-limit, var(--bad)); }
+.quota__state { margin: var(--space-2) 0 0; font-size: var(--text-s); }
+.quota--warning .quota__state { border-left: 3px solid var(--quota-warn, var(--warn)); padding-left: var(--space-2); }
+.quota--limit .quota__state { border-left: 6px double var(--quota-limit, var(--bad)); padding-left: var(--space-2); }
+.quota__method { margin: var(--space-1) 0 0; font-size: var(--text-xs); color: var(--ink-3); max-width: 62ch; }
+@media (forced-colors: active) {
+  .quota__fill { background: CanvasText; forced-color-adjust: none; }
+  .quota__ahead, .quota__over { forced-color-adjust: none; background: repeating-linear-gradient(135deg, CanvasText 0 2px, Canvas 2px 5px); }
+}

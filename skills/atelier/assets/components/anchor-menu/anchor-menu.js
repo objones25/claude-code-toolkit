@@ -1,5 +1,5 @@
 /* anchorMenu(menu, { fallback })  menu: [popover] with role="menu", opened by <button popovertarget="id">.
-   anchorTip(trigger, text, { fallback })  tooltip on hover and focus.
+   anchorTip(trigger, text, { fallback, delay_ms })  tooltip on resting hover (400 ms) and, at once, on focus.
    Both return { destroy() }. fallback: true forces the script positioning path (to test it). */
 (function () {
   const ANCHORS = CSS.supports('anchor-name: --a') && CSS.supports('position-area: block-end');
@@ -89,7 +89,11 @@
     };
   }
 
-  function anchorTip(trigger, text, { fallback = false } = {}) {
+  /* shared by all tips: once one has been open, moving to its neighbour should not wait again */
+  const TIP_WARM_MS = 300;
+  let tip_closed_ms = -Infinity;
+
+  function anchorTip(trigger, text, { fallback = false, delay_ms = 400 } = {}) {
     const tip = document.createElement('div');
     tip.className = 'anchor-menu__tip';
     tip.id = `anchor-menu-tip-${++uid}`;
@@ -101,11 +105,17 @@
     const tied = tie(trigger, tip, { fallback, above: true });
     let timer;
     const show = () => { clearTimeout(timer); if (!tip.matches(':popover-open')) { tip.showPopover(); tied.place(); } };
-    const hide = () => { clearTimeout(timer); if (tip.matches(':popover-open')) tip.hidePopover(); };
+    const hide = () => { clearTimeout(timer); if (tip.matches(':popover-open')) { tip.hidePopover(); tip_closed_ms = performance.now(); } };
+    // A passing pointer opens nothing; keyboard focus is deliberate and opens at once.
+    const enter = () => {
+      clearTimeout(timer);
+      if (performance.now() - tip_closed_ms < TIP_WARM_MS) return show();
+      timer = setTimeout(show, delay_ms);
+    };
     // A short grace period lets the pointer travel onto the tip (WCAG 1.4.13).
-    const leave = () => { timer = setTimeout(hide, 150); };
+    const leave = () => { clearTimeout(timer); timer = setTimeout(hide, 150); };
     const esc = (e) => { if (e.key === 'Escape') hide(); };
-    const pairs = [[trigger, 'pointerenter', show], [trigger, 'pointerleave', leave], [trigger, 'focus', show], [trigger, 'blur', hide], [tip, 'pointerenter', show], [tip, 'pointerleave', leave], [window, 'keydown', esc]];
+    const pairs = [[trigger, 'pointerenter', enter], [trigger, 'pointerleave', leave], [trigger, 'focus', show], [trigger, 'blur', hide], [tip, 'pointerenter', show], [tip, 'pointerleave', leave], [window, 'keydown', esc]];
     pairs.forEach(([t, type, fn]) => t.addEventListener(type, fn));
     return { destroy() { hide(); tied.stop(); pairs.forEach(([t, type, fn]) => t.removeEventListener(type, fn)); tip.remove(); } };
   }

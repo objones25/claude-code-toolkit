@@ -1,5 +1,5 @@
 .split-flap {
-  position: relative; display: block; width: fit-content; max-width: 100%; overflow-x: auto;
+  position: relative; display: block; width: fit-content; max-width: 100%; overflow: auto hidden; /* a flap turning in perspective must not raise a vertical scrollbar */
   padding: var(--space-3); background: color-mix(in oklch, var(--split-flap-tile, light-dark(color-mix(in oklch, var(--ink) 92%, var(--surface)), var(--surface-2))) 70%, var(--surface));
   border: var(--frame); border-radius: var(--radius-m); box-shadow: var(--shadow-2);
 }

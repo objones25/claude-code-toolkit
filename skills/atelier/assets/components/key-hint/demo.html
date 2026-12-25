@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Key hint · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="key-hint.css">
+  <link rel="stylesheet" href="../demo.css">
+</head>
+<body>
+<main>
+  <h1>Press the key, watch the cap move</h1>
+  <p class="lede">Hold <kbd class="key-hint" data-keys="Shift"></kbd> or <kbd class="key-hint" data-keys="j"></kbd>. The chips light while the key is down, which teaches the shortcut by letting people rehearse it.</p>
+
+  <h2>Shortcut sheet for a deploy queue</h2>
+  <div class="panel" style="max-width:30rem">
+    <dl style="display:grid;grid-template-columns:1fr auto;gap:var(--space-3);margin:0">
+      <dt>Next deploy</dt><dd style="margin:0"><kbd class="key-hint" data-keys="j"></kbd></dd>
+      <dt>Previous deploy</dt><dd style="margin:0"><kbd class="key-hint" data-keys="k"></kbd></dd>
+      <dt>Open build log</dt><dd style="margin:0"><kbd class="key-hint" data-keys="Enter"></kbd></dd>
+      <dt>Roll back to this build</dt><dd style="margin:0"><kbd class="key-hint" data-keys="Shift+r"></kbd></dd>
+      <dt>Search commands</dt><dd style="margin:0"><kbd class="key-hint" data-keys="Mod+k"></kbd></dd>
+    </dl>
+  </div>
+
+  <h2>Inline in a footer</h2>
+  <p class="panel meta">12 builds queued. <kbd class="key-hint" data-keys="ArrowUp"></kbd> <kbd class="key-hint" data-keys="ArrowDown"></kbd> to move, <kbd class="key-hint" data-keys="Escape"></kbd> to close.</p>
+</main>
+<script src="key-hint.js"></script>
+<script>addEventListener('DOMContentLoaded', () => keyHint());</script>
+</body>
+</html>
