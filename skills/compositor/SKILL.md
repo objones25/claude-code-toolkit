@@ -14,7 +14,15 @@ description: Sets web text the way a book is set, with Knuth-Plass line breaking
 </script>
 ```
 
-Options, the report and the skip rules are in `references/api.md`. Sources, departures from the paper and measured trade-offs are in `references/research.md`.
+| Call | Effect |
+| --- | --- |
+| `await setProse(elements, options)` | Sets many, picking a mode for each. Returns `{ set, skipped }`, each skip with its reason |
+| `compose(element, options)` | Sets one block element. Returns `{ report, set(), destroy() }` |
+| `mode` option | `'auto'`, `'justify'`, `'ragged'` or `'balance'` (`compose` defaults to `'justify'`) |
+| `handle.destroy()` | Puts the original DOM back |
+| `readLines(element)`, `summarize(paragraphs)` | Measure lines, rivers and looseness, native or set |
+
+The other options, the report and the skip rules are in `references/api.md`. Sources, departures from the paper and measured trade-offs are in `references/research.md`.
 
 ## Contents
 
@@ -34,7 +42,7 @@ Options, the report and the skip rules are in `references/api.md`. Sources, depa
 3. Call `setProse` on headings and paragraphs, or `compose` on one element.
 4. Read `report.broken` for each. Anything above 0 means the browser broke a line elsewhere than planned.
 
-`index.html` with `demo.js` is a spread that sets one text natively and with compositor, with live counts and a river overlay. Serve the folder (`python3 -m http.server`), because modules don't load from `file://`. It loads EB Garamond from Google Fonts. Run the `unslop` skill on any finished page, in polish mode.
+`index.html` with `demo.js` is a spread that sets one text natively and with compositor, with live counts and a river overlay. Serve the folder (`python3 -m http.server`), because modules don't load from `file://`. It carries its own CSS (nothing from the `atelier` skill) and loads EB Garamond from Google Fonts. Run the `unslop` skill on any finished page, in polish mode.
 
 ## Which mode, and why
 
