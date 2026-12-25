@@ -28,6 +28,8 @@
   customElements.define('step-figure', class extends HTMLElement {
     #index = 0;
     connectedCallback() {
+      // from a script in head the element is upgraded before its steps are parsed
+      if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', () => this.isConnected && this.connectedCallback(), { once: true }); return; }
       if (!this.steps) this.#build();
       this.motion = matchMedia('(prefers-reduced-motion: reduce)');
       this.onMotion = () => this.#layout();
@@ -37,8 +39,8 @@
       this.#layout();
     }
     disconnectedCallback() {
-      this.motion.removeEventListener('change', this.onMotion);
-      this.resize.disconnect();
+      this.motion?.removeEventListener('change', this.onMotion);
+      this.resize?.disconnect();
       this.seen?.disconnect();
       cancelAnimationFrame(this.frame);
       this.mode = undefined;

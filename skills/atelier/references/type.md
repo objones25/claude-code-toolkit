@@ -13,7 +13,7 @@ Files are in `assets/type/<piece>/`. Every piece needs `assets/foundations/token
 - [kinetic-line](#kinetic-line): `kinetic-line.css`, `kinetic-line.js`
 - [live-weight](#live-weight): `live-weight.css`, `live-weight.js`
 - [type-specimen](#type-specimen): `type-specimen.css`, `type-specimen.js`
-- [type-tester](#type-tester): ``
+- [type-tester](#type-tester): `type-tester.css`, `type-tester.js`
 
 ## Using this kit
 

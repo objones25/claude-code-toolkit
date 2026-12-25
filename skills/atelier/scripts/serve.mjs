@@ -17,6 +17,9 @@ export function createServer(root) {
   const realRoot = realpathSync(root);
   return http.createServer((req, res) => {
     const send = (status, body, headers = {}) => { res.writeHead(status, { 'x-content-type-options': 'nosniff', 'cache-control': 'no-store', ...headers }); res.end(body); };
+    // a page on another site can point its own name at 127.0.0.1 (DNS rebinding); its requests carry that name
+    const port = req.socket.localPort;
+    if (![`127.0.0.1:${port}`, `localhost:${port}`].includes(req.headers.host)) return send(421, 'misdirected request');
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, 'method not allowed');
     const [raw, ...query] = req.url.split('?');
     let path;
@@ -26,7 +29,7 @@ export function createServer(root) {
     let file, body;
     try {
       file = realpathSync(join(realRoot, path)); // resolves .. and symlinks before the containment check
-      if (!file.startsWith(realRoot + sep)) return send(403, 'forbidden');
+      if (!file.startsWith(realRoot + sep)) return send(404, 'not found'); // the same answer as a missing file
       if (!statSync(file).isFile()) return send(404, 'not found');
       body = readFileSync(file);
     } catch (e) {
@@ -60,7 +63,11 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   if (!existsSync(join(root, 'gallery', 'index.html'))) throw new Error(`no gallery at ${root}. Run the copy of this script inside the exported atelier skill.`);
   const themes = readdirSync(join(root, 'foundations', 'themes')).map((f) => f.replace('.css', ''));
   if (values.theme && !themes.includes(values.theme)) throw new Error(`no theme "${values.theme}". Themes: ${themes.join(', ')}`);
-  const path = (values.piece ? piecePath(root, values.piece) : '/gallery/index.html') + (values.theme ? `?theme=${values.theme}` : '');
+  let page = '/gallery/index.html';
+  if (values.piece) {
+    try { page = piecePath(root, values.piece); } catch (e) { console.error(e.message); process.exit(2); }
+  }
+  const path = page + (values.theme ? `?theme=${values.theme}` : '');
   const server = createServer(root);
   server.listen(0, '127.0.0.1', () => {
     const url = `http://127.0.0.1:${server.address().port}${path}`;

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Atlas · atelier</title>
+  <script src="demo-chrome.js" data-no-bar></script>
+  <link rel="stylesheet" href="gallery.css">
+  <link rel="stylesheet" href="atlas.css">
+</head>
+<body class="atlas">
+  <header class="atlas__head">
+    <h1><a href="index.html">atelier</a> <span>atlas</span></h1>
+    <details class="atlas__themes">
+      <summary>Theme: <span data-theme-name></span></summary>
+      <fieldset class="themes" aria-label="Theme"><div class="themes__grid"></div></fieldset>
+    </details>
+  </header>
+  <main class="atlas__main">
+    <div class="atlas__stage" tabindex="0" role="group" aria-label="Brain of the library. Arrow keys turn it, plus and minus zoom, 0 shows all of it. Everything on it is also in the text beside it.">
+      <canvas aria-hidden="true"></canvas>
+      <div class="atlas__labels" aria-hidden="true"></div>
+      <p class="atlas__tip" aria-hidden="true" hidden></p>
+      <div class="atlas__moves" role="group" aria-label="Move around"></div>
+    </div>
+    <div class="atlas__text">
+      <search>
+        <label for="atlas-search">Find a piece</label>
+        <input id="atlas-search" type="search" autocomplete="off" spellcheck="false">
+      </search>
+      <p class="atlas__status" role="status"></p>
+      <ul class="atlas__list atlas__found" hidden></ul>
+      <article class="atlas__page"></article>
+    </div>
+  </main>
+  <script type="module" src="atlas.js"></script>
+</body>
+</html>

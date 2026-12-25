@@ -1,0 +1,55 @@
+/* The atlas: an anatomical plate of the library. The brain is ink on the theme's ground; the accent marks only
+   token names and counts. Sits on gallery.css for the theme swatches. */
+body.atlas { max-width: none; padding: 0; height: 100dvh; display: flex; flex-direction: column; }
+.atlas__head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); padding: var(--space-3) var(--space-5); border-bottom: var(--border-w) solid var(--line-strong); position: relative; }
+.atlas__head h1 { margin: 0; font-size: var(--text-xl); }
+.atlas__head h1 a { color: var(--ink); text-decoration: none; }
+.atlas__head h1 a:hover { text-decoration: underline; }
+.atlas__head h1 span { color: var(--ink-3); }
+.atlas__themes summary { cursor: pointer; font: var(--text-s)/2 var(--font-mono); color: var(--ink-2); }
+.atlas__themes .themes { position: absolute; z-index: 5; right: var(--space-5); top: 100%; width: min(32rem, calc(100vw - 2 * var(--space-5))); padding: var(--space-3); background: var(--surface); border: var(--border-w) solid var(--line-strong); border-radius: var(--radius-m); box-shadow: var(--shadow-2); }
+
+.atlas__main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(19rem, 27rem) 1fr; }
+.atlas__text { grid-column: 1; grid-row: 1; overflow: auto; padding: var(--space-4) var(--space-5) var(--space-7); border-right: var(--border-w) solid var(--line); }
+.atlas__stage { grid-column: 2; grid-row: 1; position: relative; overflow: hidden; min-height: 0; }
+.atlas__stage:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
+.atlas__stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--ink); background: var(--bg); cursor: grab; touch-action: none; }
+.atlas__labels a { position: absolute; top: 0; left: 0; max-width: 190px; padding: 2px 7px 3px; background: var(--bg); color: var(--ink); font-size: var(--text-s); line-height: 1.25; font-weight: var(--weight-strong); text-align: center; text-decoration: none; opacity: 0; visibility: hidden; transition: opacity var(--dur-2), visibility var(--dur-2); }
+.atlas__labels a.on { opacity: 1; visibility: visible; }
+.atlas__tip { position: absolute; top: 0; left: 0; margin: 0; padding: 2px 7px 3px; background: var(--ink); color: var(--bg); font-size: var(--text-s); pointer-events: none; white-space: nowrap; }
+.atlas__tip[hidden] { display: none; }
+.atlas__moves { position: absolute; z-index: 1; left: var(--space-4); bottom: var(--space-3); display: flex; align-items: center; gap: 2px; }
+.atlas__moves button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: var(--radius-s); color: inherit; background: var(--bg); cursor: pointer; }
+.atlas__moves button:hover:not([aria-disabled=true]) { background: var(--ink); color: var(--bg); }
+.atlas__moves [aria-disabled=true] { cursor: default; }
+.atlas__moves [aria-disabled=true] svg { opacity: .35; }
+.atlas__moves svg { width: 20px; height: 20px; overflow: visible; }
+.atlas__moves [data-move=whole] { width: 48px; }
+.atlas__moves [data-move=whole] svg { width: 36px; height: 28px; }
+.atlas__moves path { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.atlas__moves circle { fill: currentColor; transition: transform var(--dur-2), opacity var(--dur-2); }
+.atlas__moves [data-move=back], .atlas__moves [data-move=out] { margin-left: var(--space-2); }
+.atlas__moves a { margin-left: var(--space-3); padding: 2px 7px 3px; background: var(--bg); color: var(--ink); font-size: var(--text-s); font-weight: var(--weight-strong); text-decoration: none; }
+
+.atlas__text label { display: block; font-size: var(--text-s); color: var(--ink-2); margin-bottom: var(--space-1); }
+.atlas__text input, .atlas__text select { width: 100%; padding: var(--space-2) var(--space-3); background: var(--surface); border: var(--border-w) solid var(--line-strong); border-radius: var(--radius-s); }
+.atlas__status { font-size: var(--text-s); color: var(--ink-3); margin: var(--space-1) 0 var(--space-4); min-height: 1.5em; }
+.atlas__page h2 { font-size: var(--text-xl); overflow-wrap: anywhere; }
+.atlas__page h2:focus { outline: none; }
+.atlas__page h3 { font-size: var(--text-m); margin: var(--space-5) 0 var(--space-2); padding-bottom: var(--space-1); border-bottom: var(--border-w) solid var(--line); }
+.atlas__page p { max-width: 62ch; }
+.atlas__path { font-size: var(--text-s); color: var(--ink-3); }
+.atlas__list { list-style: none; margin: 0 0 var(--space-3); padding: 0; }
+.atlas__list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 var(--space-3); padding: var(--space-1) 0; }
+.atlas__list small { font: var(--text-xs)/1.4 var(--font-mono); color: var(--ink-3); margin-left: auto; }
+.atlas__tokens { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); list-style: none; padding: 0; margin: 0; font: var(--text-s)/1.6 var(--font-mono); }
+.atlas__page code { color: var(--accent); }
+
+@media (max-width: 50rem) {
+  body.atlas { height: auto; display: block; }
+  .atlas__head { padding: var(--space-3) var(--space-4); }
+  .atlas__themes .themes { right: var(--space-4); width: calc(100vw - 2 * var(--space-4)); }
+  .atlas__main { display: block; }
+  .atlas__stage { height: 56vh; border-bottom: var(--border-w) solid var(--line); }
+  .atlas__text { overflow: visible; border-right: 0; padding: var(--space-4) var(--space-4) var(--space-7); }
+}

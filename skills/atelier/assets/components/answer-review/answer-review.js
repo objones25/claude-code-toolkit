@@ -1,4 +1,4 @@
-/* answerReview(dl) -> { refresh() }
+/* answerReview(dl) -> { refresh(), destroy() }
    Each .answer-review__row with data-for="<id of a field or fieldset>" shows that field's current answer.
    Its Change link goes to the field, with a way back to the same link. Rows without data-for stay as written.
    Cancelable event "answer-review:change" on the list, detail { field, link }: a host that handles the journey
@@ -24,7 +24,7 @@
     const refresh = () => {
       for (const row of list.querySelectorAll('.answer-review__row[data-for]')) row.querySelector('.answer-review__value').textContent = read(find(row)) || 'Not provided';
     };
-    list.addEventListener('click', (e) => {
+    const onClick = (e) => {
       const link = e.target.closest('.answer-review__change');
       const row = link?.closest('.answer-review__row[data-for]');
       if (!row) return;
@@ -37,15 +37,16 @@
       back.className = 'answer-review__return';
       back.textContent = 'Back to your answers';
       const done = () => { leave(); refresh(); link.focus(); };
-      const enter = (ev) => { if (ev.key === 'Enter' && !ev.target.matches('textarea, button, a')) { ev.preventDefault(); done(); } };
+      const enter = (ev) => { if (ev.key === 'Enter' && !ev.isComposing && !ev.target.matches('textarea, button, a')) { ev.preventDefault(); done(); } };
       leave = () => { back.remove(); field.removeEventListener('keydown', enter); leave = null; };
       back.addEventListener('click', done);
       field.addEventListener('keydown', enter);
       field.after(back);
       (field.matches('fieldset') ? field.querySelector('input:checked') || field.querySelector('input, select, textarea') : field).focus();
-    });
+    };
+    list.addEventListener('click', onClick);
     refresh();
-    return { refresh };
+    return { refresh, destroy() { list.removeEventListener('click', onClick); leave?.(); } };
   }
   window.answerReview = answerReview;
 })();

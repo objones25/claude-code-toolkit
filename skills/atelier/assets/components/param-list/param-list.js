@@ -62,9 +62,10 @@
     root.replaceChildren(top);
 
     function open(hash) {
-      const item = document.getElementById(decodeURIComponent(hash.slice(1)));
+      // compared both ways rather than decoded: decodeURIComponent throws on a stray "%"
+      const item = [...root.querySelectorAll('.param-list__item')].find((li) => hash === `#${li.id}` || hash === `#${encodeURI(li.id)}`);
       for (const old of root.querySelectorAll('[data-current]')) delete old.dataset.current;
-      if (!item || !root.contains(item)) return;
+      if (!item) return;
       for (let e = item.parentElement; e && e !== root; e = e.parentElement) if (e.tagName === 'DETAILS') e.open = true;
       item.dataset.current = '';
       item.focus({ preventScroll: true });

@@ -71,9 +71,15 @@
         return x;
       }
       if (t instanceof HTMLImageElement) {
-        if (!t.naturalWidth || !t.clientWidth) return 0;
-        const x = t.clientWidth / t.naturalWidth, y = t.clientHeight / t.naturalHeight;
-        const fit = getComputedStyle(t).objectFit;
+        const style = getComputedStyle(t);
+        // the picture fills the content box; clientWidth counts the padding too
+        const w = t.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        const h = t.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+        if (!t.naturalWidth || !(w > 0)) return 0;
+        const x = w / t.naturalWidth, y = h / t.naturalHeight;
+        const fit = style.objectFit;
+        if (fit === 'none') return 1;
+        if (fit === 'scale-down') return Math.min(1, x, y);
         if (fit === 'contain') return Math.min(x, y);
         if (fit === 'cover') return Math.max(x, y);
         if (Math.abs(x - y) > x * 0.01) throw new RangeError('scale-bar: the image is stretched unevenly');

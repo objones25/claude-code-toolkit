@@ -30,10 +30,10 @@ export function flattenModules(code, from, root, seen = new Set(), depth = 0) {
 }
 
 // Runs in the browser (serialized into the bundle): turns a page plus the shared files into one srcdoc.
-function compose(data, page, query) {
+export function compose(data, page, query) {
   const at = (ref) => new URL(ref, `http://x/${page}`).pathname.slice(1);
-  const inline = (s) => s.replace(/<\/(script)/gi, '<\\/$1');
-  const style = (path) => `<style>${data.files[path]}</style>`;
+  const inline = (s) => s.replace(/<\/(script|style)/gi, '<\\/$1');
+  const style = (path) => `<style>${inline(data.files[path])}</style>`;
   const script = (code, attrs = '') => `<script${attrs}>${inline(code)}</scr` + 'ipt>';
   // srcdoc resolves #anchors against the parent page without this base, and other links would navigate away
   const guard = "addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(a&&!e.defaultPrevented&&!/^(#|https?:)/.test(a.getAttribute('href')))e.preventDefault();});";
@@ -81,6 +81,7 @@ function shell(data, compose) {
   }), { rootMargin: '600px' });
   window.ATELIER_BUNDLE = {
     manifest: data.manifest,
+    open(page) { if (!data.pages[page]) throw new Error(`no page ${page} in the bundle`); open(page); }, // for the atlas, from inside its frame
     show(frame, piece, t) {
       Object.assign(frame, { _page: piece.demo, _theme: t });
       if (frame._near && frame._shown !== t) { frame._shown = t; load(frame); }
@@ -128,9 +129,21 @@ export function buildBundle(root) {
   const add = (path) => { files[path] ??= read(root, path); };
   [...shared, 'foundations/atelier.js', 'gallery/demo-chrome.js'].forEach(add);
   const pages = {};
-  for (const page of [...manifest.kits.flatMap((k) => k.pieces.map((p) => p.demo)), 'gallery/dialects.html']) {
+  const atlasPage = 'gallery/atlas.html';
+  const extra = ['gallery/dialects.html', ...(existsSync(join(root, atlasPage)) ? [atlasPage] : [])];
+  for (const page of [...manifest.kits.flatMap((k) => k.pieces.map((p) => p.demo)), ...extra]) {
     const dir = posix.dirname(page);
-    const html = read(root, page).replace(/(<script type="module">)([\s\S]*?)(<\/script>)/g, (_, a, code, z) => a + flattenModules(code, page, root) + z);
+    let html = read(root, page)
+      .replace(/(<script type="module">)([\s\S]*?)(<\/script>)/g, (_, a, code, z) => a + flattenModules(code, page, root) + z)
+      // a module loaded by src cannot import from a srcdoc frame either
+      .replace(/<script type="module" src="([^"]+)"><\/script>/g, (_, src) => {
+        const path = posix.join(dir, src);
+        return `<script type="module">${flattenModules(read(root, path), path, root).replace(/<\/(script)/gi, '<\\/$1')}</script>`;
+      });
+    if (page === atlasPage) { // there is no file to fetch, so the data goes in the page
+      const data = JSON.stringify(JSON.parse(read(root, 'gallery/atlas.json'))).replace(/</g, '\\u003c');
+      html = html.replace('<script type="module">', () => `<script>window.ATELIER_ATLAS=${data};</script><script type="module">`);
+    }
     for (const [, ref] of html.matchAll(/<(?:script|link)\b[^>]*?\s(?:src|href)="(?!https:|data:|#)([^"]+)"/g)) add(posix.join(dir, ref));
     pages[page] = html;
   }
@@ -141,14 +154,14 @@ export function buildBundle(root) {
   const body = index.match(/<body>([\s\S]*)<\/body>/)?.[1].replace(/<script\b[^>]*src="gallery\.js"[^>]*><\/script>/, '');
   if (!body) throw new Error('gallery/index.html: no <body>');
   const css = [...shared, 'gallery/gallery.css'].map((p) => read(root, p)).join('\n');
-  const inline = (s) => s.replace(/<\/(script)/gi, '<\\/$1');
+  const inline = (s) => s.replace(/<\/(script|style)/gi, '<\\/$1');
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Atelier library</title>
 <meta name="claude:search" content="A catalogue of reusable web design pieces on a shared set of color and type themes: motion, print textures, backgrounds, charts, instruments, app components, layouts and type. Browse live specimens, switch themes and open any demo full size. Also known as a design system gallery or component library.">
-<style>${css}
+<style>${inline(css)}
 .viewer { width: 96vw; height: 92vh; max-width: none; max-height: none; padding: 0; border: var(--border-w) solid var(--line-strong); border-radius: var(--radius-m); background: var(--bg); color: var(--ink); flex-direction: column; }
 .viewer[open] { display: flex; }
 .viewer header { display: flex; gap: var(--space-3); align-items: center; padding: var(--space-2) var(--space-3); border-bottom: var(--border-w) solid var(--line); }
@@ -172,10 +185,10 @@ const data = JSON.parse(document.getElementById('bundle').textContent);
 }
 
 export function fileBatches(root) {
-  const all = readdirSync(root, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && !f.name.startsWith('.'))
+  const all = readdirSync(root, { recursive: true, withFileTypes: true }).filter((f) => f.isFile())
     .map((f) => join(f.parentPath, f.name)).sort()
     .map((path) => ({ as: path.slice(join(root, '/').length).split('\\').join('/'), path }))
-    .filter((f) => f.as !== 'index.html');
+    .filter((f) => f.as !== 'index.html' && !f.as.split('/').some((part) => part.startsWith('.')));
   const entry = join(root, 'index.html');
   const files = [{ as: 'index.html', path: entry }, ...all]; // a new artifact's first call must carry index.html
   return Array.from({ length: Math.ceil(files.length / BATCH_MAX) }, (_, i) => files.slice(i * BATCH_MAX, (i + 1) * BATCH_MAX));

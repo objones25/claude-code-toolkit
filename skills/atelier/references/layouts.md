@@ -544,7 +544,7 @@ Listen for `submit` after calling `stepForm`. `event.defaultPrevented` is false 
 
 ### Knobs
 
-- `stepForm(form, { rules })`: `rules` is `{ fieldName: (value, form) => message or '' }`, as in `form-check`. Returns `{ destroy() }`.
+- `stepForm(form, { rules })`: `rules` is `{ fieldName: (value, form) => message or '' }`, as in `form-check`; a group's rule gets the chosen value (radios) or an array (checkboxes). Returns `{ destroy() }`.
 - `--step-form-width` (38rem).
 
 ### Where answers live
@@ -555,7 +555,7 @@ In the form's own fields, and the step in the URL hash. Nothing is written to st
 
 Each question's heading is its field's label, and takes focus when the step changes. The document title reads "Step 2 of 5: ...", with "Error: " in front while there is a problem. Errors are `form-check`'s summary at the top of the step, focused, with links to the fields and the same words as beside them. Browser Back and Forward move between steps with answers intact. A "Change" link goes to its question, and Continue returns to the same link. Enter continues from a text field. Without script all questions show on one page with one send button and the browser's own validation. No motion.
 
-Radio and checkbox groups are not covered by `form-check`'s validation; use a `<select>` for a required choice.
+A radio or checkbox group is one question: `<fieldset class="form-check__group" id="size" data-required data-msg-required="Pick a size">` with a `<legend>`, checked as in `form-check`. Its review row uses `data-for="size"`.
 
 ### Source
 

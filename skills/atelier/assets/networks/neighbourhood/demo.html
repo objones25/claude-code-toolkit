@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Neighbourhood · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="../../dataviz/demo.css">
+  <link rel="stylesheet" href="../net.css">
+  <link rel="stylesheet" href="neighbourhood.css">
+</head>
+<body>
+<main class="demo">
+<h1>Neighbourhood</h1>
+<p>One module of a theatre box-office service: what imports it, and what it imports. Every name moves the view there, and Back returns. The import graph is sample data.</p>
+<div class="panel" id="module"></div>
+<h2>Start from the thing everything leans on</h2>
+<p>The logger, in a narrow column such as a side panel.</p>
+<div class="panel" id="side" data-specimen style="max-width: 20rem"></div>
+</main>
+<script src="../graph-core.js"></script>
+<script src="../net-ui.js"></script>
+<script src="../sample-graph.js"></script>
+<script src="neighbourhood.js"></script>
+<script>
+// sample data: a made-up theatre box-office service
+const $ = (id) => document.getElementById(id);
+$('module').append(atelierGraph.neighbourhood(atelierGraphSample, { id: 'services/orders', key: 'module', unit: 'names' }));
+$('side').append(atelierGraph.neighbourhood(atelierGraphSample, { id: 'lib/logger', key: 'side', unit: 'names' }));
+</script>
+</body>
+</html>

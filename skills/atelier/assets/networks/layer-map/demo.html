@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Layer map · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="../../dataviz/demo.css">
+  <link rel="stylesheet" href="../net.css">
+  <link rel="stylesheet" href="layer-map.css">
+</head>
+<body>
+<main class="demo">
+<h1>Layer map</h1>
+<p>All modules of a theatre box-office service, stacked so imports point down. The dashed lines are the ones that cannot. The graph is sample data.</p>
+<div class="panel" id="modules" data-specimen></div>
+<h2>By folder</h2>
+<p>The same graph with each folder folded into one box, which is how to get a larger codebase under the 150-box limit.</p>
+<div class="panel" id="folders"></div>
+</main>
+<script src="../graph-core.js"></script>
+<script src="../net-ui.js"></script>
+<script src="../sample-graph.js"></script>
+<script src="layer-map.js"></script>
+<script>
+// sample data: a made-up theatre box-office service
+const $ = (id) => document.getElementById(id);
+$('modules').append(atelierGraph.layerMap(atelierGraphSample));
+$('folders').append(atelierGraph.layerMap(atelierGraph.collapse(atelierGraphSample), { verbs: { noun: 'folder', link: 'folder link' } }));
+</script>
+</body>
+</html>

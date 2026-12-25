@@ -83,14 +83,24 @@
       });
       this.track.addEventListener('pointerdown', (e) => this.#drag(e));
       if (this.pending) this.data = this.pending;
+      // set before the element was defined, these sit on the instance and hide the accessors
+      for (const name of ['data', 'value']) if (Object.hasOwn(this, name)) { const v = this[name]; delete this[name]; this[name] = v; }
     }
     set data(values) {
       if (!this.thumbs) { this.pending = values; return; }
       if (!values.every(Number.isFinite)) throw new TypeError('range-filter: every value must be a finite number');
       const attr = (name, fallback) => (this.hasAttribute(name) ? Number(this.getAttribute(name)) : fallback);
       const step = attr('step', 1);
-      const min = attr('min', Math.floor(values.reduce((a, b) => Math.min(a, b), Infinity) / step) * step);
-      const max = attr('max', Math.ceil(values.reduce((a, b) => Math.max(a, b), -Infinity) / step) * step);
+      // limits from the data, on the step grid without float dust (35 * 0.01 is not 0.35)
+      const tidy = (x) => Number(x.toFixed(places(step)));
+      // dust in the data itself can leave a tidied limit just inside it: then go one step further
+      const under = (v) => { const at = tidy(Math.floor(v / step) * step); return at > v ? tidy(at - step) : at; };
+      const over = (v) => { const at = tidy(Math.ceil(v / step) * step); return at < v ? tidy(at + step) : at; };
+      let min = attr('min', values.length ? under(values.reduce((a, b) => Math.min(a, b))) : 0);
+      let max = attr('max', values.length ? over(values.reduce((a, b) => Math.max(a, b))) : step);
+      // one distinct value, or none, still needs a range one step wide
+      if (max <= min && !this.hasAttribute('max')) max = tidy(min + step);
+      else if (max <= min && !this.hasAttribute('min')) min = tidy(max - step);
       const n = attr('bins', 24);
       if (![min, max, step].every(Number.isFinite) || !(max > min) || !(step > 0) || !Number.isInteger(n) || n < 1 || n > 200) throw new RangeError(`range-filter: bad range min=${min} max=${max} step=${step} bins=${n}`);
       const out = values.find((v) => v < min || v > max);

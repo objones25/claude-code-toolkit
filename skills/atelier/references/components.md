@@ -136,7 +136,7 @@ Copy `action-bar.css`, `action-bar.js`, `data-table.css` and `data-table.js`.
 </script>
 ```
 
-`data-table` has no method to clear its selection, so `onClear` drops the picked rows and puts them back, which also resets the sort. Any list works: call `update(keys)` when its selection changes and empty it in `onClear`.
+Any list works: call `update(keys)` when its selection changes and empty it in `onClear`.
 
 ### Knobs
 
@@ -217,7 +217,7 @@ End the page with one submit button that says what it does ("Send booking reques
 ### Knobs
 
 - `--answer-review-key` (11rem): width of the question column. Under 28rem of list width the row stacks.
-- `answerReview(list)` returns `{ refresh() }`; call it if fields change from code.
+- `answerReview(list)` returns `{ refresh(), destroy() }`; call `refresh()` if fields change from code, and `destroy()` before starting it on the same list again.
 - Event `answer-review:change` (bubbles, cancelable), detail `{ field, link }`. Call `preventDefault()` to run the journey yourself, as `step-form` does.
 
 Shown values: the option text of a `<select>`, the labels of ticked boxes, "Yes" or "No" for a single checkbox, a date written out in the page's `lang`, file names, "Entered" for a password, and "Not provided" when empty. A `data-for` that matches nothing throws. A row without `data-for` stays as written.
@@ -1281,7 +1281,7 @@ The countdown is the client's copy of the server's session. If the extend call f
 
 ### Accessibility and motion
 
-A native `<dialog>` opened with `showModal()`, so focus is held inside, lands on "Stay signed in" and returns where it was. The button and Escape both mean stay, with no limit on how often. The time is written and announced in whole minutes, then every 20 seconds in the last minute, through a polite live region; the opening dialog is read once and the region stays empty then. The deadline is a timestamp, rechecked when the tab becomes visible, so a sleeping tab cannot drift. The browser Back button is not intercepted. No motion.
+A native `<dialog>` opened with `showModal()`, so focus is held inside, lands on "Stay signed in" and returns where it was. The button and Escape both mean stay, with no limit on how often. The time is written and announced in whole minutes, then every 20 seconds in the last minute (a first reading between those marks, or on returning to the tab, gives the exact minutes and seconds), through a polite live region; the opening dialog is read once and the region stays empty then. The deadline is a timestamp, rechecked when the tab becomes visible, so a sleeping tab cannot drift. The browser Back button is not intercepted. No motion.
 
 ### Source
 
@@ -1351,7 +1351,7 @@ Load both scripts after the markup, `scrub-number.js` first. Each row holds one 
 
 ### Knobs
 
-- `values`: `{ name: value }`, numbers and booleans typed. Setting it is partial, fires no events, and throws on an unknown name or option.
+- `values`: `{ name: value }`, numbers and booleans typed, `null` for an empty number field. Setting it is partial, fires no events, and throws on an unknown name or option.
 - A row's default is the value it had when the panel started.
 - CSS: `--tune-panel-label-width` (40%), `--tune-panel-row-gap` (vertical padding of a row), plus the `scrub-number` knobs.
 

@@ -11,7 +11,7 @@
     if (text !== undefined) node.textContent = text;
     return node;
   };
-  const read = (c) => (c.type === 'checkbox' ? c.checked : c.type === 'number' || c.type === 'range' ? Number(c.value) : c.value);
+  const read = (c) => (c.type === 'checkbox' ? c.checked : c.type === 'number' || c.type === 'range' ? (c.value === '' ? null : Number(c.value)) : c.value);
   const write = (c, v) => { if (c.type === 'checkbox') c.checked = v; else c.value = v; };
   const show = (c) => (c.localName === 'scrub-number' ? c.textContent : c.type === 'checkbox' ? (c.checked ? 'on' : 'off') : c.options ? c.selectedOptions[0].text : c.value);
 

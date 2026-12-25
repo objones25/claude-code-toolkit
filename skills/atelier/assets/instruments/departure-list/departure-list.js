@@ -45,6 +45,9 @@
       this.none = Object.assign(document.createElement('p'), { className: 'departure-list__none', textContent: 'No more departures listed', hidden: true });
       this.append(this.none);
       this.twin = instrument.twin(this, 4000);
+      // the twin speaks at most every 4 s: rows that changed in between are read together, then forgotten
+      this.pending = [];
+      new MutationObserver(() => { if (this.twin.node.textContent) this.pending = []; }).observe(this.twin.node, { childList: true });
       this.watch = () => {
         clearInterval(this.timer);
         if (document.visibilityState === 'hidden') return;
@@ -88,6 +91,8 @@
     }
 
     update(id, { delay_min, platform, status } = {}) {
+      // an inline script may get here before DOMContentLoaded has built the list
+      if (!this.table) this.build();
       const row = [...this.table.tBodies[0].rows].find((r) => r.dataset.id === String(id));
       if (!row) throw new RangeError(`departure-list: no departure "${id}"`);
       if (delay_min !== undefined && delay_min !== null && !Number.isInteger(delay_min)) throw new RangeError(`departure-list: delay_min must be a whole number or null, got "${delay_min}"`);
@@ -101,11 +106,8 @@
       if (delay_min !== undefined) parts.push(delay === null ? 'no live data' : delay ? `expected ${shown}` : 'on time');
       if (platform !== undefined) parts.push(`platform ${platform}`);
       if (status !== undefined) parts.push(status);
-      this.pending = [...(this.pending ?? []), parts.join(', ')].slice(-5);
+      this.pending = [...this.pending, parts.join(', ')].slice(-5);
       this.twin.say(this.pending.join('. '));
-      // the twin speaks at most every 4 s; rows that changed in between are read together
-      clearTimeout(this.flush);
-      this.flush = setTimeout(() => { this.pending = []; }, 4100);
       this.tick();
     }
   }

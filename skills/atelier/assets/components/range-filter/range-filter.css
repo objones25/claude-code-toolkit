@@ -5,7 +5,7 @@ range-filter { display: block; position: relative; min-width: 0; color: var(--in
 .range-filter__ends { color: var(--ink-2); }
 .range-filter__readout { color: var(--ink); }
 /* the side margin is half a thumb, so a thumb at either end stays inside */
-.range-filter__plot, .range-filter__track { margin-inline: 0.75rem; position: relative; }
+.range-filter__plot, .range-filter__track { margin-inline: 0.75rem; position: relative; direction: ltr; }  /* one left-to-right scale for bars and thumbs */
 .range-filter__plot { height: var(--range-filter-height, 4rem); margin-top: var(--space-3); }
 .range-filter__bars { position: absolute; inset: 0; display: flex; align-items: flex-end; }
 .range-filter__bar { flex: 1; box-sizing: border-box; min-height: 2px; border-inline-end: 1px solid var(--surface); }

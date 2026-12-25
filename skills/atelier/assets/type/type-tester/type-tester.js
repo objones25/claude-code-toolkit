@@ -108,7 +108,7 @@
       this.face.addEventListener('change', () => this.sync());
 
       // a narrow host starts smaller, so a headline does not arrive as one word a line
-      this.slider('size', 'Size', 12, 160, 1, Math.min(Number(this.getAttribute('size') ?? 56), Math.max(24, Math.round(this.clientWidth / 7))), (v) => `${v} px`);
+      this.slider('size', 'Size', 12, 160, 1, Math.min(Number(this.getAttribute('size') ?? 56), this.clientWidth > 0 ? Math.max(24, Math.round(this.clientWidth / 7)) : Infinity), (v) => `${v} px`);
       this.slider('leading', 'Leading', 0.8, 2, 0.05, 1.15, (v) => v.toFixed(2));
       this.slider('tracking', 'Tracking', -0.08, 0.2, 0.005, 0, (v) => `${v.toFixed(3)} em`);
       this.variable = el('div', 'group', null, this.controls);

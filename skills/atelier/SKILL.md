@@ -1,6 +1,6 @@
 ---
 name: atelier
-description: Drop-in design library for HTML/CSS/JS pages, dashboards and apps. It has twelve themes on one token contract, a theme forge that passes WCAG contrast, and dozens of pieces covering motion, print materials (grain, riso, halftone, dither, CRT), generative canvas backgrounds, small SVG charts, live-state instruments (split-flap, dials, seven-segment, strip chart, receipt log) app components (command palette, toasts, data table, log tail, diff, anchored menus), page layouts (app shell, ops grid, long-read, docs, wall board) and type (specimens, fitted headlines, editorial details, aligned numerals). Use when a page or dashboard needs a color theme or palette, animations, effects, textures, a background, charts or components; when it looks generic or AI-made; or when the user names a piece or theme from this library or asks to see it.
+description: Drop-in design library for HTML/CSS/JS pages, dashboards and apps. It has twelve themes on one token contract, a theme forge that passes WCAG contrast, and dozens of pieces covering motion, print materials (grain, riso, halftone, dither, CRT), generative canvas backgrounds, small SVG charts, live-state instruments (split-flap, dials, seven-segment, strip chart, receipt log) app components (command palette, toasts, data table, log tail, diff, anchored menus), page layouts (app shell, ops grid, long-read, docs, wall board) and type (specimens, fitted headlines, editorial details, aligned numerals) and views of linked data (neighbourhoods, paths, dependency trees, layer maps, matrices). Use when a page or dashboard needs a color theme or palette, animations, effects, textures, a background, charts or components; when it looks generic or AI-made; or when the user names a piece or theme from this library or asks to see it.
 ---
 
 # Atelier
@@ -38,7 +38,7 @@ Why each step:
 - Step 1: tokens use zero specificity, so load order doesn't matter, and each themed element paints its own ground, ink and text face. Themes nest.
 - Step 2: mapped brand colors are where contrast fails. The toolkit's `theme_contrast` hook also runs it after every edit to a theme file and reports failing pairs.
 - Step 3: without the link, text falls back to Georgia or the system font, and the theme loses its character.
-- Step 5: JS pieces that read colors also need `assets/foundations/atelier.js`, loaded first as a classic `<script>`. Some kits share a core file (`assets/dataviz/viz-core.*`, `assets/fields/field-base.js`, `assets/instruments/instrument.js`). Snippets are defaults: keep their structure and class names, change the content.
+- Step 5: JS pieces that read colors also need `assets/foundations/atelier.js`, loaded first as a classic `<script>`. Some kits share a core file (`assets/dataviz/viz-core.*`, `assets/fields/field-base.js`, `assets/instruments/instrument.js`, `assets/networks/graph-core.js` with `net-ui.js`). Snippets are defaults: keep their structure and class names, change the content.
 - `assets/foundations/base.css` is optional. It adds headings, links, focus rings, and each theme's structure (`--backdrop` grids and scanlines, `--heading-rule`). Panels you build use `border: var(--frame)`, so swiss and kinari drop their boxes while eink and brutalist draw hard ones.
 
 ## Themes
@@ -74,12 +74,13 @@ Load only the reference for the kit you need. Each has the snippet, knobs, acces
 | Components | [references/components.md](references/components.md) | action-bar, anchor-menu, answer-review, cite-box, code-block, command-palette, compare-ab, compare-table, compare-wipe, data-table, date-phrase, diff-view, file-drop, file-tree, filter-bar, form-check, ghost-tile, history-chain, key-hint, link-peek, log-tail, nav-rail, paint-grid, param-list, range-filter, report-table, scrub-number, shortcut-sheet, status-tag, task-list, timeout-warning, toast-stack, tune-panel, undo-action, undo-history, view-switch |
 | Layouts | [references/layouts.md](references/layouts.md) | app-shell, changelog, docs-page, line-diagram, long-read, ops-grid, record, settings-page, status-page, step-figure, step-form, wall-board |
 | Type | [references/type.md](references/type.md) | data-numerals, editorial, figure-words, fit-headline, footnote-pop, kinetic-line, live-weight, type-specimen, type-tester |
+| Networks | [references/networks.md](references/networks.md) | adjacency-matrix, dependency-tree, layer-map, neighbourhood, path-finder |
 
 For charts, the `dataviz` skill decides the form, and atelier's dataviz pieces draw it in the theme.
 
 ## Show the library
 
-When the user wants to see the designs, show them running. Run these from this skill's folder.
+When the user wants to see the designs, show them running. Run these from this skill's folder. The gallery header links to the atlas, a map of which pieces depend on which and what each token reaches.
 
 **Local server**, to look and iterate on this machine:
 

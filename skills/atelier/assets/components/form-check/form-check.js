@@ -15,6 +15,14 @@
     return node;
   };
 
+  /* the message for one radio or checkbox group, '' when it is fine; step-form asks with the same rules */
+  function groupMessage(control, rule, form) {
+    const inputs = [...control.querySelectorAll('input[type="radio"], input[type="checkbox"]')];
+    const chosen = inputs.filter((i) => i.checked).map((i) => i.value);
+    if (!chosen.length && (control.hasAttribute('data-required') || inputs.some((i) => i.required))) return control.dataset.msgRequired || 'Choose an option';
+    return rule?.(inputs[0].type === 'radio' ? (chosen[0] ?? '') : chosen, form) || '';
+  }
+
   function formCheck(form, { rules = {}, onSubmit, summaryLabels = true, errorTitle = false }) {
     if (typeof onSubmit !== 'function') throw new TypeError('formCheck: onSubmit is required');
     form.noValidate = true;
@@ -31,7 +39,7 @@
       (group ? control : control.closest('.form-check__field')).append(error);
       const hint = control.getAttribute('aria-describedby');
       control.setAttribute('aria-describedby', hint ? `${hint} ${error.id}` : error.id);
-      return { control, group, inputs, name, label, error, edited: false, server: '' };
+      return { control, group, inputs, name, label, error, hint, edited: false, server: '' };
     });
     for (const name of Object.keys(rules)) {
       if (!fields.some((f) => f.name === name)) throw new Error(`formCheck: rule for unknown field "${name}"`);
@@ -46,13 +54,8 @@
     const holdFocus = (e) => e.preventDefault();
     button?.addEventListener('mousedown', holdFocus);
 
-    function groupMessage({ control, inputs, name, server }) {
-      const chosen = inputs.filter((i) => i.checked).map((i) => i.value);
-      if (!chosen.length && (control.hasAttribute('data-required') || inputs.some((i) => i.required))) return control.dataset.msgRequired || 'Choose an option';
-      return rules[name]?.(inputs[0].type === 'radio' ? (chosen[0] ?? '') : chosen, form) || server;
-    }
     function message(field) {
-      if (field.group) return groupMessage(field);
+      if (field.group) return groupMessage(field.control, rules[field.name], form) || field.server;
       const { control, name, server } = field;
       control.setCustomValidity('');
       const v = control.validity;
@@ -157,11 +160,18 @@
         form.removeEventListener('focusout', onLeave);
         form.removeEventListener('submit', submit);
         button?.removeEventListener('mousedown', holdFocus);
-        fields.forEach((f) => f.error.remove());
+        for (const f of fields) {
+          show(f, '');
+          f.control.setCustomValidity?.('');
+          if (f.hint === null) f.control.removeAttribute('aria-describedby');
+          else f.control.setAttribute('aria-describedby', f.hint);
+          f.error.remove();
+        }
         summary.remove();
         mark(false);
       },
     };
   }
+  formCheck.groupMessage = groupMessage;
   window.formCheck = formCheck;
 })();

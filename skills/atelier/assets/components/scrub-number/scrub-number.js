@@ -15,8 +15,8 @@
       if (steps) return api.snap(value + steps * r.step, r);
       return key === 'Home' ? api.snap(r.min, r) : key === 'End' ? api.snap(r.max, r) : null;
     },
-    text(x, { step, prefix = '', unit = '' }) {
-      const digits = places(step);
+    text(x, { step, min, prefix = '', unit = '' }) {
+      const digits = Math.max(places(step), places(min)); // as many as snap() keeps
       const n = new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(x);
       return `${prefix}${n}${unit === '%' || !unit ? unit : ` ${unit}`}`;
     },
@@ -74,9 +74,12 @@
       // the widest value reserves the room, so the sentence does not reflow while scrubbing
       this.style.minWidth = `${Math.max(this.#text(this.range.min).length, this.#text(this.range.max).length)}ch`;
       this.#paint();
+      // a script in <head> runs this before the authored text is parsed, which then lands after ours
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => this.#paint(), { once: true });
       this.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') { e.preventDefault(); return this.#type(); }
         if (e.key === 'Escape' && this.cancelDrag) { e.preventDefault(); e.stopPropagation(); return this.cancelDrag(); }
+        if (e.altKey || e.ctrlKey || e.metaKey) return; // browser and OS shortcuts
         if (e.key === 'Backspace') { e.preventDefault(); return this.#commit(api.snap(num('value'), this.range)); }
         const to = api.key(this.current, e.key, this.range);
         if (to === null) return;
@@ -115,7 +118,7 @@
     get value() { return this.current; }
     set value(x) { this.current = api.snap(Number(x), this.range); this.#paint(); }
 
-    #text(x) { return api.text(x, { step: this.range.step, prefix: this.getAttribute('prefix') ?? '', unit: this.getAttribute('unit') ?? '' }); }
+    #text(x) { return api.text(x, { ...this.range, prefix: this.getAttribute('prefix') ?? '', unit: this.getAttribute('unit') ?? '' }); }
     #paint() {
       this.textContent = this.#text(this.current);
       this.setAttribute('aria-valuenow', this.current);
@@ -142,8 +145,10 @@
       let done = false;
       const close = (save, refocus) => {
         if (done) return;
-        const typed = Number(input.value.replace(/,/g, '').trim());
-        const ok = input.value.trim() !== '' && Number.isFinite(typed);
+        const raw = input.value.trim();
+        // commas only as thousands separators: "2,5" is not 25
+        const typed = Number(/^-?\d{1,3}(,\d{3})+(\.\d*)?$/.test(raw) ? raw.replace(/,/g, '') : raw);
+        const ok = raw !== '' && Number.isFinite(typed);
         // Enter on something that is not a number stays in the box and says so
         if (save && !ok && refocus) return input.setAttribute('aria-invalid', 'true');
         done = true;

@@ -32,9 +32,12 @@
     return [1, 2, 5, 10].find((m) => m * unit >= x * (1 - 1e-9)) * unit;
   };
   /* formatter: unit goes after the number; pass `format` to override everything */
-  v.formatter = ({ format, unit = '', digits = 2 } = {}) => {
-    const nf = new Intl.NumberFormat('en-US', { maximumFractionDigits: digits });
-    return format || ((x) => (x === null ? 'no data' : `${nf.format(x)}${unit === '%' || !unit ? unit : ` ${unit}`}`));
+  v.formatter = ({ format, unit = '', digits } = {}) => {
+    const nf = new Intl.NumberFormat('en-US', { maximumFractionDigits: digits ?? 2 });
+    // unless digits are asked for, small values keep two significant digits so 0.004 does not print as 0
+    const small = digits === undefined ? new Intl.NumberFormat('en-US', { maximumSignificantDigits: 2 }) : nf;
+    const number = (x) => (Math.abs(x) < 1e-12 ? nf.format(0) : (Math.abs(x) < 1 ? small : nf).format(x)); // 1e-12: float noise
+    return format || ((x) => (x === null ? 'no data' : `${number(x)}${unit === '%' || !unit ? unit : ` ${unit}`}`));
   };
 
   /* the size of a change; between two percentages it is points, not percent */
@@ -201,8 +204,10 @@
         const to = { ArrowLeft: index - 1, ArrowRight: index + 1, PageDown: index - 10, PageUp: index + 10, Home: 0, End: count - 1 }[e.key];
         if (to !== undefined) { e.preventDefault(); return move(to, plot); }
         const step = { ArrowUp: -1, ArrowDown: 1 }[e.key];
-        if (step === undefined || plots.length === 1) return;
+        if (step === undefined) return;
         e.preventDefault();
+        // with no other plot to reach, up raises the value, as on any slider
+        if (plots.length === 1) return move(index - step, plot);
         // screen order, which a sort may have changed
         const order = [...plots].sort((a, b) => (a.node.compareDocumentPosition(b.node) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
         order[order.indexOf(plot) + step]?.node.focus();

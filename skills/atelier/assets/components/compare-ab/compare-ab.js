@@ -78,6 +78,8 @@
       const next = { ...this.get(side), ...values };
       const fields = this.#fields();
       for (const name of Object.keys(values)) if (!fields.has(name)) throw new RangeError(`compare-ab: no field "${name}"`);
+      // fields read back as strings, so 250 must be stored as "250"; checkboxes stay booleans
+      for (const [name, v] of Object.entries(values)) if (typeof v === 'number' && fields.get(name)[0].type !== 'checkbox') next[name] = String(v);
       if (side === this.side) this.#write(next); else this.saved = next;
       this.#render();
     }
@@ -97,7 +99,9 @@
     }
     reset() {
       const before = this.#read();
+      const passwords = [...this.form.elements].filter((c) => c.type === 'password').map((c) => [c, c.value]);
       this.form.reset();
+      for (const [c, value] of passwords) c.value = value;
       this.#notify(Object.keys(before).filter((name) => !same(before[name], this.#read()[name])));
       this.#render(`${LETTER[this.side]} reset to default.`);
     }

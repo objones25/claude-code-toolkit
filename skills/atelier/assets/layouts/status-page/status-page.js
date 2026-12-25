@@ -58,11 +58,16 @@
         if (tag.dataset.state === next) return;
         tag.dataset.state = next;
         tag.textContent = STATES[next][0];
+        const had = root.contains(document.activeElement) && document.activeElement;
         // the reason and end time described the old state
         if (next === 'ok') for (const old of li.querySelectorAll('.status-page__until, .status-page__reason')) old.remove();
-        const had = li.contains(document.activeElement) && document.activeElement;
         arrange();
-        if (had) had.focus();
+        // moving a node drops its focus; if it is gone or folded away, the fold (or the banner) takes it
+        if (had) for (const target of [had, summary, banner]) {
+          if (target === banner) banner.tabIndex = -1;
+          target.focus();
+          if (document.activeElement === target) break;
+        }
         status.textContent = `${name(li)}: ${STATES[next][0]}`;
       },
     };

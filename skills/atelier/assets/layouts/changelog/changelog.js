@@ -37,14 +37,18 @@
     list.before(bar, count);
     apply(null);
     // a link to a filtered-out release clears the filter so the link still works
-    const reveal = () => {
-      const target = entries.find((e) => location.hash && `#${e.id}` === location.hash);
+    const reveal = (hash = location.hash) => {
+      const target = entries.find((e) => hash && `#${e.id}` === hash);
       if (!target?.hidden) return;
       apply(null);
       target.scrollIntoView({ behavior: 'instant' });
     };
-    addEventListener('hashchange', reveal);
-    return { destroy() { removeEventListener('hashchange', reveal); apply(null); bar.remove(); count.remove(); } };
+    // a link to the hash already in the address bar fires no hashchange, so clicks are watched too
+    const onHash = () => reveal();
+    const onClick = (e) => { const a = e.target.closest?.('a[href^="#"]'); if (a) reveal(a.hash); };
+    addEventListener('hashchange', onHash);
+    document.addEventListener('click', onClick);
+    return { destroy() { removeEventListener('hashchange', onHash); document.removeEventListener('click', onClick); apply(null); bar.remove(); count.remove(); } };
   };
   changelog.visible = (tags, tag) => tags.map((t) => tag === null || t.includes(tag));
   changelog.summary = (tags, tag) => {

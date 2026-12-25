@@ -17,7 +17,9 @@
     root.setAttribute('role', 'tree');
     const items = [...root.querySelectorAll('li')];
     if (!items.length) throw new TypeError('file-tree: the list is empty');
-    const depth = (li) => { let n = 1; for (let p = li.parentElement.closest('li'); p; p = p.parentElement.closest('li')) n++; return n; };
+    // the tree may itself sit in an <li>, which is not one of its folders
+    const parent = (li) => { const p = li.parentElement.closest('li'); return root.contains(p) ? p : null; };
+    const depth = (li) => { let n = 1; for (let p = parent(li); p; p = parent(p)) n++; return n; };
     for (const li of items) {
       const list = li.querySelector(':scope > ul');
       const nodes = [...li.childNodes].filter((n) => n !== list);
@@ -60,7 +62,6 @@
 
     const row = (li) => li.querySelector(':scope > .file-tree__row');
     const name = (li) => row(li).querySelector('.file-tree__name').textContent;
-    const parent = (li) => li.parentElement.closest('li');
     const visible = () => items.filter((li) => {
       for (let p = parent(li); p; p = parent(p)) if (row(p).getAttribute('aria-expanded') !== 'true') return false;
       return true;

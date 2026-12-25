@@ -6,8 +6,11 @@
   const v = g.atelierViz;
   const DAY = 864e5;
   const time = (value, name) => {
-    const t = /^\d{4}-\d\d-\d\d/.test(value) ? Date.parse(value) : NaN;
-    if (Number.isNaN(t)) throw new TypeError(`quota-meter: ${name} must be an ISO date, got "${value}"`);
+    // a time without a zone would be read as local; the calendar check stops 30 February rolling into March
+    const day = /^(\d{4}-\d\d-\d\d)(T\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d))?$/.exec(value)?.[1];
+    const midnight = Date.parse(day);
+    const t = !Number.isNaN(midnight) && new Date(midnight).toISOString().startsWith(day) ? Date.parse(value) : NaN;
+    if (Number.isNaN(t)) throw new TypeError(`quota-meter: ${name} must be a date (YYYY-MM-DD), or a date and time ending in Z or an offset, got "${value}"`);
     return t;
   };
 

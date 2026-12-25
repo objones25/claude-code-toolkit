@@ -9,14 +9,21 @@
     const review = steps.length - 1;
     const send = form.querySelector('.step-form__send');
     if (steps.some((s) => !s.id) || !('review' in (steps[review]?.dataset ?? {})) || !send) throw new Error('stepForm: every step needs an id, the last one data-review, and the form a .step-form__send');
-    const controls = (i) => [...steps[i].querySelectorAll('.form-check__control')];
-    const names = steps.flatMap((s, i) => controls(i).map((c) => c.name));
+    const controls = (i) => [...steps[i].querySelectorAll('.form-check__control, .form-check__group')];
+    const isGroup = (c) => c.classList.contains('form-check__group');
+    const nameOf = (c) => (isGroup(c) ? c.querySelector('input[type="radio"], input[type="checkbox"]')?.name : c.name);
+    const names = steps.flatMap((s, i) => controls(i).map(nameOf));
     for (const name of Object.keys(rules)) if (!names.includes(name)) throw new Error(`stepForm: rule for unknown field "${name}"`);
 
     // A GET form puts its answers in the URL, so read them back from there.
-    if (form.method === 'get') for (const [name, value] of new URLSearchParams(location.search)) {
-      const field = form.elements.namedItem(name);
-      if (field && field.type !== 'file') field.value = value;
+    if (form.method === 'get') {
+      const query = new URLSearchParams(location.search);
+      for (const field of form.elements) {
+        if (!query.has(field.name) || field.type === 'file') continue;
+        // a box's value is what it sends, not whether it is ticked
+        if (field.type === 'checkbox' || field.type === 'radio') field.checked = query.getAll(field.name).includes(field.value);
+        else field.value = query.get(field.name);
+      }
     }
 
     const base = document.title;
@@ -33,7 +40,7 @@
       next.textContent = 'Continue';
       section.append(next);
       added.push(next);
-      const own = controls(i).filter((c) => rules[c.name]).map((c) => [c.name, (value) => rules[c.name](value, form)]);
+      const own = controls(i).map(nameOf).filter((name) => rules[name]).map((name) => [name, (value) => rules[name](value, form)]);
       // each message stands alone in the summary, and the tab title says there is something to fix
       return formCheck(section, { rules: Object.fromEntries(own), onSubmit() {}, summaryLabels: false, errorTitle: true });
     });
@@ -46,6 +53,7 @@
     let changed = null;
 
     const valid = (i) => controls(i).every((c) => {
+      if (isGroup(c)) return !formCheck.groupMessage(c, rules[nameOf(c)], form);
       c.setCustomValidity(rules[c.name]?.(c.value, form) || '');
       return c.validity.valid;
     });
@@ -98,7 +106,8 @@
       if (i < 0) throw new Error(`stepForm: "${e.detail.field.id}" is not in any step`);
       changed = e.detail.link;
       go(i, true);
-      e.detail.field.focus();
+      const { field } = e.detail;
+      (field.matches('fieldset') ? field.querySelector('input:checked') || field.querySelector('input') : field).focus();
     };
     const onPop = (e) => {
       const at = location.hash ? indexOfHash() : 0;
@@ -124,6 +133,7 @@
         form.removeEventListener('answer-review:change', onChange);
         removeEventListener('popstate', onPop);
         checkers.forEach((c) => c.destroy());
+        answers.destroy();
         added.forEach((n) => n.remove());
         steps.forEach((s, i) => { s.hidden = i === review; });
         send.hidden = false;

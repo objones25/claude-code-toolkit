@@ -2,20 +2,20 @@
    The line is li::before (from this stop to the next), the dot li::after. Every shape is drawn with borders,
    so forced colours keep it. Vertical; --across turns it horizontal when its box is 44rem or wider. */
 .line-diagram { --_dot: var(--line-diagram-dot, 1rem); --_color: var(--line-diagram-color, var(--accent)); list-style: none; margin: 0; padding: 0; color: var(--ink); font: var(--weight-body) var(--text-m)/1.4 var(--font-body); }
-.line-diagram > li { position: relative; min-width: 0; padding: 0 0 var(--space-5) calc(var(--_dot) + var(--space-5)); overflow-wrap: anywhere; box-sizing: border-box; }
+.line-diagram > li { position: relative; min-width: 0; padding: 0 0 var(--space-5); padding-inline-start: calc(var(--_dot) + var(--space-5)); overflow-wrap: anywhere; box-sizing: border-box; }
 .line-diagram > li:last-child { padding-bottom: 0; }
-.line-diagram > li::before { content: ""; position: absolute; left: calc(var(--_dot) / 2 - 1px); top: calc(0.7em - 0.1em); bottom: -0.6em; border-left: 2px solid var(--line-strong); }
+.line-diagram > li::before { content: ""; position: absolute; inset-inline-start: calc(var(--_dot) / 2 - 1px); top: calc(0.7em - 0.1em); bottom: -0.6em; border-inline-start: 2px solid var(--line-strong); }
 .line-diagram > li:last-child::before { display: none; }
-.line-diagram > li:is([data-state="done"], :is([data-state="skipped"], [data-state="closed"]):has(~ [data-state="current"]))::before { left: calc(var(--_dot) / 2 - 3px); border-left: 6px solid var(--_color); }
-.line-diagram > li::after { content: ""; position: absolute; box-sizing: border-box; left: 0; top: calc(0.7em - var(--_dot) / 2); width: var(--_dot); height: var(--_dot); border-radius: 50%; border: 2px solid var(--ink-2); background: var(--bg); }
+.line-diagram > li:is([data-state="done"], :is([data-state="skipped"], [data-state="closed"]):has(~ [data-state="current"]))::before { inset-inline-start: calc(var(--_dot) / 2 - 3px); border-inline-start: 6px solid var(--_color); }
+.line-diagram > li::after { content: ""; position: absolute; box-sizing: border-box; inset-inline-start: 0; top: calc(0.7em - var(--_dot) / 2); width: var(--_dot); height: var(--_dot); border-radius: 50%; border: 2px solid var(--ink-2); background: var(--bg); }
 /* done: a filled disc (a border as thick as the radius) */
 .line-diagram > li[data-state="done"]::after { border: calc(var(--_dot) / 2) solid var(--_color); }
 /* you are here: a larger double ring */
-.line-diagram > li[data-state="current"]::after { --_big: calc(var(--_dot) * 1.5); width: var(--_big); height: var(--_big); left: calc(var(--_dot) * -0.25); top: calc(0.7em - var(--_big) / 2); border: 6px double var(--ink); }
+.line-diagram > li[data-state="current"]::after { --_big: calc(var(--_dot) * 1.5); width: var(--_big); height: var(--_big); inset-inline-start: calc(var(--_dot) * -0.25); top: calc(0.7em - var(--_big) / 2); border: 6px double var(--ink); }
 /* skipped: a broken ring */
 .line-diagram > li[data-state="skipped"]::after { border: 2px dashed var(--ink-2); }
 /* closed: a bar across the line */
-.line-diagram > li[data-state="closed"]::after { width: calc(var(--_dot) * 1.4); height: 7px; left: calc(var(--_dot) * -0.2); top: calc(0.7em - 3.5px); border-radius: 0; border: 0; border-top: 7px solid var(--bad); }
+.line-diagram > li[data-state="closed"]::after { width: calc(var(--_dot) * 1.4); height: 7px; inset-inline-start: calc(var(--_dot) * -0.2); top: calc(0.7em - 3.5px); border-radius: 0; border: 0; border-top: 7px solid var(--bad); }
 .line-diagram__name { display: block; }
 .line-diagram__name a { color: inherit; text-underline-offset: 0.18em; }
 .line-diagram__name a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -27,11 +27,11 @@
 .line-diagram-box { container: line-diagram / inline-size; }
 @container line-diagram (min-width: 44rem) {
   .line-diagram--across { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
-  .line-diagram--across > li { padding: calc(var(--_dot) + var(--space-4)) var(--space-3) 0 0; }
-  .line-diagram--across > li::before { left: 0.5em; right: -0.5em; width: auto; top: calc(var(--_dot) / 2 - 1px); bottom: auto; border: 0; border-top: 2px solid var(--line-strong); }
-  .line-diagram--across > li:is([data-state="done"], :is([data-state="skipped"], [data-state="closed"]):has(~ [data-state="current"]))::before { left: 0.5em; top: calc(var(--_dot) / 2 - 3px); border: 0; border-top: 6px solid var(--_color); }
+  .line-diagram--across > li { padding: calc(var(--_dot) + var(--space-4)) 0 0; padding-inline-end: var(--space-3); }
+  .line-diagram--across > li::before { inset-inline: 0.5em -0.5em; width: auto; top: calc(var(--_dot) / 2 - 1px); bottom: auto; border: 0; border-top: 2px solid var(--line-strong); }
+  .line-diagram--across > li:is([data-state="done"], :is([data-state="skipped"], [data-state="closed"]):has(~ [data-state="current"]))::before { inset-inline-start: 0.5em; top: calc(var(--_dot) / 2 - 3px); border: 0; border-top: 6px solid var(--_color); }
   .line-diagram--across > li::after { top: 0; }
   .line-diagram--across > li[data-state="current"]::after { top: calc(var(--_dot) * -0.25); }
   /* the bar stands upright when the line runs across */
-  .line-diagram--across > li[data-state="closed"]::after { width: 7px; height: calc(var(--_dot) * 1.4); left: calc(var(--_dot) / 2 - 3.5px); top: calc(var(--_dot) * -0.2); }
+  .line-diagram--across > li[data-state="closed"]::after { width: 7px; height: calc(var(--_dot) * 1.4); inset-inline-start: calc(var(--_dot) / 2 - 3.5px); top: calc(var(--_dot) * -0.2); }
 }

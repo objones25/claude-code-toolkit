@@ -18,6 +18,7 @@
     const plans = heads.slice(1);
     const rows = [...table.tBodies].flatMap((b) => [...b.rows]);
     const groups = rows.filter((r) => r.cells.length === 1);
+    const spans = groups.map((r) => r.cells[0].colSpan);
     const features = rows.filter((r) => r.cells.length > 1);
     for (const r of features) {
       if (r.cells.length !== heads.length) throw new TypeError(`compare-table: row "${r.cells[0].textContent}" has ${r.cells.length} cells, expected ${heads.length}`);
@@ -29,7 +30,7 @@
       heads[marked].setAttribute('aria-current', 'true');
       for (const r of features) r.cells[marked].dataset.highlight = '';
     }
-    const planName = (th) => (th.dataset.name || th.childNodes[0].textContent).trim();
+    const planName = (th) => th.dataset.name || [...th.childNodes].map((n) => n.textContent.trim()).find(Boolean);
 
     const bar = el('div', 'compare-table__bar');
     const only = el('label', 'compare-table__only');
@@ -89,7 +90,19 @@
     observer.observe(root);
     narrow = plans.length > 2 && root.clientWidth < NARROW_PX;
     paint();
-    return { destroy() { observer.disconnect(); } };
+    function destroy() {
+      observer.disconnect();
+      bar.remove();
+      status.remove();
+      for (const node of [...table.tBodies, ...rows, ...rows.flatMap((r) => [...r.cells]), ...heads]) node.hidden = false;
+      groups.forEach((r, i) => { r.cells[0].colSpan = spans[i]; });
+      if (marked > 0) {
+        heads[marked].removeAttribute('aria-current');
+        for (const r of features) delete r.cells[marked].dataset.highlight;
+      }
+      for (const r of features) delete r.dataset.same;
+    }
+    return { destroy };
   }
   window.compareTable = compareTable;
 })();

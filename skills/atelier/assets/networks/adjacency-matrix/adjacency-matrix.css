@@ -1,0 +1,28 @@
+.adjacency-matrix__bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); }
+.adjacency-matrix > p { margin: var(--space-2) 0; font-size: var(--text-xs); }
+.adjacency-matrix__readout { min-height: 3em; font-family: var(--font-mono); overflow-wrap: anywhere; }
+.adjacency-matrix__scroll { overflow: auto; max-width: 100%; max-height: var(--adjacency-matrix-height, 34rem); }
+.adjacency-matrix__sheet { display: grid; grid-template-columns: max-content var(--_side, 0); grid-template-rows: max-content var(--_side, 0); width: max-content; font: var(--text-xs)/1 var(--font-mono); }
+.adjacency-matrix__corner, .adjacency-matrix__cols { position: sticky; top: 0; z-index: 2; background: var(--surface); }
+.adjacency-matrix__corner, .adjacency-matrix__rows { position: sticky; left: 0; background: var(--surface); }
+.adjacency-matrix__corner { z-index: 3; }
+.adjacency-matrix__rows { z-index: 1; }
+.adjacency-matrix__cols { display: flex; align-items: flex-end; }
+.adjacency-matrix__cols span { flex: none; width: var(--_cell); padding: var(--space-1) 0; writing-mode: vertical-rl; rotate: 180deg; white-space: nowrap; line-height: var(--_cell); }
+.adjacency-matrix__rows span { display: block; height: var(--_cell); line-height: var(--_cell); padding-right: var(--space-2); text-align: right; white-space: nowrap; }
+.adjacency-matrix__sheet span { color: var(--ink-2); }
+.adjacency-matrix__sheet span.is-on { color: var(--accent-ink); background: var(--accent); }
+.adjacency-matrix__sheet--bare .adjacency-matrix__rows, .adjacency-matrix__sheet--bare .adjacency-matrix__cols { display: none; }
+.adjacency-matrix__sheet--bare { grid-template-columns: var(--_side, 0); grid-template-rows: var(--_side, 0); }
+.adjacency-matrix__sheet--bare .adjacency-matrix__corner { display: none; }
+.adjacency-matrix__field { position: relative; cursor: crosshair; }
+.adjacency-matrix canvas { display: block; }
+.adjacency-matrix__band { position: absolute; pointer-events: none; }
+.adjacency-matrix__band--row { left: 0; right: 0; border-block: 1px solid var(--accent); }
+.adjacency-matrix__band--col { top: 0; bottom: 0; border-inline: 1px solid var(--accent); }
+.adjacency-matrix__cursor { position: absolute; box-sizing: border-box; border: 2px solid var(--accent); }
+.adjacency-matrix .adjacency-matrix__cursor:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+@media (forced-colors: active) {
+  .adjacency-matrix__band, .adjacency-matrix__cursor { border-color: Highlight; }
+  .adjacency-matrix__sheet span.is-on { outline: 1px solid Highlight; }
+}

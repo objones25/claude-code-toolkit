@@ -31,12 +31,14 @@
     return { min: Math.min(...all), max: Math.max(...all), method: method.trim() };
   };
 
-  v.fanChart = (data, { method, levels, title, unit, digits, format, height = 280 } = {}) => {
+  v.fanChart = (data, { method, levels, title, unit, digits, format, height: asked = 280 } = {}) => {
     const { min, max, method: how } = v.fanData(data, { method, levels });
     const { history, forecast, scenarios = [] } = data;
     const fmt = v.formatter({ unit, digits, format });
     const times = [...history, ...forecast].map((d) => d.t);
     const now = history.length - 1;
+    // as lineLayout does: tall enough for every end label (3 bounds and the scenarios, 16px apart)
+    const height = Math.max(asked, (2 + scenarios.length) * 16 + 16);
     const scale = v.scaleY(min, max, height);
     const outer = levels.length - 1;
     const fig = v.figure('line-chart fan-chart', `${title || 'Forecast'}: observed to ${times[now]}, forecast to ${times.at(-1)}`, title);
@@ -99,7 +101,7 @@
       y: scale.y,
       value: (series, t) => {
         const i = times.indexOf(t);
-        const val = series === 'observed' ? history[i]?.value : forecast[i - now - 1]?.mid;
+        const val = series === 'observed' ? history[i]?.value : series === 'central' ? forecast[i - now - 1]?.mid : undefined;
         if (val === undefined) throw new RangeError(`fanChart: no ${series} value at ${t}; series is 'observed' or 'central'`);
         return val;
       },

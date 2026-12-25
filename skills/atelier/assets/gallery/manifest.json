@@ -1358,6 +1358,70 @@
         }
       ],
       "docs": false
+    },
+    {
+      "kit": "atelier-networks",
+      "letter": "J",
+      "title": "networks",
+      "description": "Readable views of linked data as dependency-free vanilla JS (one item's neighbourhood, shortest paths between two items, a foldable dependency tree, a layer map that calls out upward links, an adjacency matrix). Use when building or restyling a view of imports, dependencies, citations, pipelines, service calls or any graph of 50 to 500 or more items in plain HTML, or when a page shows a force-directed hairball. Not for a decorative network picture or for free pan and zoom over a whole graph.",
+      "pieces": [
+        {
+          "id": "J-01",
+          "name": "adjacency-matrix",
+          "title": "Adjacency matrix",
+          "summary": "Rows and columns are the items, a cell is a link. No lines cross at any density: blocks show modules and a full column shows what everyone depends on. It is poor at showing paths, so pair it with path-finder.",
+          "demo": "networks/adjacency-matrix/demo.html",
+          "files": [
+            "adjacency-matrix.css",
+            "adjacency-matrix.js"
+          ]
+        },
+        {
+          "id": "J-02",
+          "name": "dependency-tree",
+          "title": "Dependency tree",
+          "summary": "A foldable outline of what a root depends on, or with \"Inverted\" who depends on it. A dependency graph is not a tree, so each item opens in one place only. Later mentions say \"shown above\" and jump there, and a link back to a parent says \"cycle\". Use…",
+          "demo": "networks/dependency-tree/demo.html",
+          "files": [
+            "dependency-tree.css",
+            "dependency-tree.js"
+          ]
+        },
+        {
+          "id": "J-03",
+          "name": "layer-map",
+          "title": "Layer map",
+          "summary": "Stacks items in layers so that dependencies point downward, and calls out every link that cannot: a sentence with the count, then the list. For a codebase's imports those links are the finding. For more than 150 items, fold them by group first with…",
+          "demo": "networks/layer-map/demo.html",
+          "files": [
+            "layer-map.css",
+            "layer-map.js"
+          ]
+        },
+        {
+          "id": "J-04",
+          "name": "neighbourhood",
+          "title": "Neighbourhood",
+          "summary": "For one item, what points to it and what it points to, with counts. Each name moves the view there, so it answers \"what touches this?\" at any graph size, and it is the text view the other network pieces can link to. It shows one step only: use path-finder…",
+          "demo": "networks/neighbourhood/demo.html",
+          "files": [
+            "neighbourhood.css",
+            "neighbourhood.js"
+          ]
+        },
+        {
+          "id": "J-05",
+          "name": "path-finder",
+          "title": "Path finder",
+          "summary": "Pick A and B and get the shortest chains between them as named steps: why a package is shipped, how one paper leads to another. Up to five paths, none visiting an item twice. It answers about two items; for everything under one, use dependency-tree.",
+          "demo": "networks/path-finder/demo.html",
+          "files": [
+            "path-finder.css",
+            "path-finder.js"
+          ]
+        }
+      ],
+      "docs": false
     }
   ]
 }

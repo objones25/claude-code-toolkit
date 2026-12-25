@@ -1,0 +1,32 @@
+.layer-map__finding { margin: 0 0 var(--space-2); font-size: var(--text-l); font-family: var(--font-display); font-weight: var(--weight-display); line-height: 1.25; }
+.layer-map h4 { margin: var(--space-3) 0 var(--space-1); font-size: var(--text-xs); font-weight: var(--weight-strong); }
+.layer-map__up, .layer-map__cycles { margin: 0; padding: 0; list-style: none; font-size: var(--text-xs); }
+.layer-map__jump { padding: var(--space-1) 0; font: inherit; color: inherit; text-align: left; background: none; border: 0; border-bottom: var(--border-w) dashed var(--ink); cursor: pointer; }
+.layer-map__up li + li { margin-top: var(--space-1); }
+.layer-map__map { position: relative; isolation: isolate; margin-top: var(--space-4); border-top: var(--border-w) solid var(--line); }
+.layer-map__links { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; z-index: -1; pointer-events: none; }
+.layer-map__row { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-3); align-items: center; padding: var(--layer-map-gap, var(--space-4)) 0; }
+.layer-map__row h4 { margin: 0; font-weight: var(--weight-body); color: var(--ink-2); white-space: nowrap; }
+.layer-map__row ul { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2) var(--space-3); margin: 0; padding: 0; list-style: none; }
+.layer-map__box { min-height: 1.6rem; padding: 2px var(--space-2); font: var(--text-xs) var(--font-mono); white-space: nowrap; color: var(--ink); background: var(--surface); border: var(--border-w) solid var(--line-strong); border-radius: 0; cursor: pointer; }
+.layer-map__box--near { border: 2px solid var(--ink); padding: 1px calc(var(--space-2) - 1px); }
+.layer-map__box:is(:hover, :focus-visible), .layer-map__box[aria-pressed="true"] { border: 2px solid var(--accent); padding: 1px calc(var(--space-2) - 1px); }
+.layer-map__box[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.layer-map__link { fill: none; stroke: var(--layer-map-link, var(--line)); stroke-width: 1px; }
+.layer-map__map--lit .layer-map__link { opacity: 0.35; }
+.layer-map__link--up { stroke: var(--ink); stroke-width: 1.5px; stroke-dasharray: 5 4; marker-end: var(--_head); }
+.layer-map__map--lit .layer-map__link--on { opacity: 1; stroke: var(--accent); stroke-width: 1.75px; marker-end: var(--_head); }
+.layer-map__head { fill: var(--ink); }
+.layer-map__detail { min-height: 3em; margin: var(--space-2) 0 0; padding-top: var(--space-2); border-top: var(--border-w) solid var(--line); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.layer-map__help { margin: var(--space-2) 0 0; font-size: var(--text-xs); }
+@container (max-width: 30rem) {
+  .layer-map__row { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+  /* boxes wrap onto many lines here, and every faint line at once is noise: keep the upward and the traced ones */
+  .layer-map__link:not(.layer-map__link--up, .layer-map__link--on) { visibility: hidden; }
+}
+.layer-map { container-type: inline-size; }
+@media (forced-colors: active) {
+  .layer-map__link, .layer-map__map--lit .layer-map__link--on { stroke: CanvasText; }
+  .layer-map__head { fill: CanvasText; }
+  .layer-map__box[aria-pressed="true"] { outline: 2px solid Highlight; }
+}

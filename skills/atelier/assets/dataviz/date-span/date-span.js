@@ -100,7 +100,8 @@
     const fig = v.figure('date-span', title, options.title);
     const list = v.html('ol', { class: 'date-span__rows' }, fig);
     const ticks = [];
-    for (let y = Math.ceil(min / step) * step; y <= max; y += step) ticks.push(y);
+    // with every date unknown there is no scale to number
+    if (ends.length) for (let y = Math.ceil(min / step) * step; y <= max; y += step) ticks.push(y);
     const used = new Set();
 
     const marks = parsed.map(({ label, d, words }) => {
@@ -140,13 +141,20 @@
   const bar = (g, x1, x2) => v.svg('rect', { class: 'date-span__bar', x: pct(x1), width: pct(Math.max(0, x2 - x1)), y: HEAD_X - 5, height: 10 }, g);
   const lead = (g, x1, x2) => v.svg('line', { class: 'date-span__lead', x1: pct(x1), x2: pct(x2), y1: HEAD_X, y2: HEAD_X }, g);
 
+  function yearBox(g, x1, x2, used) {
+    used.add('unsure-year');
+    v.svg('rect', { class: 'date-span__box', x: pct(x1), width: pct(x2 - x1), y: HEAD_X - 7, height: 14 }, g);
+  }
+
   // one end of a bar: how sure it is decides its shape
-  function endMark(g, end, x, hatch, used) {
+  function endMark(g, end, x, at, hatch, used) {
+    // a year known only to the decade or century: box the whole stretch it could fall in
+    if (end.decade) yearBox(g, at(end.lo), at(end.hi), used);
     if (end.approx) {
       used.add('approx');
       // the fade is a fixed width, a sign for "about", not a measured error
       v.svg('rect', { class: 'date-span__fuzz', y: -7, height: 14, fill: `url(#${hatch})` }, inner(g, x));
-    } else {
+    } else if (!end.decade) {
       used.add('exact');
       cap(g, x);
     }
@@ -168,15 +176,14 @@
       const x = at(back ? d.start.hi : d.start.lo), far = back ? 2 : 98;
       lead(g, x, far);
       arrow(g, far, back ? -1 : 1);
-      endMark(g, d.start, x, hatch, used);
+      endMark(g, d.start, x, at, hatch, used);
       return;
     }
     const s = d.start, e = d.type === 'date' ? d.start : d.end;
     const x1 = s.kind === 'date' ? at(s.lo) : null;
     const x2 = e.kind === 'date' ? at(e.hi) : null;
     if (d.type === 'date' && s.decade) {
-      used.add('unsure-year');
-      v.svg('rect', { class: 'date-span__box', x: pct(x1), width: pct(x2 - x1), y: HEAD_X - 7, height: 14 }, g);
+      yearBox(g, x1, x2, used);
       return;
     }
     // ends nobody knows get a fixed stub of loose pieces; open ends run to the edge and point on
@@ -187,8 +194,8 @@
     else bar(g, from, to).style.minWidth = '3px';
     if (s.kind === 'open') { used.add('open'); arrow(g, from, -1); }
     if (e.kind === 'open') { used.add('open'); arrow(g, to, 1); }
-    if (s.kind === 'date') endMark(g, s, x1, hatch, used);
-    if (e.kind === 'date') endMark(g, e, x2, hatch, used);
+    if (s.kind === 'date') endMark(g, s, x1, at, hatch, used);
+    if (e.kind === 'date') endMark(g, e, x2, at, hatch, used);
   }
   v.dateSpan = dateSpan;
 })(globalThis);

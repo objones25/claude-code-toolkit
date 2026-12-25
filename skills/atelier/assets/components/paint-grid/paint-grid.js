@@ -131,8 +131,10 @@
       if (!at) return;
       const [r, c] = at, lastR = this.rows.length - 1, lastC = this.columns.length - 1, corner = e.ctrlKey || e.metaKey;
       if (e.key === ' ') { e.preventDefault(); return this.#commit(this.#paint(at, !this.#on(at))); }
+      // columns run right to left in an rtl table, so the arrows follow the screen
+      const right = getComputedStyle(this).direction === 'rtl' ? -1 : 1;
       const to = {
-        ArrowUp: [r - 1, c], ArrowDown: [r + 1, c], ArrowLeft: [r, c - 1], ArrowRight: [r, c + 1],
+        ArrowUp: [r - 1, c], ArrowDown: [r + 1, c], ArrowLeft: [r, c - right], ArrowRight: [r, c + right],
         Home: [corner ? 0 : r, 0], End: [corner ? lastR : r, lastC],
       }[e.key];
       if (!to) return;
@@ -160,7 +162,8 @@
         for (const cell of line(last, next)) changed = this.#paint(cell, brush) || changed;
         last = next;
       };
-      const stop = () => {
+      const stop = (ev) => {
+        if (ev.type === 'pointercancel') this.pressed = false; // no click will follow to clear it
         table.removeEventListener('pointermove', move);
         for (const t of ['pointerup', 'pointercancel']) table.removeEventListener(t, stop);
         this.#commit(changed);

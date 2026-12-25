@@ -7,7 +7,8 @@
   let serial = 0;
   // What is shown and announced: whole minutes, then 20 second steps in the last minute (Home Office research).
   const step = (left_s) => (left_s > 60 ? Math.ceil(left_s / 60) * 60 : Math.ceil(left_s / 20) * 20);
-  const words = (s) => (s >= 60 ? `${s / 60} ${s === 60 ? 'minute' : 'minutes'}` : `${s} seconds`);
+  const unit = (n, name) => (n ? `${n} ${name}${n === 1 ? '' : 's'}` : '');
+  const words = (s) => [unit(Math.floor(s / 60), 'minute'), unit(s % 60, 'second')].filter(Boolean).join(' ');
 
   class TimeoutWarning extends HTMLElement {
     clock = () => Date.now();
@@ -15,7 +16,9 @@
     connectedCallback() {
       if (!this.dialog) this.build();
       this.look = () => this.tick();
-      document.addEventListener('visibilitychange', this.look);
+      // a tab shown again may be part way through a step: read the time afresh
+      this.seen = () => { if (document.visibilityState === 'visible') this.shown_s = 0; this.tick(); };
+      document.addEventListener('visibilitychange', this.seen);
       // moved in the page: keep the deadline it had
       if (this.deadline_ms === undefined) this.restart();
       else this.tick();
@@ -24,7 +27,7 @@
 
     disconnectedCallback() {
       clearInterval(this.timer);
-      document.removeEventListener('visibilitychange', this.look);
+      document.removeEventListener('visibilitychange', this.seen);
     }
 
     build() {
@@ -68,7 +71,8 @@
       const shown_s = step(left_s);
       if (shown_s === this.shown_s) return;
       this.shown_s = shown_s;
-      const phrase = words(shown_s);
+      // on a mark this is the mark; between marks it is the exact time, so it is never overstated
+      const phrase = words(left_s);
       const strong = document.createElement('strong');
       strong.className = 'timeout-warning__left';
       strong.textContent = phrase;

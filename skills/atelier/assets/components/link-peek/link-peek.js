@@ -54,9 +54,9 @@
       card.replaceChildren(el('b', 'link-peek__title', title));
       if (meta) card.append(el('span', 'link-peek__meta', meta));
       card.append(el('span', 'link-peek__text', text));
-      // inside the link's theme, so the card wears it
-      const theme = a.closest('[data-theme]');
-      (theme && theme !== document.documentElement ? theme : document.body).append(card);
+      // inside the link's theme, so the card wears it, and inside its dialog, since a modal makes the rest inert
+      const host = a.closest('dialog, [data-theme]');
+      (host && host !== document.documentElement ? host : document.body).append(card);
       card.showPopover();
       link = a;
       a.setAttribute('aria-describedby', card.id);

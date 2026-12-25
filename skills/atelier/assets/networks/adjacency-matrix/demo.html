@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Adjacency matrix · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="../../dataviz/demo.css">
+  <link rel="stylesheet" href="../net.css">
+  <link rel="stylesheet" href="adjacency-matrix.css">
+</head>
+<body>
+<main class="demo">
+<h1>Adjacency matrix</h1>
+<p>Who imports whom, with no lines to cross. A full column is something everyone depends on. The graph is sample data.</p>
+<div class="panel" id="modules"></div>
+<h2>Folder to folder</h2>
+<p>The same graph folded by folder, for a first look.</p>
+<div class="panel" id="folders" style="max-width: 32rem"></div>
+</main>
+<script src="../graph-core.js"></script>
+<script src="../net-ui.js"></script>
+<script src="../sample-graph.js"></script>
+<script src="adjacency-matrix.js"></script>
+<script>
+// sample data: a made-up theatre box-office service
+const $ = (id) => document.getElementById(id);
+$('modules').append(atelierGraph.adjacencyMatrix(atelierGraphSample, { unit: 'names' }));
+$('folders').append(atelierGraph.adjacencyMatrix(atelierGraph.collapse(atelierGraphSample), { order: 'cluster', unit: 'names', verbs: { noun: 'folder' }, title: 'Folder matrix' }));
+</script>
+</body>
+</html>

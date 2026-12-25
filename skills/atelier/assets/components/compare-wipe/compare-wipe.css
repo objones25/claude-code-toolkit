@@ -12,7 +12,7 @@
 .compare-wipe__handle span { position: relative; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--compare-wipe-line, var(--accent)); background: var(--surface); color: var(--ink); font: var(--text-xs)/1 var(--font-mono); letter-spacing: 1px; }
 .compare-wipe__handle[hidden], .compare-wipe__range[hidden] { display: none; }
 /* the whole stage is the drag target; a 2px thumb keeps the value under the pointer */
-.compare-wipe__range { appearance: none; position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+.compare-wipe__range { appearance: none; position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; direction: ltr; }  /* the divider is placed from the left in either direction */
 .compare-wipe__range::-webkit-slider-thumb { appearance: none; width: 2px; height: 2000px; }
 .compare-wipe__range::-moz-range-thumb { width: 2px; height: 100%; border: 0; }
 .compare-wipe__handle:has(+ .compare-wipe__range:focus-visible) span { outline: 3px solid var(--focus); outline-offset: 2px; }

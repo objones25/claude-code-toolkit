@@ -24,6 +24,7 @@
     if (!notes?.length || notes.length > 20) throw new RangeError('chartNotes: 1 to 20 notes');
     const frame = fig.chartFrame;
     if (!frame) throw new TypeError('chartNotes: the figure must come from lineChart, fanChart or slopeChart');
+    if (fig.classList.contains('chart-notes')) throw new Error('chartNotes: this figure already has notes; pass them all in one call');
     const { svg } = frame;
     const height = Number(svg.getAttribute('height'));
     const marks = v.svg('g', { class: 'chart-notes__marks', 'aria-hidden': 'true' });

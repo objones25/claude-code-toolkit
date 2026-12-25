@@ -224,6 +224,7 @@
         const keys = new Set(data.map((row) => row[rowKey]));
         const was = picked.size;
         for (const key of picked) if (!keys.has(key)) picked.delete(key);
+        if (!keys.has(anchor)) anchor = null;
         const had = table.contains(document.activeElement);
         render();
         if (had) move(at.r, at.c);

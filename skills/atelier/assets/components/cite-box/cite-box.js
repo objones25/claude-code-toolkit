@@ -6,7 +6,12 @@
   const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text ?? '' });
 
   // prose is copied as it reads on screen; <pre> (BibTeX, RIS) keeps its lines
-  const text = (entry) => (entry.tagName === 'PRE' ? entry.textContent.replace(/^\n+|\s+$/g, '') : entry.textContent.replace(/[ \t\n\r]+/g, ' ').trim());
+  function text(entry) {
+    const pre = entry.tagName === 'PRE', copy = entry.cloneNode(true);
+    // textContent drops <br>; in prose it is held as U+2028 so collapsing does not eat it
+    for (const br of copy.querySelectorAll('br')) br.replaceWith(pre ? '\n' : '\u2028');
+    return pre ? copy.textContent.replace(/^\n+|\s+$/g, '') : copy.textContent.replace(/[ \t\n\r]+/g, ' ').replace(/ ?\u2028 ?/g, '\n').trim();
+  }
 
   class CiteBox extends HTMLElement {
     connectedCallback() {
@@ -18,6 +23,8 @@
     disconnectedCallback() { clearTimeout(this.timer); }
 
     build() {
+      // a clone of a built element arrives with bars whose buttons do nothing
+      this.querySelectorAll(':scope > .cite-box__bar, :scope > .cite-box__status').forEach((n) => n.remove());
       const entries = [...this.querySelectorAll(':scope > *')];
       if (!entries.length) throw new TypeError('cite-box: needs at least one citation');
       for (const entry of entries) if (!entry.dataset.format || !text(entry)) throw new TypeError('cite-box: every child needs data-format and a citation');

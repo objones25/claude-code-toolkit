@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Path finder · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="../../dataviz/demo.css">
+  <link rel="stylesheet" href="../net.css">
+  <link rel="stylesheet" href="path-finder.css">
+</head>
+<body>
+<main class="demo">
+<h1>Path finder</h1>
+<p>Why does the server open a Redis connection? Up to five of the shortest import chains from the entry point to the client. The graph is sample data.</p>
+<div class="panel" id="why" data-specimen></div>
+<h2>When the arrow runs the other way</h2>
+<p>A library module imports nothing from a route, so the piece says so and offers the chain that does exist.</p>
+<div class="panel" id="back"></div>
+</main>
+<script src="../graph-core.js"></script>
+<script src="../net-ui.js"></script>
+<script src="../sample-graph.js"></script>
+<script src="path-finder.js"></script>
+<script>
+// sample data: a made-up theatre box-office service
+const $ = (id) => document.getElementById(id);
+$('why').append(atelierGraph.pathFinder(atelierGraphSample, { from: 'bin/server', to: 'data/redis' }));
+$('back').append(atelierGraph.pathFinder(atelierGraphSample, { from: 'lib/ids', to: 'routes/checkout', k: 3 }));
+// data-qa-clip: these fields hold what was typed, and Swap moves the harness's long words into a field it did not mark as typed
+for (const input of document.querySelectorAll('.path-finder input[type="text"]')) input.setAttribute('data-qa-clip', '');
+</script>
+</body>
+</html>

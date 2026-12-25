@@ -10,7 +10,10 @@
     const day = /^(\d{4})-(\d\d)-(\d\d)$/.exec(datetime);
     // a bare date is a calendar day where the reader is, not UTC midnight
     const date = day ? new Date(+day[1], day[2] - 1, +day[3]) : new Date(datetime);
-    if (!/^\d{4}-\d\d-\d\d/.test(datetime) || Number.isNaN(date.getTime())) throw new TypeError(`date-phrase: not a datetime: "${datetime}"`);
+    const ymd = /^\d{4}-\d\d-\d\d/.exec(datetime)?.[0];
+    // Date rolls 30 February over into March, so the written day has to survive a round trip
+    const real = (d) => !Number.isNaN(d.getTime()) && d.toISOString().startsWith(ymd);
+    if (!ymd || !real(new Date(`${ymd}T00:00Z`)) || Number.isNaN(date.getTime())) throw new TypeError(`date-phrase: not a datetime: "${datetime}"`);
     return { date, dayOnly: Boolean(day) };
   }
   const calendarDay = (ms) => { const d = new Date(ms); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY; };
@@ -29,7 +32,8 @@
     if (span < 7) return say(days, 'day');
     if (span < 30) return say(Math.trunc(days / 7), 'week');
     if (span < 365) return say(Math.trunc(days / 30.44) || Math.sign(days), 'month');
-    return say(Math.trunc(days / 365.25) || Math.sign(days), 'year');
+    // a day of slack: two calendar years can be 730 days, just under 2 x 365.25
+    return say(Math.trunc((days + Math.sign(days)) / 365.25) || Math.sign(days), 'year');
   }
 
   function paint() {

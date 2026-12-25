@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Dependency tree · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="../../dataviz/demo.css">
+  <link rel="stylesheet" href="../net.css">
+  <link rel="stylesheet" href="dependency-tree.css">
+</head>
+<body>
+<main class="demo">
+<h1>Dependency tree</h1>
+<p>What the checkout route pulls in, and, inverted, who needs the seat model. A module opens in one place; later mentions say "shown above", and a link back to a parent says "cycle". The graph is sample data.</p>
+<div class="grid">
+<div class="panel" id="down" data-specimen></div>
+<div class="panel" id="up"></div>
+</div>
+</main>
+<script src="../graph-core.js"></script>
+<script src="../net-ui.js"></script>
+<script src="../sample-graph.js"></script>
+<script src="dependency-tree.js"></script>
+<script>
+// sample data: a made-up theatre box-office service
+const $ = (id) => document.getElementById(id);
+$('down').append(atelierGraph.dependencyTree(atelierGraphSample, { root: 'routes/checkout', open: 2 }));
+$('up').append(atelierGraph.dependencyTree(atelierGraphSample, { root: 'domain/seat', dir: 'in', open: 3 }));
+</script>
+</body>
+</html>

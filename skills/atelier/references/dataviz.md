@@ -241,7 +241,7 @@ document.getElementById('slot').append(atelierViz.dateSpan([
 | `1890~` | c. 1890 | hatched end |
 | `1890?` | possibly 1890 | square end with "?" |
 | `1890%` | possibly c. 1890 | hatched end with "?" |
-| `189X`, `18XX` | 1890s; 1800 to 1899, year not known | dashed outline |
+| `189X`, `18XX` | 1890s; 1800 to 1899, year not known | dashed outline; as one end of a bar or line, the outline covers the years it could be in |
 | `[..1720]`, `[2001..]` | 1720 or before, 2001 or after | thin line with an arrow |
 | `1809/1820` | 1809 to 1820 | bar |
 | `2001/..`, `../1720` | 2001 onward, up to 1720 | bar running to the edge, arrow |
@@ -289,7 +289,7 @@ document.getElementById('slot').append(atelierViz.fanChart({
 
 Signature: `atelierViz.fanChart({ history, forecast, scenarios? }, options) -> HTMLElement`.
 
-Each forecast point has `mid` and one `[lo, hi]` per level, innermost first. Options: `method` (required), `levels` (required, 1 to 4 increasing percentages), `title`, `unit`, `digits`, `format`, `height` (px, default 280).
+Each forecast point has `mid` and one `[lo, hi]` per level, innermost first. Options: `method` (required), `levels` (required, 1 to 4 increasing percentages), `title`, `unit`, `digits`, `format`, `height` (px, default 280, grows so all names fit).
 
 ### Knobs
 
@@ -475,7 +475,7 @@ document.getElementById('slot').append(atelierViz.lineChart([
 
 Signature: `atelierViz.lineChart(series, options) -> HTMLElement`.
 
-`series`: `[{ name, values }]`. `null` is a gap, but every series needs a value at the last time, where its name sits. Options: `times` (required, one label per value), `highlight`, `title`, `unit`, `digits`, `format`, `height` (px, default 260, grows so all names fit).
+`series`: `[{ name, values }]`. `null` is a gap, but every series needs a value at the last time, where its name sits. Options: `times` (required, one label per value), `highlight`, `title`, `unit`, `digits` (by default two decimals, and two significant digits under 1), `format`, `height` (px, default 260, grows so all names fit).
 
 ### Knobs
 
@@ -483,7 +483,7 @@ CSS: `--line-chart-stroke` (highlighted), `--line-chart-muted` (the rest).
 
 ### Accessibility and motion
 
-One tab stop. The plot is a slider: left and right, Page Up, Page Down, Home and End move a cursor, and each position reads out the time and every series. A "Data" table holds all values. Highlighted lines are thicker and their names bold. Under 26rem the names become numbers with a key below. Nothing animates.
+One tab stop. The plot is a slider: left and right (or down and up), Page Up, Page Down, Home and End move a cursor, and each position reads out the time and every series. A "Data" table holds all values. Highlighted lines are thicker and their names bold. Under 26rem the names become numbers with a key below. Nothing animates.
 
 ### Source
 
@@ -589,7 +589,7 @@ document.getElementById('slot').append(atelierViz.quotaMeter({
 
 ### Knobs
 
-- Options: `label`, `used`, `limit`, `unit`, `digits` (0), `periodStart`, `periodEnd` (the reset), `asOf`, `warnAt` (0.8). Dates are ISO, read and shown in UTC.
+- Options: `label`, `used`, `limit`, `unit`, `digits` (0), `periodStart`, `periodEnd` (the reset), `asOf`, `warnAt` (0.8). Dates are `YYYY-MM-DD`, or a date and time ending in `Z` or an offset such as `+01:00`; a time without a zone or an impossible date throws. They are shown in UTC.
 - `atelierViz.quotaProjection(options)` returns `{ state, rate_per_day, atReset, runout }`.
 - `state` is `limit` at or over the allowance, `warning` from `warnAt` or when the projection runs out before the reset, else `ok`.
 - The projection is a straight line: `used` divided by the days since `periodStart`. With less than a day of data there is none. It does not know about weekends or bursts.

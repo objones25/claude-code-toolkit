@@ -34,4 +34,7 @@ step-figure :is(button, input):focus-visible { outline: 2px solid var(--focus); 
   step-figure[data-mode] { display: block; }
   step-figure[data-mode] > [data-step] { visibility: visible; opacity: 1; min-height: 0; break-inside: avoid; }
   .step-figure__controls { display: none; }
+  /* the sticky stage holds the figures in one cell; on paper they follow one another */
+  step-figure[data-mode] > .step-figure__stage { position: static; }
+  step-figure[data-mode] .step-figure__stage > [data-art] { grid-area: auto; visibility: visible; opacity: 1; }
 }
