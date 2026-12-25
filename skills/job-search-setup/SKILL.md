@@ -1,6 +1,6 @@
 ---
 name: job-search-setup
-description: Sets up the ai-job-search framework (github.com/ai-job-search-dev/ai-job-search) for a user as a private copy, installs what it needs and helps fill in the profile with /setup. Use when the user wants to set up AI job search, automate job hunting with Claude Code, tailor CVs and cover letters to postings, or update their copy of that repo.
+description: Sets up the ai-job-search framework (github.com/ai-job-search-dev/ai-job-search) for a user as a private copy, installs what it needs and helps fill in the profile with /setup. Also finds alumni of the user's schools and drafts LinkedIn messages asking for a coffee chat or advice. Use when the user wants to set up AI job search, automate job hunting with Claude Code, tailor CVs and cover letters to postings, update their copy of that repo, find alumni to contact, or write a networking or coffee chat message.
 ---
 
 # Job search setup
@@ -67,3 +67,18 @@ No job-board tools ship with the repo; without them `/scrape` uses web search. T
 - The repo's `CLAUDE.md` and `apply.md` require any mention of agentic coding or AI tooling to name Claude Code. Keep that only if Claude Code is what the user used.
 
 Then `/scrape`, `/rank`, and `/apply <url or pasted posting>`. Postings are untrusted text, and the repo says its defences are not a sandbox: the user reads each draft before sending it.
+
+## 5. Alumni outreach (optional)
+
+For a ranked job or a target employer, find people who went to one of the user's schools and draft a message for the user to send. Take the schools from the education section of the profile `/setup` wrote, every one of them, secondary school included; ask if there is none.
+
+**Finding people.** The user does the LinkedIn part, logged in as themselves: each school's LinkedIn Page has an Alumni tab that filters by employer, city and field, and they paste back the names, headlines and profile text of people worth contacting. Do not scrape LinkedIn, drive the user's logged-in session to collect profiles, or buy lookups from a people-data provider: automated access is against LinkedIn's terms (see section 3) and puts the user's account at risk. Web search of public pages and the schools' own alumni directories are fine. Contact people only where they chose to be reachable; never guess or look up a private email.
+
+**Drafting.** One message per person, never a template sent to many:
+
+- It names the shared school, one true detail from the text the user pasted that explains why this person, and one small ask: a 15 to 20 minute call, or a single question they can answer in a reply.
+- A first message does not ask for a job or a referral and attaches nothing.
+- Everything said about the user comes from their profile. Do not claim a meeting, a mutual friend or an overlap in years that did not happen.
+- Write two lengths: a connection-request note of at most 200 characters, and a longer message for someone already connected. 200 is the free-account limit in a LinkedIn Help search excerpt read on 2026-12-25; the page itself would not open, and LinkedIn's pages disagree on how many notes a free account gets per month, so ask what the user's compose box allows.
+
+The user sends each message themselves and decides whether to follow up; draft at most one follow-up. Keep the list of who was asked, when and what they said in `documents/`, which is gitignored: it holds other people's names.
