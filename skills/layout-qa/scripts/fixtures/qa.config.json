@@ -1,0 +1,12 @@
+{
+  "root": ".",
+  "pages": ["clean.html", "defects.html"],
+  "themes": [
+    { "name": "light", "colorScheme": "light" },
+    { "name": "dark", "colorScheme": "dark" },
+    { "name": "class", "class": "t-class" },
+    { "name": "attr", "attribute": { "data-theme": "t-attr" } },
+    { "name": "query", "query": { "theme": "t-query" } }
+  ],
+  "widths": [1440, 390]
+}

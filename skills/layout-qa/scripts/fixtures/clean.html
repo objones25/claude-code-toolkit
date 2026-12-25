@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clean fixture</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.5 sans-serif; margin: 16px; }
+  button, input { font: inherit; }
+  #figures { font-variant-numeric: tabular-nums; }
+  .cut { width: 70px; overflow: hidden; white-space: nowrap; }
+  .stack { position: relative; height: 24px; }
+  .stack span { position: absolute; left: 0; top: 0; }
+  .spill { width: 80px; white-space: nowrap; }
+  .scroll { height: 40px; overflow: auto; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Clean page</h1>
+  <p id="figures">1,234 ms</p>
+  <label>Name <input type="text"></label>
+  <button type="button">Save</button>
+  <!-- leaving the page mid-run would report the other page's defects here -->
+  <button type="button" onclick="location.href='defects.html'">Next page</button>
+  <div class="scroll" tabindex="0" role="region" aria-label="Notes">one<br>two<br>three<br>four</div>
+  <!-- a ticker: the cut-off end is the point -->
+  <div class="cut" data-qa-clip>A long marquee line that runs off the end</div>
+  <div class="stack" data-qa-overlap="print misregistration effect"><span>Echo</span><span>Echo</span></div>
+  <div class="spill" data-qa-overflow="hanging pull quote">This quote hangs past its column</div>
+</main>
+</body>
+</html>
