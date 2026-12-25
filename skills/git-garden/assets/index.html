@@ -1,0 +1,128 @@
+<!doctype html>
+<!-- Contents: design direction, styles (plate, card, controls, table, narrow, print), markup. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>git garden</title>
+<!-- Direction
+  Subject: a printable botanical plate of one repository's history, for the person who wrote it.
+  Character: patient, exacting, a little wry.
+  World: a herbarium sheet on a desk: rag paper, iron-gall ink, pigment washes.
+  Moment: the plate itself, every file drawn as a specimen grown from its own commits.
+  Signature: the determination label, the ruled slip a herbarium pins beside a specimen.
+-->
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Pinyon+Script&display=swap">
+<style>
+  :root { color-scheme: light dark; --desk: #d9cbab; --ink: #2e2318; --ink-2: #4d3f2e; --line: #6d5a3c; --accent: #8d2f18; }
+  /* by lamplight the desk darkens; the paper stays paper */
+  @media (prefers-color-scheme: dark) { :root { --desk: #2b221a; --ink: #efe4c8; --ink-2: #cbbb98; --line: #a08c68; --accent: #f0a183; } }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--desk); color: var(--ink); font: 18px/1.45 "IM Fell English", Georgia, serif; padding: 12px 16px 48px; }
+  /* one column: header, plate, date line and index share the plate's edges */
+  main { max-width: min(1760px, max(720px, calc((100vh - 144px) * 1600 / 1120))); margin: 0 auto; }
+  header { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; margin-bottom: 12px; }
+  header .tool { margin-left: auto; }
+  h1 { font: 400 32px/1.1 "Pinyon Script", cursive; }
+  h2 { font: italic 400 24px/1.2 "IM Fell English", Georgia, serif; margin: 40px 0 12px; }
+  header p { color: var(--ink-2); font-style: italic; }
+  .frame { position: relative; }
+  #plate { position: relative; aspect-ratio: 1600 / 1120; box-shadow: 0 1px 2px rgba(40,26,8,.35), 0 14px 34px -14px rgba(40,26,8,.55); background: #efe4c8; isolation: isolate; }
+  #plate.over { cursor: pointer; }
+  #plate canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #plate canvas.plants { mix-blend-mode: multiply; }
+  /* the light of the month, laid over the finished drawing */
+  #plate::after { content: ""; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply;
+    background: radial-gradient(120% 90% at var(--sun, 30%) 0%, transparent 25%, var(--light, transparent)); }
+  #plate[data-season="winter"] { --light: rgba(132,156,184,.2); }
+  #plate[data-season="spring"] { --light: rgba(170,190,130,.14); }
+  #plate[data-season="summer"] { --light: rgba(232,190,96,.16); }
+  #plate[data-season="autumn"] { --light: rgba(194,118,62,.2); }
+  #beds { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+  .plant { position: absolute; appearance: none; border: 0; background: none; padding: 0; cursor: pointer; }
+  .plant:focus { outline: none; }
+  .plant:focus-visible { outline: 2px solid #8d2f18; outline-offset: 2px; border-radius: 48% 52% 46% 54% / 40% 42% 58% 60%; box-shadow: 0 0 0 5px rgba(246,238,216,.85); }
+  #card { position: absolute; z-index: 2; top: 3%; right: 2.5%; width: min(290px, 44%); background: #f7f0dc; color: #2e2318;
+    border: 1px solid #5c4a30; outline: 3px solid #f7f0dc; box-shadow: 0 10px 24px -10px rgba(40,26,8,.6); padding: 12px 16px; pointer-events: none; font-size: 15px; }
+  #card.left { right: auto; left: 2.5%; }
+  #card canvas { display: block; width: 220px; max-width: 100%; height: auto; margin: 0 auto; border-bottom: 1px solid #5c4a30; }
+  #card .latin { font-style: italic; font-size: 21px; margin-top: 6px; }
+  #card .plain { color: #5a4a34; margin-bottom: 6px; }
+  #card dl { display: grid; grid-template-columns: auto 1fr; gap: 0 12px; border-top: 1px solid #5c4a30; padding-top: 6px; }
+  #card dt { color: #5a4a34; font-style: italic; }
+  #card dd { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .controls { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin-top: 12px; }
+  .controls p { flex-basis: 100%; min-width: 0; display: flex; flex-wrap: wrap; gap: 0 16px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  #when { color: var(--ink); }
+  #subject { font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1 1 200px; }
+  .tool { font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 2px; padding: 4px 16px; cursor: pointer; min-width: 84px; text-align: center; }
+  #commit { appearance: none; flex: 1; min-width: 0; height: 32px; margin: 0; background: none; cursor: pointer; }
+  #commit::-webkit-slider-runnable-track { height: 1px; background: var(--line); }
+  #commit::-webkit-slider-thumb { appearance: none; width: 8px; height: 24px; margin-top: -12px; border: 0; border-radius: 2px; background: var(--accent); }
+  #commit::-moz-range-track { height: 1px; background: var(--line); }
+  #commit::-moz-range-thumb { width: 8px; height: 24px; border: 0; border-radius: 2px; background: var(--accent); }
+  input[type=file] { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  :focus-visible, label.tool:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #problem { color: var(--accent); margin: 8px 0; }
+  .table { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 16px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 16px 8px 0; border-bottom: 1px solid var(--line); font-weight: 400; }
+  thead th { font-style: italic; color: var(--ink-2); }
+  th:is(:nth-child(2), :nth-child(3)), td:is(:nth-child(2), :nth-child(3)) { text-align: right; }
+  th:nth-child(3), td:nth-child(3) { padding-right: 32px; }
+  ul { list-style: none; padding: 0; }
+  li { color: var(--ink-2); }
+  li span { color: var(--ink); overflow-wrap: anywhere; }
+  li span.end { white-space: nowrap; } /* keeps the comma on the path's line */
+  @media (max-width: 720px) {
+    header .tool { margin-left: 0; }
+    .tool { padding-block: 8px; }
+    th, td, th:nth-child(3), td:nth-child(3) { padding-right: 12px; }
+    #card, #card.left { position: static; width: 100%; margin-top: 10px; }
+    #card:not(.pinned) canvas { display: none; }
+  }
+  @media print {
+    @page { size: landscape; margin: 8mm; }
+    body { background: none; padding: 0; }
+    header, .controls, .index, #card, #beds { display: none !important; }
+    #plate { box-shadow: none; print-color-adjust: exact; }
+  }
+</style>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <h1>git garden</h1>
+    <p>Each file is a plant, each folder a bed. Point at or tap one to read its label.</p>
+    <label class="tool">Open a garden.json<input type="file" id="file" accept=".json,application/json"></label>
+  </header>
+  <p id="problem" role="alert" hidden></p>
+  <div class="frame">
+    <div id="plate" role="group">
+      <div id="beds"></div>
+    </div>
+    <div id="card" hidden></div>
+    <p id="announce" class="unseen" role="status"></p>
+    <div class="controls">
+      <button type="button" class="tool" id="play">Play</button>
+      <input type="range" id="commit" min="0" max="0" value="0" aria-label="History, by commit">
+      <p><span id="when"></span><span id="count"></span><span id="subject"></span></p>
+    </div>
+  </div>
+  <section class="index" aria-labelledby="index-h">
+    <h2 id="index-h">Index of specimens</h2>
+    <div class="table" tabindex="0" role="region" aria-labelledby="index-h">
+      <table>
+        <thead><tr><th scope="col">Bed</th><th scope="col">Standing</th><th scope="col">Felled</th><th scope="col">Largest plants, by lines added</th></tr></thead>
+        <tbody id="twin"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+</body>
+</html>
