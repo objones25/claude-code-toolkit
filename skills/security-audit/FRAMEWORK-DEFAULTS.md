@@ -1,5 +1,28 @@
 # Framework and server security defaults
 
+Contents:
+
+- Superset
+- Django
+- Flask
+- Rails
+- Spring Boot
+- Express
+- Vite-transformed code
+- nginx
+- Caddy
+- Envoy
+- Cloudflare Workers (wrangler)
+- Cloudflare Pages and static assets
+- Other serverless and static-hosting platforms
+- cloudflared
+- Terraform (cloudflare provider)
+- Durable Objects
+- Workers AI and AI Gateway
+- Cloudflare Workers services
+- Cloudflare Workers runtime
+- Cloudflare API in CI
+
 The planner of unit review and the packet builder of diff review (`framework-defaults.cjs`) put the section of a framework into a packet only when a file of the unit, or a changed file, is a configuration of that framework or server. A file is a configuration when its path matches a pattern of `Files:`, and, when the section has an `Imports:` line, its text holds one of those texts. A pattern without `/` matches the file name; a pattern with `/` matches the end of the path; `*` matches any characters except `/`.
 
 Each section lists the security defaults to check. A default applies when the configuration does not set it. The default can change with the version: read the version in the lockfile or the build file. Cite each step as the `Candidate rules` say.

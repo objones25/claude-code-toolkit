@@ -1,5 +1,13 @@
 # Threat model file
 
+Contents:
+
+- How strong it is
+- Format
+- Content rules
+- Write the first version
+- Keep it current
+
 A threat model file is a short statement by the owners of the code. It says who can attack the system and through which code, which properties must hold, which kinds of defect the owners want found, which kinds they do not act on, and what a finding must show before they accept it.
 
 Diff review mode reads it on every merge request. A unit review puts it into the packet of each unit. A six-phase audit reads it before reconnaissance. In every mode it decides three things:

@@ -1,4 +1,16 @@
 # Desktop, Mobile, and Local IPC Hunting
+
+Contents:
+
+- Core discipline (include in every agent prompt for this domain)
+- Deep-link, callback, and navigation attack classes (subagent_type: `general`)
+- Webview and native-bridge attack classes (subagent_type: `general`)
+- Local IPC and exported-component attack classes (subagent_type: `general`)
+- Privileged-helper and local-file attack classes (subagent_type: `general`)
+- Application-state and device-lifecycle attack classes (subagent_type: `general`)
+- More attack classes (subagent_type: `general`)
+- Universal moves (apply across the above)
+- Validation rules (apply before reporting ANY finding here)
 Signals: intent\b, deeplink, deep_link, universal ?link, webview, wkwebview, electron, ipcMain, ipcRenderer, contextBridge, xpc\b, nsxpc, ipc\b, AndroidManifest, ContentProvider, BroadcastReceiver, url ?scheme
 Path signals: (^|/)(AndroidManifest\.xml|Info\.plist)$, \.(swift|kt|m|mm)$, electron, preload, ipc
 

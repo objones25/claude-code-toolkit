@@ -1,4 +1,16 @@
 # Memory Safety, Binary, and Kernel Hunting
+
+Contents:
+
+- Core discipline (include in every agent prompt for this domain)
+- Bounds, integer, and representation attack classes (subagent_type: `general`)
+- Lifetime, type, and concurrency attack classes (subagent_type: `general`)
+- FFI and ABI attack classes (subagent_type: `general`)
+- Binary loading and runtime attack classes (subagent_type: `general`)
+- Kernel and privileged-interface attack classes (subagent_type: `general`)
+- More attack classes (subagent_type: `general`)
+- Universal moves (apply across the above)
+- Validation rules (apply before reporting ANY finding here)
 Signals: unsafe\b, ptr\b, memcpy\b, memmove\b, malloc\b, free\s*\(, ffi\b, *extern "C", strcpy\b, sizeof\b, reinterpret_cast\b, transmute\b, \*mut\b, \*const\b, cgo\b
 Path signals: \.(c|cc|cpp|cxx|h|hh|hpp|hxx)$, (^|/)(ffi|sys|native|kernel)/
 

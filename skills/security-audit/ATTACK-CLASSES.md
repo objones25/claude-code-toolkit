@@ -1,5 +1,32 @@
 # Attack Classes
 
+Contents:
+
+- Injection
+- Access control
+- Resource and file handling
+- Cryptography and secrets
+- Business logic
+- Feature abuse and data leakage
+- Chained vulnerabilities and trust boundaries
+- Absent and uneven controls
+- More to check: API styles
+- More to check: Authentication and identity
+- More to check: Authorization and isolation of data
+- More to check: Business rules and abuse of value
+- More to check: Cryptography, secrets, and certificates
+- More to check: Deployment and exposed services
+- More to check: Exposure of data
+- More to check: Files, parsers, and serialization
+- More to check: Firmware and devices
+- More to check: Interpreters and injection
+- More to check: Outbound requests between services
+- More to check: Protocols and messaging
+- More to check: Sandboxes and untrusted code
+- More to check: Smart contracts and consensus
+- Wildcard
+- Obvious things
+
 #### Attack classes — choose and split based on Phase 1
 
 Select attack classes relevant to the application type. Not every class applies to every codebase. The list below is a starting point; add application-specific classes from Phase 1 and split large codebases per subsystem. Frame work as finding, validating, fixing, and prioritizing vulnerabilities. Keep validation to source review and bounded local fixtures; do not develop payload chains, test availability on live services, or take action in shared environments.

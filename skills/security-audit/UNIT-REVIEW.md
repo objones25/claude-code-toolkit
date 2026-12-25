@@ -1,5 +1,32 @@
 # Unit review mode
 
+Contents:
+
+- Quick start
+- Failures
+- Parts
+- Steps
+- In an agent session
+- Second unit pass
+- Repeated runs
+- Cross-unit pass
+- Entry-point pass
+- Variant search
+- Companion sections
+- History lens
+- Stated invariants
+- Dependency check
+- Dependency parsers
+- What a reviewer reports
+- Reviewer settings
+- Second check
+- Chain step
+- Incremental audit
+- Use of the baseline in diff review mode
+- The threat model
+- Safety
+- Limits
+
 Unit review mode is the default full audit of this skill. It audits a repository, or a part of one, as a set of small reviews. A script divides the files into units. One reviewer reads each unit completely and returns its findings. A second script merges the results into one report and one baseline. The reviewer, the finding contract, and the threat model are the same as in diff review mode.
 
 The two modes work as a pair:

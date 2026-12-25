@@ -1,4 +1,15 @@
 # Protocols, RPC, and Messaging Hunting
+
+Contents:
+
+- Core discipline (include in every agent prompt for this domain)
+- Framing, schema, and interpretation attack classes (subagent_type: `general`)
+- RPC identity and authorization attack classes (subagent_type: `general`)
+- Broker and queue isolation attack classes (subagent_type: `general`)
+- Replay, ordering, and transaction attack classes (subagent_type: `general`)
+- More attack classes (subagent_type: `general`)
+- Universal moves (apply across the above)
+- Validation rules (apply before reporting ANY finding here)
 Signals: grpc, protobuf, rpc\b, thrift, capnp, queue, kafka, nats\b, amqp, rabbitmq, pubsub, sqs\b, webhook, websocket, graphql, consumer, producer, subscri
 Path signals: \.(proto|thrift|graphqls?|gql|avsc|capnp)$, rpc, queue, webhook, consumer
 

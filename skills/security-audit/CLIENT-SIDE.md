@@ -1,4 +1,16 @@
 # Client-Side and Browser Hunting
+
+Contents:
+
+- Core discipline (include in every agent prompt for this domain)
+- DOM and object-state attack classes (subagent_type: `general`)
+- Cross-origin messaging and network attack classes (subagent_type: `general`)
+- Service-worker and browser-storage attack classes (subagent_type: `general`)
+- Cross-site information leak classes (subagent_type: `general`)
+- UI-redress and navigation attack classes (subagent_type: `general`)
+- More attack classes (subagent_type: `general`)
+- Universal moves (apply across the above)
+- Validation rules (apply before reporting ANY finding here)
 Signals: document\., window\., *innerHTML, *outerHTML, *dangerouslySetInnerHTML, *postMessage, *localStorage, *sessionStorage, location\.(href|hash|search), *serviceWorker, v-html\b, \{@html\b
 Path signals: \.(jsx|tsx|vue|svelte|html?)$
 

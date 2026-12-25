@@ -1,4 +1,18 @@
 # HTTP-Protocol and Authentication Hunting
+
+Contents:
+
+- Core discipline (include in every agent prompt for this domain)
+- HTTP framing and cache attack classes (subagent_type: `general`)
+- Routing and body-parser agreement attack classes (subagent_type: `general`)
+- Authentication-coverage attack classes (subagent_type: `general`)
+- Browser-session attack classes (subagent_type: `general`)
+- Federated-identity attack classes (subagent_type: `general`)
+- MFA, passkey, and account-transition attack classes (subagent_type: `general`)
+- API-key and mTLS attack classes (subagent_type: `general`)
+- More attack classes (subagent_type: `general`)
+- Universal moves (apply across the above)
+- Validation rules (apply before reporting ANY finding here)
 Signals: session, cookie, oauth, oidc, saml, jwt, csrf, xsrf, webauthn, passkey, mfa, totp, password, login, logout, redirect_uri, set-cookie, bearer, api[-_]?key, api[-_]?token, *captcha, turnstile, permit_?all, allow_?anonymous, request_?matchers
 Path signals: auth, login, session, oauth, saml, sso, cookie, csrf, token, security
 
