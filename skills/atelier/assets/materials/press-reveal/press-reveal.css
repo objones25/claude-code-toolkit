@@ -1,0 +1,46 @@
+/* press-reveal: two color plates slide into register under the black (key) plate as you scroll.
+   Without scroll timelines, or with reduced motion, the element is simply in register. Uses ::before and ::after. */
+.press-reveal { position: relative; isolation: isolate; }
+.press-reveal::before, .press-reveal::after {
+  content: attr(data-text);
+  content: attr(data-text) / "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  padding: inherit;
+  pointer-events: none;
+  opacity: 0;
+  text-shadow: none;
+}
+.press-reveal::before { color: var(--press-reveal-a, var(--viz-1)); --_x: -1; --_y: -0.5; }
+.press-reveal::after { color: var(--press-reveal-b, var(--viz-2)); --_x: 1; --_y: 0.6; }
+
+/* cards and figures: the plates are frames */
+.press-reveal--block::before, .press-reveal--block::after {
+  content: "";
+  padding: 0;
+  border: 2px solid currentColor;
+  border-radius: inherit;
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .press-reveal::before, .press-reveal::after {
+      /* linear: the scroll already sets the pace, and an ease-out would finish almost at once */
+      animation: press-reveal-register var(--press-reveal-ease, linear) both;
+      animation-timeline: view();
+      animation-range: entry 0% var(--press-reveal-end, cover 35%);
+    }
+    /* for the last element on a page, which cannot scroll further up */
+    .press-reveal--end::before, .press-reveal--end::after { --press-reveal-end: entry 100%; }
+  }
+}
+/* brutalist has no motion at all */
+[data-theme="brutalist"] .press-reveal::before, [data-theme="brutalist"] .press-reveal::after,
+[data-theme="brutalist"].press-reveal::before, [data-theme="brutalist"].press-reveal::after { animation: none; }
+@keyframes press-reveal-register {
+  from { translate: calc(var(--_x) * var(--press-reveal-distance, 22px)) calc(var(--_y) * var(--press-reveal-distance, 22px)); opacity: 1; }
+  85% { opacity: 1; }
+  to { translate: 0 0; opacity: 0; }
+}
+@media print, (forced-colors: active) { .press-reveal::before, .press-reveal::after { display: none; } }

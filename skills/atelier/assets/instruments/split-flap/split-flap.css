@@ -1,0 +1,17 @@
+.split-flap {
+  position: relative; display: block; width: fit-content; max-width: 100%; overflow-x: auto;
+  padding: var(--space-3); background: color-mix(in oklch, var(--split-flap-tile, light-dark(color-mix(in oklch, var(--ink) 92%, var(--surface)), var(--surface-2))) 70%, var(--surface));
+  border: var(--frame); border-radius: var(--radius-m); box-shadow: var(--shadow-2);
+}
+.split-flap__board { display: grid; grid-template-columns: repeat(var(--split-flap-cols), 1ch); gap: 0.3em 2px; font: var(--weight-strong) var(--split-flap-size, 1.25rem)/1 var(--font-mono); }
+/* 1ch columns sized by the board font; the tile is wider than the glyph via padding on the track */
+.split-flap__board { grid-template-columns: repeat(var(--split-flap-cols), 1.05em); }
+.split-flap__cell { position: relative; height: 1.7em; perspective: 4em; color: var(--split-flap-ink, light-dark(var(--surface), var(--ink))); }
+.split-flap__half { position: absolute; left: 0; right: 0; height: 50%; overflow: hidden; background: var(--split-flap-tile, light-dark(color-mix(in oklch, var(--ink) 92%, var(--surface)), var(--surface-2))); backface-visibility: hidden; }
+.split-flap__top { top: 0; border-radius: var(--radius-s) var(--radius-s) 0 0; background: color-mix(in oklch, var(--split-flap-tile, light-dark(color-mix(in oklch, var(--ink) 92%, var(--surface)), var(--surface-2))) 93%, var(--split-flap-ink, light-dark(var(--surface), var(--ink)))); transform-origin: bottom; }
+.split-flap__bottom { bottom: 0; border-radius: 0 0 var(--radius-s) var(--radius-s); border-top: 1px solid color-mix(in oklch, var(--split-flap-tile, light-dark(color-mix(in oklch, var(--ink) 92%, var(--surface)), var(--surface-2))) 40%, black); transform-origin: top; }
+.split-flap__glyph { display: block; height: 1.7em; line-height: 1.7em; text-align: center; white-space: pre; }
+.split-flap__bottom .split-flap__glyph { transform: translateY(-50%); }
+.split-flap__flap { visibility: hidden; }
+.split-flap__text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .split-flap__flap { display: none; } }

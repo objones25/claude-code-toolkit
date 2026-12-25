@@ -1,0 +1,47 @@
+/* crt-screen: scanlines, tube vignette and phosphor bloom. Uses ::before and ::after. */
+[data-theme] { --crt-screen-bloom: 0%; }
+[data-theme="phosphor"] { --crt-screen-bloom: 60%; }
+
+.crt-screen {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background-color: var(--bg);
+  color: var(--ink);
+  text-shadow: 0 0 0.45em color-mix(in oklch, currentColor var(--crt-screen-bloom, 0%), transparent);
+}
+/* columns scroll on narrow screens instead of wrapping into each other */
+.crt-screen pre { white-space: pre; overflow-x: auto; }
+/* headings keep the bloom even where a theme sets its own heading shadow */
+.crt-screen :is(h1, h2, h3, h4) { text-shadow: inherit; }
+.crt-screen svg { filter: drop-shadow(0 0 4px color-mix(in oklch, var(--accent) var(--crt-screen-bloom, 0%), transparent)); }
+.crt-screen::before, .crt-screen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.crt-screen::before {
+  --_edge: oklch(from var(--bg) calc(l * 0.55) c h);
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 2px,
+      color-mix(in oklch, var(--bg) var(--crt-screen-scanline, 40%), transparent) 2px 3px),
+    radial-gradient(130% 120% at 50% 50%, transparent 62%,
+      color-mix(in oklch, var(--_edge) var(--crt-screen-vignette, 45%), transparent));
+}
+/* optional slow refresh band. A drift, never a flicker. */
+.crt-screen--sweep::after {
+  height: 30%;
+  bottom: auto;
+  background: linear-gradient(to bottom, transparent, color-mix(in oklch, var(--ink) 7%, transparent), transparent);
+  animation: crt-screen-sweep var(--crt-screen-sweep-time, 7s) linear infinite;
+}
+@keyframes crt-screen-sweep { from { translate: 0 -100%; } to { translate: 0 450%; } }
+/* brutalist has no motion at all */
+[data-theme="brutalist"] .crt-screen--sweep::after, [data-theme="brutalist"].crt-screen--sweep::after { display: none; }
+@media (prefers-reduced-motion: reduce) { .crt-screen--sweep::after { display: none; } }
+@media (prefers-contrast: more), print, (forced-colors: active) {
+  .crt-screen { text-shadow: none; }
+  .crt-screen::before, .crt-screen::after { display: none; }
+}

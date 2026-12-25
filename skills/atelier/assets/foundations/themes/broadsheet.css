@@ -1,0 +1,20 @@
+/* broadsheet: a newspaper. Newsprint, black ink, column rules, a navy spot color, tabloid grotesk headlines over a serif text face.
+   https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400..700&family=Schibsted+Grotesk:wght@400..900&family=IBM+Plex+Mono:wght@400;500&display=swap */
+[data-theme="broadsheet"] {
+  color-scheme: light;
+  --bg: oklch(94% 0.012 95); --surface: oklch(96.5% 0.008 95); --surface-2: oklch(90% 0.014 95);
+  --ink: oklch(20% 0 0); --ink-2: oklch(33% 0 0); --ink-3: oklch(44% 0 0);
+  --line: oklch(82% 0.01 95); --line-strong: oklch(30% 0 0);
+  --accent: oklch(38% 0.09 255); --accent-ink: oklch(98% 0.005 95); --accent-soft: oklch(90% 0.03 255); --focus: oklch(38% 0.09 255);
+  --good: oklch(46% 0.1 150); --warn: oklch(52% 0.11 72); --bad: oklch(49% 0.16 27);
+  --viz-1: oklch(44% 0.105 255); --viz-2: oklch(44% 0.11 5); --viz-3: oklch(55% 0.11 70); --viz-4: oklch(58% 0.17 5); --viz-5: oklch(47% 0.11 150); --viz-6: oklch(60% 0.18 140);
+  --viz-seq-lo: oklch(89% 0.02 255); --viz-seq-hi: oklch(33% 0.09 255);
+  --font-body: "Newsreader", Georgia, serif; --font-display: "Schibsted Grotesk", "Helvetica Neue", sans-serif; --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --weight-display: 800; --tracking-display: -0.025em; --leading: 1.45; --leading-tight: 1.02;
+  --radius-s: 0px; --radius-m: 0px; --radius-l: 0px;
+  --shadow-1: none; --shadow-2: 0 0 0 1px oklch(20% 0 0);
+  --grain-opacity: 0.08;
+  --frame: 0 solid transparent; --heading-rule: 4px double var(--ink); --heading-rule-gap: var(--space-2);
+  --backdrop: none; --backdrop-size: auto;
+  --hover-lift: 0px;
+}

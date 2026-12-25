@@ -1,0 +1,20 @@
+/* nocturne: an instrument panel at night. Warm graphite, one amber indicator, a serif for headlines.
+   https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap */
+[data-theme="nocturne"] {
+  color-scheme: dark;
+  --bg: oklch(17.5% 0.008 70); --surface: oklch(21% 0.009 70); --surface-2: oklch(25.5% 0.01 70);
+  --ink: oklch(93% 0.012 80); --ink-2: oklch(80% 0.012 80); --ink-3: oklch(67% 0.012 80);
+  --line: oklch(31% 0.01 70); --line-strong: oklch(53% 0.012 70);
+  --accent: oklch(79% 0.145 72); --accent-ink: oklch(18% 0.02 70); --accent-soft: oklch(30% 0.05 72); --focus: oklch(79% 0.145 72);
+  --good: oklch(76% 0.13 155); --warn: oklch(79% 0.145 72); --bad: oklch(68% 0.17 28);
+  --viz-1: oklch(69% 0.145 72); --viz-2: oklch(69% 0.11 230); --viz-3: oklch(69% 0.12 145); --viz-4: oklch(60% 0.14 20); --viz-5: oklch(69% 0.11 320); --viz-6: oklch(56% 0.11 105);
+  --viz-seq-lo: oklch(26% 0.02 72); --viz-seq-hi: oklch(85% 0.15 75);
+  --font-body: "Geist", system-ui, sans-serif; --font-display: "Instrument Serif", Georgia, serif; --font-mono: "Geist Mono", ui-monospace, monospace;
+  --weight-display: 400; --tracking-display: -0.01em;
+  --radius-s: 4px; --radius-m: 8px; --radius-l: 14px;
+  --shadow-1: 0 1px 0 oklch(100% 0 0 / 0.04) inset, 0 1px 2px oklch(0% 0 0 / 0.4); --shadow-2: 0 1px 0 oklch(100% 0 0 / 0.05) inset, 0 16px 40px oklch(0% 0 0 / 0.5);
+  --grain-opacity: 0.05;
+  --frame: 1px solid var(--line); --heading-rule: none; --heading-rule-gap: 0;
+  --backdrop: radial-gradient(ellipse at top, color-mix(in oklch, var(--accent) 6%, transparent), transparent 60%); --backdrop-size: auto;
+  --hover-lift: -3px;
+}

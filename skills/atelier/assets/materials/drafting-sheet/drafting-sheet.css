@@ -1,0 +1,65 @@
+/* drafting-sheet: ruled backgrounds drawn from the line tokens, plus a drawing frame and title block. */
+.drafting-sheet {
+  --_step: var(--drafting-sheet-step, 8px);
+  --_minor: color-mix(in oklch, var(--drafting-sheet-ink, var(--line-strong)) 16%, transparent);
+  --_major: color-mix(in oklch, var(--drafting-sheet-ink, var(--line-strong)) 36%, transparent);
+  color: var(--ink);
+  background-color: var(--drafting-sheet-paper, var(--surface));
+  background-image:
+    linear-gradient(var(--_major) 1px, transparent 1px),
+    linear-gradient(90deg, var(--_major) 1px, transparent 1px),
+    linear-gradient(var(--_minor) 1px, transparent 1px),
+    linear-gradient(90deg, var(--_minor) 1px, transparent 1px);
+  background-size:
+    calc(var(--_step) * 5) calc(var(--_step) * 5), calc(var(--_step) * 5) calc(var(--_step) * 5),
+    var(--_step) var(--_step), var(--_step) var(--_step);
+  background-position: -1px -1px;
+}
+.drafting-sheet--dots {
+  background-image: radial-gradient(circle at 1px 1px, var(--_major) 1.25px, transparent 1.75px);
+  background-size: calc(var(--_step) * 2) calc(var(--_step) * 2);
+}
+.drafting-sheet--iso {
+  --_gap: calc(var(--_step) * 3);
+  background-image:
+    repeating-linear-gradient(30deg, var(--_minor) 0 1px, transparent 1px var(--_gap)),
+    repeating-linear-gradient(-30deg, var(--_minor) 0 1px, transparent 1px var(--_gap)),
+    repeating-linear-gradient(90deg, var(--_minor) 0 1px, transparent 1px var(--_gap));
+  background-size: auto;
+}
+/* lab notebook: feint rules and one margin line. Set line-height to the rule. */
+.drafting-sheet--ledger {
+  --_rule: var(--drafting-sheet-rule, 2rem);
+  line-height: var(--_rule);
+  padding-block: var(--_rule);
+  background-image:
+    linear-gradient(90deg, transparent 3rem, color-mix(in oklch, var(--bad) 55%, transparent) 3rem calc(3rem + 1px), transparent calc(3rem + 1px)),
+    repeating-linear-gradient(to bottom, transparent 0 calc(var(--_rule) - 1px), var(--_major) calc(var(--_rule) - 1px) var(--_rule));
+  background-size: auto;
+  background-position: 0 0;
+}
+/* every line of text is one rule tall, so no rule strikes through a heading */
+.drafting-sheet--ledger :is(h1, h2, h3, h4, p, li, dt, dd) { margin-block: 0; padding-block: 0; border: 0; line-height: var(--_rule); }
+.drafting-sheet--frame {
+  border: var(--border-w) solid var(--line-strong);
+  outline: var(--border-w) solid var(--line-strong);
+  outline-offset: calc(-1 * var(--space-3));
+}
+.drafting-sheet__title-block {
+  display: grid;
+  grid-template-columns: auto auto;
+  width: fit-content;
+  margin: var(--space-4) 0 0 auto;
+  border-top: var(--border-w) solid var(--line-strong);
+  border-left: var(--border-w) solid var(--line-strong);
+  background: var(--drafting-sheet-paper, var(--surface));
+  font: var(--text-xs) / 1.4 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.drafting-sheet__title-block > * {
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border-right: var(--border-w) solid var(--line-strong);
+  border-bottom: var(--border-w) solid var(--line-strong);
+}
+.drafting-sheet__title-block dt { color: var(--ink-3); }

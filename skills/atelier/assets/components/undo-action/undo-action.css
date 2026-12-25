@@ -1,0 +1,23 @@
+/* Buttons for destructive actions. .undo-action acts at once; .undo-action--hold must be held. */
+.undo-action {
+  font: var(--weight-strong) var(--text-s)/1.2 var(--font-body); color: var(--ink); cursor: pointer;
+  background: var(--surface); border: var(--border-w) solid var(--line-strong); border-radius: var(--radius-s);
+  padding: var(--space-2) var(--space-4);
+}
+.undo-action:hover { background: var(--surface-2); }
+.undo-action:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.undo-action--hold {
+  border: 2px solid var(--undo-action-tone, var(--bad)); user-select: none; -webkit-user-select: none; touch-action: none; -webkit-touch-callout: none;
+  background: linear-gradient(color-mix(in oklch, var(--undo-action-tone, var(--bad)) 30%, transparent) 0 0) left / 0% 100% no-repeat, var(--surface);
+  transition: background-size var(--dur-1) var(--ease-out);
+}
+.undo-action--hold:hover { background-color: var(--surface); }
+.undo-action--hold[data-holding] { background-size: 100% 100%, auto; transition: background-size var(--undo-action-hold, 1200ms) linear; }
+.undo-action--hold[data-armed] { background: color-mix(in oklch, var(--undo-action-tone, var(--bad)) 30%, var(--surface)); }
+/* The labels share one cell so the button never changes width under the pointer. */
+.undo-action__labels { display: grid; justify-items: center; }
+.undo-action__labels > span { grid-area: 1 / 1; visibility: hidden; }
+.undo-action__labels > span[data-on] { visibility: visible; }
+.undo-action__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.undo-action--hold[data-still][data-holding] { transition: none; background-size: 0% 100%, auto; }
+@media (prefers-reduced-motion: reduce) { .undo-action--hold, .undo-action--hold[data-holding] { transition: none; background-size: 0% 100%, auto; } }

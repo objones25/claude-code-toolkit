@@ -1,0 +1,22 @@
+/* data-numerals: numeral utilities and aligned data tables. */
+.data-numerals, .data-numerals-tabular { font-family: var(--data-numerals-font, var(--font-mono)); font-variant-numeric: tabular-nums; }
+.data-numerals-proportional { font-variant-numeric: proportional-nums; }
+/* These two act only if the font file has the feature; Google Fonts' served files mostly do not. */
+.data-numerals-oldstyle { font-variant-numeric: oldstyle-nums; }
+.data-numerals-zero { font-variant-numeric: slashed-zero; }
+
+.data-numerals__unit { font-size: 0.72em; color: var(--ink-3); margin-inline-start: 0.2em; letter-spacing: 0.02em; }
+
+/* built fraction: works in every font, unlike diagonal-fractions */
+.data-numerals__fraction { white-space: nowrap; }
+.data-numerals__fraction sup, .data-numerals__fraction sub { font-size: 0.64em; line-height: 0; position: relative; vertical-align: baseline; }
+.data-numerals__fraction sup { top: -0.55em; }
+.data-numerals__fraction sub { bottom: -0.05em; }
+
+table.data-numerals-table { border-collapse: collapse; width: 100%; }
+.data-numerals-table :is(th, td) { padding: var(--space-2) var(--space-3); border-bottom: var(--border-w) solid var(--line); text-align: right; white-space: nowrap; }
+.data-numerals-table th { font-weight: var(--weight-strong); font-size: var(--text-s); color: var(--ink-2); vertical-align: bottom; }
+.data-numerals-table thead th { border-bottom-color: var(--line-strong); }
+.data-numerals-table :is(th, td):first-child { text-align: left; }
+.data-numerals-table td:not(:first-child) { font-family: var(--data-numerals-font, var(--font-mono)); font-size: var(--text-s); font-variant-numeric: tabular-nums; }
+.data-numerals__frac { display: inline-block; text-align: left; }

@@ -1,0 +1,22 @@
+/* brutalist: the browser, unstyled on purpose. White, black, default link blue, Times; visible borders, no radius, no shadow, and no motion at all.
+   https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&display=swap  (body and display are the system Times) */
+[data-theme="brutalist"] {
+  color-scheme: light;
+  --bg: oklch(100% 0 0); --surface: oklch(100% 0 0); --surface-2: oklch(95% 0 0);
+  --ink: oklch(0% 0 0); --ink-2: oklch(25% 0 0); --ink-3: oklch(40% 0 0);
+  --line: oklch(0% 0 0); --line-strong: oklch(0% 0 0);
+  --accent: oklch(38% 0.29 264); --accent-ink: oklch(100% 0 0); --accent-soft: oklch(93% 0.04 264); --focus: oklch(38% 0.29 264);
+  --good: oklch(45% 0.15 145); --warn: oklch(50% 0.12 70); --bad: oklch(50% 0.2 27);
+  --viz-1: oklch(44% 0.3 264); --viz-2: oklch(44% 0.11 0); --viz-3: oklch(53% 0.21 30); --viz-4: oklch(47% 0.14 145); --viz-5: oklch(44% 0.2 310); --viz-6: oklch(51% 0.11 240);
+  --viz-seq-lo: oklch(95% 0.02 264); --viz-seq-hi: oklch(38% 0.29 264);
+  --font-body: "Times New Roman", Times, serif; --font-display: "Times New Roman", Times, serif; --font-mono: "Courier Prime", "Courier New", monospace;
+  --weight-display: 700; --tracking-display: 0; --leading: 1.4;
+  --radius-s: 0px; --radius-m: 0px; --radius-l: 0px;
+  --shadow-1: none; --shadow-2: 0 0 0 2px oklch(0% 0 0);
+  --ease-out: linear; --ease-in-out: linear; --ease-spring: linear;
+  --dur-1: 0ms; --dur-2: 0ms; --dur-3: 0ms; --dur-4: 0ms;
+  --grain-opacity: 0;
+  --frame: 1px solid var(--ink); --heading-rule: none; --heading-rule-gap: 0;
+  --backdrop: none; --backdrop-size: auto;
+  --hover-fill: var(--ink); --hover-ink: var(--bg); --hover-lift: 0px;
+}

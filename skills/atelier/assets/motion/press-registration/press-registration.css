@@ -1,0 +1,28 @@
+/* press-registration: two ink plates arrive out of register and snap together. CSS only.
+   data-register          on text (plates are text-shadows, so the words are never duplicated)
+   data-register="block"  on a panel or card (plates are box-shadows behind it) */
+@media (prefers-reduced-motion: no-preference) {
+  [data-register] {
+    animation: press-registration-text var(--press-registration-dur, var(--spring-bouncy-dur, var(--dur-4)))
+      var(--press-registration-ease, var(--spring-bouncy, var(--ease-spring))) var(--press-registration-delay, 0ms) backwards;
+  }
+  [data-register="block"] { animation-name: press-registration-block; }
+}
+
+@keyframes press-registration-text {
+  from {
+    color: transparent;
+    text-shadow:
+      calc(var(--press-registration-offset, 0.16em) * -1) calc(var(--press-registration-offset, 0.16em) * -0.5) 0 var(--press-registration-a, var(--viz-1)),
+      var(--press-registration-offset, 0.16em) calc(var(--press-registration-offset, 0.16em) * 0.5) 0 var(--press-registration-b, var(--viz-2));
+  }
+}
+@keyframes press-registration-block {
+  from {
+    opacity: 0;
+    box-shadow:
+      calc(var(--press-registration-offset, var(--space-4)) * -1) calc(var(--press-registration-offset, var(--space-4)) * -0.5) 0 var(--press-registration-a, var(--viz-1)),
+      var(--press-registration-offset, var(--space-4)) calc(var(--press-registration-offset, var(--space-4)) * 0.5) 0 var(--press-registration-b, var(--viz-2));
+  }
+  30% { opacity: 1; }
+}

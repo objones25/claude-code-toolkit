@@ -1,0 +1,20 @@
+/* swiss: international style. White, black, one red, a tight grotesk and a strict grid.
+   https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500&display=swap */
+[data-theme="swiss"] {
+  color-scheme: light;
+  --bg: oklch(99.2% 0 0); --surface: oklch(100% 0 0); --surface-2: oklch(95.5% 0 0);
+  --ink: oklch(14% 0 0); --ink-2: oklch(32% 0 0); --ink-3: oklch(48% 0 0);
+  --line: oklch(88% 0 0); --line-strong: oklch(14% 0 0);
+  --accent: oklch(57% 0.23 28); --accent-ink: oklch(100% 0 0); --accent-soft: oklch(94% 0.03 28); --focus: oklch(57% 0.23 28);
+  --good: oklch(50% 0.13 150); --warn: oklch(58% 0.14 65); --bad: oklch(57% 0.23 28);
+  --viz-1: oklch(57% 0.23 28); --viz-2: oklch(44% 0.11 0); --viz-3: oklch(62% 0.11 70); --viz-4: oklch(45% 0.12 250); --viz-5: oklch(52% 0.11 160); --viz-6: oklch(59% 0.12 350);
+  --viz-seq-lo: oklch(95% 0 0); --viz-seq-hi: oklch(14% 0 0);
+  --font-body: "Archivo", "Helvetica Neue", Arial, sans-serif; --font-display: "Archivo", "Helvetica Neue", Arial, sans-serif; --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --weight-display: 700; --tracking-display: -0.04em; --leading-tight: 0.98;
+  --radius-s: 0px; --radius-m: 0px; --radius-l: 0px;
+  --shadow-1: none; --shadow-2: 0 0 0 2px oklch(14% 0 0);
+  --grain-opacity: 0;
+  --frame: 0 solid transparent; --heading-rule: 6px solid var(--ink); --heading-rule-gap: var(--space-3);
+  --backdrop: none; --backdrop-size: auto;
+  --hover-fill: var(--ink); --hover-ink: var(--bg); --hover-lift: 0px;
+}

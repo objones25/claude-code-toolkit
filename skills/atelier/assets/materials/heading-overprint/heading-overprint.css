@@ -1,0 +1,11 @@
+/* heading-overprint: reads the --heading-overprint token (a text-shadow) for a second ink out of register. */
+/* zero specificity: a theme file that sets the token wins */
+:where([data-theme="riso"]) { --heading-overprint: 0.045em 0.03em 0 color-mix(in oklch, var(--accent) 85%, transparent); }
+
+.heading-overprint { text-shadow: var(--heading-overprint, none); }
+/* print the second ink in any theme */
+.heading-overprint--on {
+  text-shadow: var(--heading-overprint-x, 0.045em) var(--heading-overprint-y, 0.03em) 0
+    color-mix(in oklch, var(--heading-overprint-ink, var(--viz-2)) 85%, transparent);
+}
+@media print, (forced-colors: active) { .heading-overprint, .heading-overprint--on { text-shadow: none; } }

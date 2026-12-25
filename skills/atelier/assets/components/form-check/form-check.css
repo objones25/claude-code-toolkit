@@ -1,0 +1,28 @@
+.form-check { display: grid; gap: var(--space-4); color: var(--ink); font-family: var(--font-body); }
+.form-check__field { display: grid; gap: var(--space-1); min-width: 0; }
+.form-check__label { font-weight: var(--weight-strong); font-size: var(--text-s); }
+.form-check__hint { font-size: var(--text-s); color: var(--ink-2); }
+.form-check__control {
+  width: 100%; box-sizing: border-box; font: var(--text-m)/1.4 var(--font-body); color: var(--ink); caret-color: var(--accent);
+  background: var(--surface); border: var(--border-w) solid var(--line-strong); border-radius: var(--radius-s); padding: var(--space-2) var(--space-3);
+}
+.form-check__control:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.form-check__control[aria-invalid="true"] { border: 2px solid var(--form-check-tone, var(--bad)); }
+.form-check__error { display: flex; gap: var(--space-2); align-items: baseline; font-size: var(--text-s); font-weight: var(--weight-strong); }
+.form-check__error::before {
+  content: "!"; flex: none; width: 1.2em; height: 1.2em; display: grid; place-items: center; align-self: center;
+  font: 700 0.85em/1 var(--font-mono); border: 2px solid var(--form-check-tone, var(--bad)); border-radius: 50%;
+}
+.form-check__error:empty { display: none; }
+.form-check__summary { border: 2px solid var(--form-check-tone, var(--bad)); border-radius: var(--radius-m); background: var(--surface); box-shadow: var(--shadow-1); padding: var(--space-4); }
+.form-check__summary[hidden] { display: none; }
+.form-check__summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.form-check__summary-title { margin: 0 0 var(--space-2); font: var(--weight-display) var(--text-l)/var(--leading-tight) var(--font-display); }
+.form-check__summary ul { margin: 0; padding-left: 1.2em; font-size: var(--text-s); }
+.form-check__summary a { color: var(--ink); }
+.form-check__submit {
+  justify-self: start; font: var(--weight-strong) var(--text-s)/1 var(--font-body); cursor: pointer;
+  color: var(--accent-ink); background: var(--accent); border: var(--border-w) solid var(--accent); border-radius: var(--radius-s); padding: var(--space-3) var(--space-5);
+}
+.form-check__submit:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.form-check__submit[aria-busy="true"] { cursor: progress; background: var(--surface-2); color: var(--ink); border-color: var(--line-strong); }

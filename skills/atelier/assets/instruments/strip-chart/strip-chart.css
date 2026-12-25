@@ -1,0 +1,17 @@
+.strip-chart {
+  position: relative; display: block; min-width: 0; color: var(--ink);
+  border: var(--frame); border-radius: var(--radius-m); background: var(--surface); overflow: hidden;
+}
+.strip-chart__head { display: flex; align-items: baseline; gap: var(--space-3); padding: var(--space-2) var(--space-3); }
+.strip-chart__label { font: var(--text-s) var(--font-body); color: var(--ink-2); }
+.strip-chart__value { font: var(--weight-strong) var(--text-m) var(--font-mono); font-variant-numeric: tabular-nums; margin-inline-start: auto; }
+.strip-chart__pause { font: var(--text-xs) var(--font-mono); color: var(--ink); background: var(--surface); border: var(--border-w) solid var(--line-strong); border-radius: var(--radius-s); padding: var(--space-1) var(--space-2); cursor: pointer; }
+.strip-chart__pause[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.strip-chart__pause:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.strip-chart__paper { display: block; width: 100%; height: var(--strip-chart-height, 11rem); background: var(--strip-chart-paper, var(--surface)); }
+.strip-chart__data { font: var(--text-xs) var(--font-mono); padding: var(--space-1) var(--space-3); }
+.strip-chart__data summary { cursor: pointer; }
+.strip-chart__data summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.strip-chart__data table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; margin-block: var(--space-2); }
+.strip-chart__data th, .strip-chart__data td { text-align: start; padding: 2px var(--space-2) 2px 0; border-bottom: var(--border-w) solid var(--line); }
+@media (prefers-reduced-motion: reduce) { .strip-chart__paper { transition: none; } /* the script redraws once a second */ }

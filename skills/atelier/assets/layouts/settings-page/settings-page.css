@@ -1,0 +1,41 @@
+/* settings-page: a title, sections, and a sticky in-page nav. Also fits record detail pages.
+   Regions: __head __nav __content; inside, __section and __row (label and help | control). */
+.settings-page {
+  --settings-page-nav: 13rem;
+  --settings-page-width: 66rem;
+  --settings-page-label: 18rem;
+  container: settings-page / inline-size;
+  min-height: 100dvh;
+  background-color: var(--bg); background-image: var(--backdrop); background-size: var(--backdrop-size); color: var(--ink);
+  font: var(--weight-body) var(--text-m)/var(--leading) var(--font-body);
+  padding: var(--space-6) var(--space-5) var(--space-8);
+}
+:where(.settings-page, .settings-page *) { box-sizing: border-box; }
+:where(.settings-page h1, .settings-page h2) { margin: 0; font-family: var(--font-display); font-weight: var(--weight-display); line-height: var(--leading-tight); letter-spacing: var(--tracking-display); }
+:where(.settings-page h1) { font-size: var(--text-2xl); }
+:where(.settings-page h2) { font-size: var(--text-l); }
+:where(.settings-page p) { margin: var(--space-1) 0 0; color: var(--ink-2); font-size: var(--text-s); }
+.settings-page__frame { max-width: var(--settings-page-width); margin-inline: auto; display: grid; gap: var(--space-6); grid-template-columns: var(--settings-page-nav) minmax(0, 1fr); grid-template-areas: "head head" "nav content"; }
+.settings-page__head { grid-area: head; border-bottom: var(--border-w) solid var(--line-strong); padding-bottom: var(--space-4); }
+.settings-page__nav { grid-area: nav; position: sticky; top: var(--space-4); align-self: start; min-width: 0; }
+.settings-page__nav ul { list-style: none; margin: 0; padding: 0; }
+.settings-page__nav a { display: block; padding: var(--space-2) var(--space-3); color: var(--ink-2); text-decoration: none; border-left: 3px solid var(--line); white-space: nowrap; font-size: var(--text-s); }
+.settings-page__nav a[aria-current="true"] { color: var(--ink); border-color: var(--accent); font-weight: var(--weight-strong); }
+.settings-page__nav a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.settings-page__content { grid-area: content; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-7); }
+.settings-page__section { scroll-margin-top: var(--space-4); min-width: 0; }
+.settings-page__row { display: grid; grid-template-columns: var(--settings-page-label) minmax(0, 1fr); gap: var(--space-2) var(--space-5); align-items: start; padding-block: var(--space-4); border-bottom: var(--border-w) solid var(--line); }
+.settings-page__row > * { min-width: 0; }
+.settings-page__row label, .settings-page__label { display: block; font-weight: var(--weight-strong); }
+.settings-page input:is([type="text"], [type="email"], [type="time"], [type="number"]), .settings-page select { font: inherit; color: var(--ink); background: var(--surface); border: var(--border-w) solid var(--line-strong); border-radius: var(--radius-s); padding: var(--space-2) var(--space-3); max-width: 100%; }
+.settings-page__button { font: inherit; font-weight: var(--weight-strong); cursor: pointer; color: var(--accent-ink); background: var(--accent); border: var(--border-w) solid var(--accent); border-radius: var(--radius-s); padding: var(--space-2) var(--space-4); }
+.settings-page :is(input, select, button):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+@container settings-page (max-width: 48rem) {
+  .settings-page__frame { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "nav" "content"; }
+  .settings-page__nav { top: 0; z-index: 2; background: var(--bg); border-bottom: var(--border-w) solid var(--line); }
+  .settings-page__nav ul { display: flex; overflow-x: auto; }
+  .settings-page__nav a { border-left: 0; border-bottom: 3px solid transparent; }
+  .settings-page__section { scroll-margin-top: var(--space-8); }
+  .settings-page__row { grid-template-columns: minmax(0, 1fr); }
+}

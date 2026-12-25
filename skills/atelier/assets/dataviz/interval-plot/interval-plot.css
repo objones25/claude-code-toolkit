@@ -1,0 +1,17 @@
+.interval { container-type: inline-size; }
+.interval__note { margin: 0 0 var(--space-3); }
+.interval__rows { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; column-gap: var(--space-3); align-items: center; }
+.interval__label { font-size: var(--text-s); }
+.interval__base { stroke: var(--interval-base, var(--accent)); stroke-width: 2px; stroke-dasharray: 4 3; }
+.interval__whisker { stroke: var(--interval-ink, var(--ink)); stroke-width: 1.5px; }
+.interval__dot { fill: var(--interval-ink, var(--ink)); stroke: var(--viz-surface, var(--surface)); stroke-width: 1.5px; }
+.interval__dot--open { fill: var(--viz-surface, var(--surface)); stroke: var(--interval-ink, var(--ink)); stroke-width: 2px; }
+.interval__read { display: flex; flex-direction: column; text-align: right; line-height: 1.3; padding-block: 2px; }
+.interval__axis { grid-column: 2; }
+.interval__axis line { stroke: var(--line-strong); stroke-width: 1px; }
+@container (max-width: 26rem) {
+  .interval__rows { grid-template-columns: minmax(0, 1fr) max-content; }
+  .interval__label { grid-column: 1 / -1; margin-top: var(--space-2); }
+  .interval__axis { grid-column: 1; }
+  .interval__axis text:nth-of-type(even) { display: none; }
+}

@@ -1,0 +1,44 @@
+/* app-shell: brand, top bar, side navigation, content, and a slot for a command palette.
+   Regions: __brand __top __side __main __palette. Load after tokens.css. */
+.app-shell {
+  --app-shell-side: 14rem;
+  --app-shell-pad: var(--space-5);
+  --app-shell-card-min: 16rem;
+  container: app-shell / inline-size;
+  min-height: 100dvh;
+  background-color: var(--bg); background-image: var(--backdrop); background-size: var(--backdrop-size); color: var(--ink);
+  font: var(--weight-body) var(--text-m)/var(--leading) var(--font-body);
+}
+:where(.app-shell, .app-shell *) { box-sizing: border-box; }
+:where(.app-shell h1, .app-shell h2) { margin: 0; font-family: var(--font-display); font-weight: var(--weight-display); line-height: var(--leading-tight); letter-spacing: var(--tracking-display); }
+.app-shell__frame {
+  display: grid; min-height: 100dvh;
+  grid-template-columns: var(--app-shell-side) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  grid-template-areas: "brand top" "side main";
+}
+.app-shell__brand, .app-shell__top { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--app-shell-pad); border-bottom: var(--border-w) solid var(--line); }
+.app-shell__brand { grid-area: brand; border-right: var(--border-w) solid var(--line); background: var(--surface-2); font-family: var(--font-display); font-weight: var(--weight-strong); }
+.app-shell__top { grid-area: top; flex-wrap: wrap; justify-content: space-between; min-width: 0; background: var(--surface); }
+.app-shell__side { grid-area: side; border-right: var(--border-w) solid var(--line); background: var(--surface-2); min-width: 0; }
+.app-shell__side ul { list-style: none; margin: 0; padding: var(--space-3); position: sticky; top: 0; max-height: 100dvh; overflow: auto; }
+.app-shell__side a { display: flex; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-s); color: var(--ink-2); text-decoration: none; white-space: nowrap; font-size: var(--text-s); }
+.app-shell__side a:hover { color: var(--ink); background: var(--surface); }
+.app-shell__side a[aria-current="page"] { color: var(--ink); background: var(--surface); font-weight: var(--weight-strong); box-shadow: inset 3px 0 0 var(--accent); }
+.app-shell__side a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.app-shell__main { grid-area: main; min-width: 0; padding: var(--app-shell-pad); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--app-shell-pad); }
+.app-shell__heading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-3); }
+.app-shell__cards { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--app-shell-card-min)), 1fr)); }
+.app-shell__card { min-width: 0; padding: var(--space-4); background: var(--surface); border: var(--frame); border-radius: var(--radius-m); box-shadow: var(--shadow-1); }
+.app-shell__palette { display: contents; }
+
+@container app-shell (max-width: 48rem) {
+  .app-shell__frame { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto 1fr; grid-template-areas: "brand top" "side side" "main main"; }
+  .app-shell__side { border-right: 0; border-bottom: var(--border-w) solid var(--line); }
+  .app-shell__side ul { position: static; display: flex; overflow-x: auto; padding: var(--space-2); }
+  .app-shell__side a[aria-current="page"] { box-shadow: inset 0 -3px 0 var(--accent); }
+  .app-shell { --app-shell-pad: var(--space-3); }
+  .app-shell__frame, .app-shell__main { --app-shell-pad: var(--space-3); }
+}
+.app-shell__top button { font: var(--text-s) var(--font-body); color: var(--ink); background: var(--surface); border: var(--border-w) solid var(--line-strong); border-radius: var(--radius-s); padding: var(--space-1) var(--space-3); cursor: pointer; }
+.app-shell__top button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
