@@ -1,9 +1,0 @@
-/* timing for view-morph.js only; other view transitions on the page are untouched */
-@media (prefers-reduced-motion: no-preference) {
-  :root[data-view-morph]::view-transition-group(*),
-  :root[data-view-morph]::view-transition-old(*),
-  :root[data-view-morph]::view-transition-new(*) {
-    animation-duration: var(--view-morph-dur-now, var(--dur-3));
-    animation-timing-function: var(--view-morph-ease-now, var(--ease-in-out));
-  }
-}

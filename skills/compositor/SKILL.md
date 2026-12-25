@@ -42,7 +42,7 @@ The other options, the report and the skip rules are in `references/api.md`. Sou
 3. Call `setProse` on headings and paragraphs, or `compose` on one element.
 4. Read `report.broken` for each. Anything above 0 means the browser broke a line elsewhere than planned.
 
-`index.html` with `demo.js` is a spread that sets one text natively and with compositor, with live counts and a river overlay. Serve the folder (`python3 -m http.server`), because modules don't load from `file://`. It carries its own CSS (nothing from the `atelier` skill) and loads EB Garamond from Google Fonts. Run the `unslop` skill on any finished page, in polish mode.
+`index.html` with `demo.js` is a spread that sets one text natively and with compositor, with live counts and a river overlay. Serve the folder (`python3 -m http.server`), because modules don't load from `file://`. It carries its own CSS (nothing from the atelier plugin) and loads EB Garamond from Google Fonts. Run the `unslop` skill on any finished page, in polish mode.
 
 ## Which mode, and why
 

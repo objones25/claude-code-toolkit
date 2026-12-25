@@ -7,7 +7,6 @@ The hooks of the `objones` plugin. Each one either blocks an action with a reaso
 | [bash_guard.py](bash_guard.py) | PreToolUse, `Bash` | Blocks risky git and shell commands (below) |
 | [config_guard.py](config_guard.py) | PreToolUse, `Edit\|Write` | Blocks changes to an existing ruff, pyright or mypy configuration |
 | [ruff_on_edit.py](ruff_on_edit.py) | PostToolUse, `Edit\|Write` | Formats and fixes an edited Python file with ruff and reports what is left. Only in projects that configure ruff |
-| [theme_contrast.py](theme_contrast.py) | PostToolUse, `Edit\|Write` | Measures an edited CSS theme with the atelier skill's contrast checker and reports failing pairs |
 | [notify_idle.py](notify_idle.py) | Notification, `idle_prompt` | Shows a desktop notification when Claude is waiting for you |
 | [compact_context.py](compact_context.py) | SessionStart, `compact` | Gives Claude the branch, uncommitted files and recent commits after compaction |
 
