@@ -3,13 +3,13 @@
 //    58  colour spaces and deltaE
 //    94  option checks and ink model
 //   132  separation solver and lookup table
-//   290  plates and error report
-//   341  ink suggestion
-//   481  seeded noise
-//   562  screens
-//   628  press faults and printPixels
-//   753  loading images and printRiso
-//   808  worker queue and printRisoAsync
+//   319  plates and error report
+//   370  ink suggestion
+//   510  seeded noise
+//   598  screens
+//   664  press faults and printPixels
+//   824  loading images and printRiso
+//   879  worker queue and printRisoAsync
 // riso press: simulate a risograph print of any image. No dependencies, no build step.
 // printRiso() needs a DOM; everything it is built on (printPixels, separate, predict) is pure.
 
@@ -165,43 +165,65 @@ function solveLinear(A, b) { // Gaussian elimination; A is small, symmetric posi
   return x;
 }
 
-// Box-constrained Levenberg-Marquardt on the OKLab error.
+// Box-constrained Levenberg-Marquardt on the OKLab error. The matrix products are written out
+// because this runs for every node of every table: callbacks and fresh arrays doubled its time.
 function fit(want, start, s, iterations = 30) {
-  const n = s.k.length;
-  const residual = (a) => {
-    const lab = oklab(mix(a, s));
-    return [(lab[0] - want[0]) * LIGHTNESS_WEIGHT, lab[1] - want[1], lab[2] - want[2]];
-  };
-  const cost = (a, r) => r[0] ** 2 + r[1] ** 2 + r[2] ** 2 + LEAST_INK * a.reduce((t, v) => t + v * v, 0);
-  let a = [...start];
-  let r = residual(a);
-  let e = cost(a, r);
-  let damping = 1e-3;
-  for (let iter = 0; iter < iterations && e > 1e-7 && damping < 1e5; iter++) {
+  const n = s.k.length, k = s.k;
+  const [m0, m1, m2] = M1, [q0, q1, q2] = M2;
+  // where coverages `a` land: their mix in linear light, how far that is from `want`, and the cost
+  const at = (a) => {
     const lin = mix(a, s);
-    const lms = M1.map((row) => Math.max(1e-6, dot(row, lin)));
-    const J = s.k.map((k, i) => { // d residual / d a[i]
-      const dLin = lin.map((v, c) => -v * k[c] / Math.max(1e-6, 1 - a[i] * k[c]));
-      const dLms = M1.map((row, j) => dot(row, dLin) / (3 * lms[j] ** (2 / 3)));
-      return M2.map((row, j) => dot(row, dLms) * (j ? 1 : LIGHTNESS_WEIGHT));
-    });
+    const l = Math.cbrt(dot(m0, lin)), m = Math.cbrt(dot(m1, lin)), t = Math.cbrt(dot(m2, lin));
+    const r = [
+      (q0[0] * l + q0[1] * m + q0[2] * t - want[0]) * LIGHTNESS_WEIGHT,
+      q1[0] * l + q1[1] * m + q1[2] * t - want[1],
+      q2[0] * l + q2[1] * m + q2[2] * t - want[2],
+    ];
+    let ink = 0;
+    for (let i = 0; i < n; i++) ink += a[i] * a[i];
+    return { a, lin, r, e: r[0] ** 2 + r[1] ** 2 + r[2] ** 2 + LEAST_INK * ink };
+  };
+  let best = at([...start]);
+  let damping = 1e-3;
+  for (let iter = 0; iter < iterations && best.e > 1e-7 && damping < 1e5; iter++) {
+    const { a, lin, r } = best;
+    const [x, y, z] = lin;
+    // the cube root's slope depends on the mix, not on which ink moves: work it out once
+    const sl = 3 * Math.max(1e-6, dot(m0, lin)) ** (2 / 3);
+    const sm = 3 * Math.max(1e-6, dot(m1, lin)) ** (2 / 3);
+    const st = 3 * Math.max(1e-6, dot(m2, lin)) ** (2 / 3);
+    const J = [];
+    for (let i = 0; i < n; i++) { // d residual / d a[i]
+      const kr = k[i][0], kg = k[i][1], kb = k[i][2];
+      const dx = -x * kr / Math.max(1e-6, 1 - a[i] * kr);
+      const dy = -y * kg / Math.max(1e-6, 1 - a[i] * kg);
+      const dz = -z * kb / Math.max(1e-6, 1 - a[i] * kb);
+      const dl = (m0[0] * dx + m0[1] * dy + m0[2] * dz) / sl;
+      const dm = (m1[0] * dx + m1[1] * dy + m1[2] * dz) / sm;
+      const dt = (m2[0] * dx + m2[1] * dy + m2[2] * dz) / st;
+      J.push([
+        (q0[0] * dl + q0[1] * dm + q0[2] * dt) * LIGHTNESS_WEIGHT,
+        q1[0] * dl + q1[1] * dm + q1[2] * dt,
+        q2[0] * dl + q2[1] * dm + q2[2] * dt,
+      ]);
+    }
     const g = J.map((col, i) => dot(col, r) + LEAST_INK * a[i]);
     // inks pinned at a bound with the gradient pushing outwards sit this step out
-    const free = [...Array(n).keys()].filter((i) => !((a[i] <= 0 && g[i] > 0) || (a[i] >= 1 && g[i] < 0)));
+    const free = [];
+    for (let i = 0; i < n; i++) if (!((a[i] <= 0 && g[i] > 0) || (a[i] >= 1 && g[i] < 0))) free.push(i);
     if (!free.length) break;
     const A = free.map((i) => free.map((j) => dot(J[i], J[j]) + (i === j ? LEAST_INK + damping : 0)));
     const step = solveLinear(A, free.map((i) => -g[i]));
-    const next = [...a];
-    free.forEach((i, m) => { next[i] = Math.min(1, Math.max(0, a[i] + step[m])); });
-    const rNext = residual(next);
-    const eNext = cost(next, rNext);
-    if (eNext < e) {
-      const gained = e - eNext;
-      a = next; r = rNext; e = eNext; damping /= 4;
+    const trial = [...a];
+    for (let f = 0; f < free.length; f++) trial[free[f]] = Math.min(1, Math.max(0, a[free[f]] + step[f]));
+    const next = at(trial);
+    if (next.e < best.e) {
+      const gained = best.e - next.e;
+      best = next; damping /= 4;
       if (gained < 1e-7) break;
     } else damping *= 6;
   }
-  return { a, e };
+  return { a: best.a, e: best.e };
 }
 
 function solveFrom(want, starts, s, iterations) {
@@ -254,6 +276,13 @@ export function buildSeparation(options) {
   }
   const n = s.k.length;
   const scale = (N - 1) / 255;
+  // apart from lookupInto so that both stay under the engine's size limit for inlining
+  function blend(out, at, base, d1, d2, far, w0, w1, w2, w3) {
+    for (let i = 0; i < n; i++) {
+      const p = base + i;
+      out[i][at] = w0 * table[p] + w1 * table[p + d1] + w2 * table[p + d2] + w3 * table[p + far];
+    }
+  }
   function lookupInto(out, at, r, g, b) {
     const x = r * scale, y = g * scale, z = b * scale;
     const x0 = Math.min(N - 2, x | 0), y0 = Math.min(N - 2, y | 0), z0 = Math.min(N - 2, z | 0);
@@ -270,11 +299,7 @@ export function buildSeparation(options) {
     } else if (fx >= fz) { d1 = dy; d2 = dy + dx; f1 = fy; f2 = fx; f3 = fz; }
     else if (fy >= fz) { d1 = dy; d2 = dy + n; f1 = fy; f2 = fz; f3 = fx; }
     else { d1 = n; d2 = n + dy; f1 = fz; f2 = fy; f3 = fx; }
-    const w0 = 1 - f1, w1 = f1 - f2, w2 = f2 - f3, far = dx + dy + n;
-    for (let i = 0; i < n; i++) {
-      const p = base + i;
-      out[i][at] = w0 * table[p] + w1 * table[p + d1] + w2 * table[p + d2] + f3 * table[p + far];
-    }
+    blend(out, at, base, d1, d2, dx + dy + n, 1 - f1, f1 - f2, f2 - f3, f3);
   }
   return {
     options: { inks: s.inks, paper: s.paper, opacity: s.opacity, toneMap: s.toneMap },
@@ -287,8 +312,11 @@ export function buildSeparation(options) {
   };
 }
 
-/** Coverage plate per ink (Float32Array, width*height), transparency composited on white. */
-function plates({ data, width, height }, options) {
+/**
+ * Coverage plate per ink (Float32Array, width*height), transparency composited on white.
+ * Only rows `from` up to `to` are separated; the rest stay blank.
+ */
+function plates({ data, width, height }, options, from, to) {
   const lut = buildSeparation(options);
   const out = lut.options.inks.map(() => new Float32Array(width * height));
   const row = (y) => {
@@ -298,9 +326,10 @@ function plates({ data, width, height }, options) {
       lut.lookupInto(out, p, data[i] * alpha + white, data[i + 1] * alpha + white, data[i + 2] * alpha + white);
     }
   };
-  for (let y = 0; y < height; y++) row(y);
+  for (let y = from; y < to; y++) row(y);
   // as a prepress operator would: drop stray flecks, close up near-solids
-  for (const plate of out) {
+  for (const whole of out) {
+    const plate = whole.subarray(from * width, to * width);
     for (let p = 0; p < plate.length; p++) {
       if (plate[p] < 0.06) plate[p] = Math.max(0, plate[p] * 2 - 0.06);
       else if (plate[p] > 0.94) plate[p] = Math.min(1, plate[p] * 2 - 0.94);
@@ -519,11 +548,17 @@ function valueNoise(rand, width, height, cell) {
   const grid = Float32Array.from({ length: gw * gh }, rand);
   const out = new Float32Array(width * height);
   const ease = (t) => t * t * (3 - 2 * t);
+  const column = new Int32Array(width), across = new Float64Array(width); // the same for every row
+  for (let x = 0; x < width; x++) {
+    const gx = x / cell, x0 = gx | 0;
+    column[x] = x0;
+    across[x] = ease(gx - x0);
+  }
   for (let y = 0, p = 0; y < height; y++) {
     const gy = y / cell, y0 = gy | 0, fy = ease(gy - y0);
     for (let x = 0; x < width; x++, p++) {
-      const gx = x / cell, x0 = gx | 0, fx = ease(gx - x0);
-      const i = y0 * gw + x0;
+      const fx = across[x];
+      const i = y0 * gw + column[x];
       const top = grid[i] + (grid[i + 1] - grid[i]) * fx;
       const bottom = grid[i + gw] + (grid[i + gw + 1] - grid[i + gw]) * fx;
       out[p] = top + (bottom - top) * fy;
@@ -536,7 +571,8 @@ function valueNoise(rand, width, height, cell) {
 function densityField(rand, width, height, broad) {
   const field = valueNoise(rand, width, height, broad);
   const blotch = valueNoise(rand, width, height, 2.25);
-  return field.map((v, i) => v * 0.75 + blotch[i] * 0.5);
+  for (let i = 0; i < field.length; i++) field[i] = field[i] * 0.75 + blotch[i] * 0.5;
+  return field;
 }
 
 // Drum streaks: bands that wander, widen, narrow and fade down the sheet (quarter-size grid).
@@ -626,10 +662,25 @@ function makeScreen(s, layer, width, height, blue) {
 }
 
 // ---------- press ----------
+// 7-wide box along one axis (`step` apart in `src`, `limit` samples long), edges repeated.
+function boxBlur(src, qw, step, limit) {
+  const out = new Float32Array(src.length);
+  for (let i = 0; i < src.length; i++) {
+    const at = step === 1 ? i % qw : (i / qw) | 0;
+    let sum = 0;
+    if (at >= 3 && at < limit - 3) { // away from the edges: no clamping
+      sum = sum + src[i - 3 * step] + src[i - 2 * step] + src[i - step] + src[i] + src[i + step] + src[i + 2 * step] + src[i + 3 * step];
+    } else {
+      for (let d = -3; d <= 3; d++) sum += src[i + (Math.max(0, Math.min(limit - 1, at + d)) - at) * step];
+    }
+    out[i] = sum / 7;
+  }
+  return out;
+}
+
 // Box-blurred coverage on the quarter-size grid. Where a plate is solid but its
 // surroundings are not, the drum runs short of ink.
 function surroundings(plate, width, height, qw, qh, margin) {
-  const clamp = (v, max) => (v < 0 ? 0 : v > max ? max : v);
   const quarter = new Float32Array(qw * qh);
   for (let y = 0; y < qh; y++) {
     for (let x = 0; x < qw; x++) {
@@ -637,16 +688,12 @@ function surroundings(plate, width, height, qw, qh, margin) {
       quarter[y * qw + x] = px < 0 || py < 0 || px >= width || py >= height ? 0 : plate[py * width + px];
     }
   }
-  let out = quarter;
-  for (const [step, limit] of [[1, qw], [qw, qh]]) { // separable 7-wide box: across, then down
-    const src = out;
-    out = src.map((_, i) => {
-      const at = step === 1 ? i % qw : (i / qw) | 0;
-      let sum = 0;
-      for (let d = -3; d <= 3; d++) sum += src[i + (clamp(at + d, limit - 1) - at) * step];
-      return sum / 7;
-    });
-  }
+  return boxBlur(boxBlur(quarter, qw, 1, qw), qw, qw, qh); // separable: across, then down
+}
+
+function thin(mottle, streak, { unevenness, streaks }) {
+  const out = new Float32Array(mottle.length);
+  for (let i = 0; i < out.length; i++) out[i] = unevenness * mottle[i] + streaks * streak[i];
   return out;
 }
 
@@ -665,7 +712,12 @@ export function printPixels(image, options = {}, [part, parts] = [0, 1]) {
   const W = width + 2 * margin, H = height + 2 * margin;
   const top = Math.floor(H * part / parts), bottom = Math.floor(H * (part + 1) / parts);
   const data = new Uint8ClampedArray(W * (bottom - top) * 4);
-  const coverage = plates(image, { inks: s.inks, paper: s.paper, opacity: s.opacity, toneMap: s.toneMap });
+  // A band reads plate rows beyond its own: as far as a drum can be shifted and skewed, and as far
+  // as the edge-starving blur looks (three quarter-size cells either way).
+  const drift = s.misregistration_px + s.misregistration_deg * Math.PI / 180 * W / 2;
+  const reach = Math.ceil(Math.max(drift, 4 * 4)) + 4;
+  const rows = (y) => Math.max(0, Math.min(height, y - margin));
+  const coverage = plates(image, { inks: s.inks, paper: s.paper, opacity: s.opacity, toneMap: s.toneMap }, rows(top - reach), rows(bottom + reach));
   const rand = random(s.seed);
   const blue = s.screen === 'grain' ? blueTile(random(s.seed + 1)) : null;
 
@@ -685,7 +737,7 @@ export function printPixels(image, options = {}, [part, parts] = [0, 1]) {
       k: s.k[index],
       screen: makeScreen(s, index, width, height, blue),
       dx: master ? 0 : dx, dy: master ? 0 : dy, turn: master ? 0 : turn,
-      thinning: mottle.map((v, i) => s.unevenness * v + s.streaks * streak[i]),
+      thinning: thin(mottle, streak, s),
       around: !master && s.starve > 0 ? surroundings(coverage[index], width, height, qw, qh, margin) : null,
       speckleX: (rand() * TILE) | 0, speckleY: (rand() * TILE) | 0,
     };
@@ -700,53 +752,72 @@ export function printPixels(image, options = {}, [part, parts] = [0, 1]) {
   const encode = Uint8ClampedArray.from({ length: 4097 }, (_, i) => Math.round(255 * toSrgb(i / 4096)));
   const cx = W / 2, cy = H / 2;
 
-  // one call per row: the engine optimises a small hot function far sooner than one long loop
-  const row = (y) => {
+  // The sheet is composited a row at a time, one drum after another: everything that depends only
+  // on the row or the drum is looked up once, and each small function is optimised early.
+  const red = new Float64Array(W), green = new Float64Array(W), blueLight = new Float64Array(W);
+  const bare = (y) => {
     const tileRow = (y & WRAP) * TILE;
-    for (let x = 0, p = y * W; x < W; x++, p++) {
+    const pr = paperLin[0], pg = paperLin[1], pb = paperLin[2];
+    for (let x = 0; x < W; x++) {
       const grain = paperTile[tileRow + (x & WRAP)];
       const shade = 1 + s.texture * grain * 2;
-      let r = paperLin[0] * shade, g = paperLin[1] * shade, b = paperLin[2] * shade;
-      for (let n = 0; n < layers.length; n++) {
-        const l = layers[n];
-        // where on this drum's master does sheet pixel (x, y) come from
-        const u = x - margin - l.dx - l.turn * (y - cy);
-        const v = y - margin - l.dy + l.turn * (x - cx);
-        // nearest plate pixel: the screen supplies the sub-pixel detail, and this is much faster
-        const px = Math.floor(u + 0.5), py = Math.floor(v + 0.5);
-        if (px < 0 || py < 0 || px >= width || py >= height) continue;
-        let a = l.plate[py * width + px];
-        if (a < 0.004) continue;
-        if (!master) a += s.dotGain * 4 * a * (1 - a);
-        if (a > 1) a = 1;
-        let ink = l.screen(a, u, v);
-        if (ink === 0) continue;
-        if (!master) {
-          let density = 1 - l.thinning[(y >> 2) * qw + (x >> 2)];
-          const hole = pinholes[(((y + l.speckleY) & WRAP) * TILE) + ((x + l.speckleX) & WRAP)];
-          // ink misses the low spots of the paper, more where the drum is starved
-          let miss = hole - grain * 0.5;
-          if (l.around) {
-            const edge = a - l.around[(y >> 2) * qw + (x >> 2)];
-            if (edge > 0) { density -= s.starve * edge * hole; miss += s.starve * edge; }
-          }
-          if (miss > 0.86) density -= s.speckle * (miss - 0.86) * 5;
-          density -= s.speckle * 0.12 * (hole - 0.5);
-          ink *= density < 0 ? 0 : density > 1 ? 1 : density;
+      red[x] = pr * shade;
+      green[x] = pg * shade;
+      blueLight[x] = pb * shade;
+    }
+  };
+  const press = (l, y) => {
+    const { plate, screen, thinning, around, turn, dx, speckleX } = l;
+    const k = inkK ?? l.k;
+    const kr = k[0], kg = k[1], kb = k[2];
+    const skew = turn * (y - cy), down = y - margin - l.dy;
+    const quarterRow = (y >> 2) * qw, tileRow = (y & WRAP) * TILE, holeRow = ((y + l.speckleY) & WRAP) * TILE;
+    for (let x = 0; x < W; x++) {
+      // where on this drum's master does sheet pixel (x, y) come from
+      const u = x - margin - dx - skew;
+      const v = down + turn * (x - cx);
+      // nearest plate pixel: the screen supplies the sub-pixel detail, and this is much faster
+      const su = u + 0.5, sv = v + 0.5;
+      if (su < 0 || sv < 0 || su >= width || sv >= height) continue;
+      const px = su | 0, py = sv | 0; // not negative here, so this is floor
+      let a = plate[py * width + px];
+      if (a < 0.004) continue;
+      if (!master) a += s.dotGain * 4 * a * (1 - a);
+      if (a > 1) a = 1;
+      let ink = screen(a, u, v);
+      if (ink === 0) continue;
+      if (!master) {
+        const quarter = quarterRow + (x >> 2);
+        let density = 1 - thinning[quarter];
+        const hole = pinholes[holeRow + ((x + speckleX) & WRAP)];
+        // ink misses the low spots of the paper, more where the drum is starved
+        let miss = hole - paperTile[tileRow + (x & WRAP)] * 0.5;
+        if (around !== null) {
+          const edge = a - around[quarter];
+          if (edge > 0) { density -= s.starve * edge * hole; miss += s.starve * edge; }
         }
-        const k = inkK ?? l.k;
-        r *= 1 - ink * k[0];
-        g *= 1 - ink * k[1];
-        b *= 1 - ink * k[2];
+        if (miss > 0.86) density -= s.speckle * (miss - 0.86) * 5;
+        density -= s.speckle * 0.12 * (hole - 0.5);
+        ink *= density < 0 ? 0 : density > 1 ? 1 : density;
       }
-      const i = (p - top * W) * 4;
-      data[i] = encode[(Math.min(1, r) * 4096 + 0.5) | 0];
-      data[i + 1] = encode[(Math.min(1, g) * 4096 + 0.5) | 0];
-      data[i + 2] = encode[(Math.min(1, b) * 4096 + 0.5) | 0];
+      red[x] *= 1 - ink * kr;
+      green[x] *= 1 - ink * kg;
+      blueLight[x] *= 1 - ink * kb;
+    }
+  };
+  const develop = (y) => {
+    for (let x = 0, i = (y - top) * W * 4; x < W; x++, i += 4) {
+      data[i] = encode[(Math.min(1, red[x]) * 4096 + 0.5) | 0];
+      data[i + 1] = encode[(Math.min(1, green[x]) * 4096 + 0.5) | 0];
+      data[i + 2] = encode[(Math.min(1, blueLight[x]) * 4096 + 0.5) | 0];
       data[i + 3] = 255;
     }
   };
-  for (let y = top; y < bottom; y++) row(y);
+  for (let y = top; y < bottom; y++) {
+    bare(y);
+    for (let n = 0; n < layers.length; n++) press(layers[n], y);
+    develop(y);
+  }
   return { data, width: W, height: bottom - top };
 }
 

@@ -368,3 +368,16 @@ test('drum streaks are soft bands, not scratches', () => {
   assert.ok(hi - lo > 0.05, `no streaks left: ${hi - lo}`);
   assert.ok(step < 0.08, `edge of a streak steps ${step} in 3px`);
 });
+
+test('a sheet printed in bands matches the sheet printed whole, however far the drums wander', () => {
+  const image = solid(96, 400, [255, 255, 255]);
+  for (let y = 0; y < 400; y++) for (let x = 0; x < 96; x++) {
+    if (((x >> 3) + (y >> 3)) % 2) image.data.set([(y * 7) % 256, 40, (x * 5) % 256, 255], (y * 96 + x) * 4);
+  }
+  const o = { ...PAIR, margin_px: 5, starve: 1, misregistration_px: 30, misregistration_deg: 2 };
+  for (const drums of [{}, { misregistration_px: 0, misregistration_deg: 0 }]) {
+    const whole = printPixels(image, { ...o, ...drums }).data;
+    const bands = [0, 1, 2, 3, 4].flatMap((part) => [...printPixels(image, { ...o, ...drums }, [part, 5]).data]);
+    assert.deepEqual(Buffer.from(bands), Buffer.from(whole));
+  }
+});

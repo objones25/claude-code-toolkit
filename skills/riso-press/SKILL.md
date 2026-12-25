@@ -56,7 +56,8 @@ It draws a copy of the element, prints that, and lays the canvas behind the live
 - **Worker queue:** aborting a running job terminates the worker (the only way to stop a loop), and the next job starts a new one. Anything that can throw between taking a job and posting it must reject that job and pump the next: one uncloneable option once hung every later call.
 - **Split rendering:** the nested helper must say hello and acknowledge the job before the parent computes. A nested worker gets nothing while its owner is busy, so without this the halves ran one after the other.
 - **Pixel loops in tests:** read `getImageData` once into a variable. Reading it per byte hung the suite.
-- **Speed margin is thin.** On an M4 Pro in headless Chromium, a 2000x1500 four-ink first render took 450 to 500 ms on the calling thread against a 500 ms target, and about 400 ms through a fresh worker against 450 ms. Timing tests fail on a loaded machine; rerun on a quiet one before blaming a change, and measure any new per-pixel work.
+- **Speed.** On an M4 Pro in headless Chromium at load average 7 to 13, a 2000x1500 four-ink first render took 348 to 394 ms on the calling thread (limit 500) and typically 240 to 250 ms through a fresh worker (limit 450). Bursts of other browser work have pushed the worker past 600 ms and failed the test, so look at what else is running before blaming a change.
+- **What keeps it fast:** `lookupInto` and `blend` are separate so each stays under V8's size limit for inlining; the press composites a row one drum at a time; the solver writes its matrix products out. Measure any new per-pixel work, and check that pixels are unchanged when the change is meant to be speed only.
 - **`theme.css`** is the few lines of the atelier riso theme the page uses, copied in so the folder stands alone.
 
 Model, limits and measured error: [references/model.md](references/model.md).
