@@ -39,16 +39,16 @@ The two portraits are not shipped.
 
 ## Measured speed
 
-2026-12-25, Apple M4 Pro, macOS, Playwright 1.66.1 headless Chromium, `printRiso` on a 2000x1500 canvas, new page per case. "First" includes building the separation table.
+2026-12-25, Apple M4 Pro (14 cores), macOS, Playwright 1.66.1 headless Chromium, `printRiso` on a 2000x1500 canvas, new page per case, with other work running (load average 7 to 13). Ranges over six runs of the timing test. "First" includes building the separation table.
 
 | Case | First | Later (median of 3) |
-| --- | --- | --- |
-| 2 inks, dots | 314 ms | 282 ms |
-| 2 inks, grain | 324 ms | 287 ms |
-| 3 inks, dots | 420 ms | 387 ms |
-| 4 inks, dots | 492 ms | 468 ms |
+|---|---|---|
+| 2 inks, dots | 246 to 274 ms | 231 to 257 ms |
+| 2 inks, grain | 235 to 267 ms | 224 to 252 ms |
+| 3 inks, dots | 311 to 376 ms | 306 to 335 ms |
+| 4 inks, dots | 348 to 394 ms | 347 to 405 ms |
 
-`printRisoAsync` with a fresh worker, 4-ink first render: 389 to 406 ms in that run. It needs two free cores; on one, expect about 500 ms. `suggestInks` on the citrus sample: about 110 ms for 2 inks, 225 ms for 3, 510 to 555 ms for 4.
+`printRisoAsync` with a fresh worker, 4-ink first render: 276 to 393 ms over the timing runs; one full-suite run during a burst of other browser work gave 558 to 599 ms. It needs two free cores. `suggestInks` on the citrus sample: about 370 ms for 4 inks in the same conditions.
 
 ## Measured colour error
 
