@@ -1,4 +1,15 @@
 # Resource Exhaustion and Availability Hunting
+
+Contents:
+
+- Core discipline (include in every agent prompt for this domain)
+- Computational amplification attack classes (subagent_type: `general`)
+- Resource accumulation attack classes (subagent_type: `general`)
+- Quota and scheduling attack classes (subagent_type: `general`)
+- Failure and recovery attack classes (subagent_type: `general`)
+- More attack classes (subagent_type: `general`)
+- Universal moves (apply across the above)
+- Validation rules (apply before reporting ANY finding here)
 Signals: regexp?\b, new RegExp, recurs, alloc, limit, timeout, deadline, max_?(size|len|length|depth|bytes|count|items)\b, decompress, gunzip, zlib, backoff, retries, throttl, quota, concurrency
 Path signals: limit, quota, throttl, parser, regex
 

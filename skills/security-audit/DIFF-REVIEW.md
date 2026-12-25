@@ -1,5 +1,19 @@
 # Diff review mode
 
+Contents:
+
+- Parts
+- Steps
+- The threat model
+- Companion classes and framework defaults
+- Known findings
+- Reviewer settings
+- Optional second check
+- Gate policy
+- Pipeline safety
+- Inside an existing reviewer
+- Limits
+
 Diff review mode checks one change (a merge request, a pull request, a branch, or uncommitted work) for the security defects that the change introduces. It is one agent, one bounded pass, read only. It is made for a pipeline: it must be fast, cheap, and quiet on a safe change.
 
 It is not a full audit. It makes no coverage claim about the repository, it does not execute code, and it writes none of the full-audit files. The full audit of the same design is unit review mode ([UNIT-REVIEW.md](UNIT-REVIEW.md)): it uses the same reviewer rules, finding contract, and threat model, and its baseline tells this mode which defects are already known.

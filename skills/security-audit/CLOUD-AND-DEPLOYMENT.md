@@ -1,4 +1,18 @@
 # Cloud and Deployment Hunting
+
+Contents:
+
+- Core discipline (include in every agent prompt for this domain)
+- Workload identity and IAM attack classes (subagent_type: `general`)
+- Ingress, network, and control-plane attack classes (subagent_type: `general`)
+- Container and orchestration attack classes (subagent_type: `general`)
+- Configuration and secret lifecycle attack classes (subagent_type: `general`)
+- Managed storage, events, and edge attack classes (subagent_type: `general`)
+- Serverless, edge, and stateful-object attack classes (subagent_type: `general`)
+- Name and route ownership attack classes (subagent_type: `general`)
+- More attack classes (subagent_type: `general`)
+- Universal moves (apply across the above)
+- Validation rules (apply before reporting ANY finding here)
 Signals: iam\b, assume_?role, serviceaccount, service_account, kubectl, helm\b, terraform, 169\.254\.169\.254, metadata\.google, wrangler, cloudflared, idfromname, waituntil, presign, signed_?url, bucket\b, ingress, securitycontext, privileged:
 Path signals: (^|/)(Dockerfile|Containerfile|docker-compose[^/]*|kustomization\.ya?ml|serverless\.ya?ml|wrangler\.(toml|jsonc?)|_headers|_redirects|_routes\.json)$, (^|/)(k8s|kubernetes|helm|charts?|terraform|deploy|infra)/, \.tf$
 
