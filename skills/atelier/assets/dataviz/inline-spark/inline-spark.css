@@ -1,8 +1,0 @@
-/* inline-spark: one word wide, one letter tall, so it never opens up the line it sits in. */
-.inline-spark { display: inline-block; width: var(--inline-spark-w, 4em); height: 1em; vertical-align: -0.12em; margin: 0 0.15em; }
-.inline-spark svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.inline-spark path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
-.inline-spark__line { stroke: var(--inline-spark-stroke, currentColor); stroke-width: 1.25px; }
-.inline-spark__last { stroke: var(--inline-spark-last, var(--accent)); stroke-width: 5px; }
-@media (forced-colors: active) { .inline-spark__line, .inline-spark__last { stroke: CanvasText; } }
-@media print { .inline-spark__line, .inline-spark__last { stroke: currentColor; } }
