@@ -1,0 +1,104 @@
+<!doctype html>
+<!-- Contents: head (styles), header (controls and tint key), the two pages, footnotes. -->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compositor: the same page set twice</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;1,400&display=block">
+<style>
+  /* Black and red on rag paper, between blue-grey boards: the Kelmscott Press's own materials. */
+  :root { --paper: #f4efe0; --ink: #1d1a14; --red: #93261a; --boards: #34495a; --measure: 360px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 2rem 1rem 3rem; background: var(--boards); color: var(--paper);
+         font: 18px/1.34 "EB Garamond", Garamond, serif; font-kerning: normal; }
+  header, .colophon { max-width: 58rem; margin: 0 auto; }
+  h1 { font-weight: 400; font-size: 1.9rem; margin: 0 0 .25rem; }
+  header p { margin: 0 0 1.25rem; }
+  header p, .colophon p { text-wrap: pretty; }
+  header .legend { font-size: .95rem; }
+  .colophon p { max-width: 40rem; }
+  .controls { display: flex; flex-wrap: wrap; gap: .75rem 2rem; align-items: center; margin-bottom: .5rem; }
+  .controls label { display: flex; align-items: center; gap: .5rem; }
+  input[type=range] { width: min(16rem, 60vw); accent-color: #e8b9a0; }
+  input[type=checkbox] { width: 1rem; height: 1rem; accent-color: #e8b9a0; }
+  input[type=checkbox] { margin: 0; }
+  input[type=checkbox]:not(:checked) { appearance: none; border: 1px solid var(--paper); border-radius: 2px; }
+  output { min-width: 9ch; font-variant-numeric: tabular-nums; }
+  :focus-visible { outline: 2px solid #ffd7b8; outline-offset: 3px; }
+  main { display: flex; flex-wrap: wrap; justify-content: center; align-items: stretch; }
+  /* Morris's margins: inner smallest, then head, fore-edge, and the tail largest. */
+  .page { width: calc(var(--measure) + 6.5rem); background: var(--paper); color: var(--ink);
+          padding: 48px 40px 72px 64px; display: flex; flex-direction: column; }
+  .page + .page { padding: 48px 64px 72px 40px; box-shadow: inset 10px 0 14px -10px rgb(60 40 10 / .35); }
+  .page:first-child { box-shadow: inset -10px 0 14px -10px rgb(60 40 10 / .35); }
+  .page h2 { font-size: 1rem; font-weight: 400; font-variant-caps: small-caps; letter-spacing: .06em;
+             color: var(--red); margin: 0 0 1.25rem; text-align: center; }
+  .text { position: relative; width: var(--measure); }
+  .text p { margin: 0; text-indent: 1.4em; text-align: justify; }
+  .text p:first-of-type { text-indent: 0; }
+  .text a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+  .text a:hover { color: var(--red); }
+  .browser-hyphens .text p { hyphens: auto; }
+  .overlay { position: absolute; inset: 0; pointer-events: none; overflow: visible; width: 100%; height: 100%; }
+  dl { margin: auto 0 0; padding-top: 1.5rem; display: grid; grid-template-columns: 1fr auto; gap: 0;
+       font-size: .95rem; font-variant-numeric: tabular-nums lining-nums; width: var(--measure); }
+  dt, dd { margin: 0; border-bottom: 1px solid rgb(29 26 20 / .18); padding: .12rem 0; }
+  dd { text-align: right; padding-left: 1rem; }
+  .colophon { margin-top: 1.5rem; font-size: .95rem; }
+  .colophon a { color: inherit; }
+  .key { display: inline-block; width: 1.6em; height: .8em; vertical-align: baseline; margin-right: .3em; }
+  .entry { white-space: nowrap; margin-right: .8em; }
+  .entry + .entry { margin-right: 0; }
+  @media (max-width: 30rem) {
+    body { padding: 1.25rem .5rem 2rem; }
+    main .page, main .page + .page { padding: 32px 16px 40px 24px; width: calc(var(--measure) + 2.5rem); }
+    input[type=range] { width: 100%; }
+    .controls label:first-child { width: 100%; }
+    /* Stacked pages: the gutter runs across, not down. */
+    main .page:first-child { box-shadow: inset 0 -10px 14px -10px rgb(60 40 10 / .35); }
+    main .page + .page { box-shadow: inset 0 10px 14px -10px rgb(60 40 10 / .35); }
+  }
+  #unserved { background: var(--paper); color: var(--ink); padding: 1rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>The same page, set twice</h1>
+  <p>On the left the browser justifies line by line. On the right, compositor chooses all the breaks of a paragraph together.</p>
+  <div class="controls">
+    <label>Measure <input id="measure" type="range" min="250" max="500" value="360"><output id="measure-out" for="measure"></output></label>
+    <label><input id="tint" type="checkbox"> Show rivers and spacing</label>
+    <label><input id="hyphens" type="checkbox"> Let the browser hyphenate too</label>
+  </div>
+  <p class="legend">Spacing tint: <span class="entry"><span class="key" style="background:#c4452f"></span>wider than the type’s own space</span>
+     <span class="entry"><span class="key" style="background:#2f6cc4"></span>narrower.</span> A drawn line joins spaces that stack into a river over three or more lines.</p>
+  <p id="unserved">This page loads an ES module, so it needs a server: run <code>python3 -m http.server</code> in this folder.</p>
+</header>
+<main>
+  <section class="page" id="native" aria-labelledby="native-h">
+    <h2 id="native-h">As the browser justifies it</h2>
+    <div class="text" lang="en-GB"></div>
+    <dl></dl>
+  </section>
+  <section class="page" id="composed" aria-labelledby="composed-h">
+    <h2 id="composed-h">As compositor sets it</h2>
+    <div class="text" lang="en-GB">
+        <p>One very important matter in “setting up” for fine printing is the “spacing,” that is, the lateral distance of words from one another. In good printing the spaces between the words should be as near as possible equal (it is impossible that they should be quite equal except in lines of poetry); modern printers understand this, but it is only practised in the very best establishments. But another point which they should attend to they almost always disregard; this is the tendency to the formation of ugly meandering white lines or <em>“rivers”</em> in the page, a blemish which can be nearly, though not wholly, avoided by care and forethought, the desirable thing being “the breaking of the line” as in bonding masonry or brickwork [diagram omitted]. The general solidity of a page is much to be sought for: modern printers generally overdo the “whites” in the spacing, a defect probably forced on them by the characterless quality of the letters. For where these are boldly and carefully designed, and each letter is thoroughly individual in form, the words may be set much closer together, without loss of clearness. No definite rules, however, except the avoidance of “rivers” and excess of white, can be given for the spacing, which requires the constant exercise of judgment and taste on the part of the printer.</p>
+        <p>One of the differences between the fine type and the utilitarian must probably be put down to a misapprehension of a commercial necessity: this is the narrowing of the modern letters. Most of <a href="https://www.gutenberg.org/ebooks/31596">Jenson</a>’s letters are designed within a square, the modern letters are narrowed by a third or thereabout; but while this gain of space very much hampers the possibility of beauty of design, it is not a real gain, for the modern printer throws the gain away by putting inordinately wide spaces between his lines, which, probably, the lateral compression of his letters renders necessary. Commercialism again compels the use of type too small in size to be comfortable reading: the size known as “Long primer” ought to be the smallest size used in a book meant to be read. Here, again, if the practice of “leading” were retrenched larger type could be used without enhancing the price of a book.</p>
+        <p>The position of the page on the paper should be considered if the book is to have a satisfactory look. Here once more the almost invariable modern practice is in opposition to a natural sense of proportion. From the time when books first took their present shape till the end of the sixteenth century, or indeed later, the page so lay on the paper that there was more space allowed to the bottom and fore margin than to the top and back of the paper, the unit of the book being looked on as the two pages forming an opening. The modern printer, in the teeth of the evidence given by his own eyes, considers the single page as the unit, and prints the page in the middle of his paper—only nominally so, however, in many cases, since when he uses a headline he counts that in, the result as measured by the eye being that the lower margin is less than the top one, and that the whole opening has an upside-down look vertically, and that laterally the page looks as if it were being driven off the paper.</p>
+    </div>
+    <dl></dl>
+  </section>
+</main>
+<footer class="colophon">
+  <p>Stretch is (space − natural) ÷ half a space, or ÷ a third when narrower, the usual TeX allowances: 1 is the limit of comfort.
+     Demerits are Knuth and Plass’s, computed from the drawn lines on both sides.</p>
+  <p>Text: William Morris and Emery Walker, “Printing”, from <i>Arts and Crafts Essays</i>, as reprinted in
+     <a href="https://www.gutenberg.org/ebooks/31596">The Art and Craft of Printing</a> (Project Gutenberg 31596; public domain).
+     Two diagrams are omitted. Type: EB Garamond.</p>
+</footer>
+<script type="module" src="demo.js"></script>
+</body>
+</html>
