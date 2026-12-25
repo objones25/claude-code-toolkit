@@ -1,0 +1,13 @@
+Third-party data in this folder's parent.
+
+patterns-en-us.js   hyph-en-us from hyph-utf8, (C) 1990-2005 Gerard D.C. Kuiken. Permissive licence,
+                    reproduced in the file's header.
+patterns-en-gb.js   hyph-en-gb from hyph-utf8, (C) 1992-2016 Dominik Wujastyk and Graham Toal. MIT,
+                    reproduced in the file's header.
+protrusion.js       Values transcribed from microtype's mt-EBGaramond.cfg, (c) R. Schlicht,
+                    LaTeX Project Public License 1.3c: lppl-1.3c.txt.
+index.html          Text by William Morris and Emery Walker, public domain in the United States
+                    (Project Gutenberg 31596).
+test/tex-hyphens*   Hyphenations printed by TeX for dictionary words, used as an oracle.
+
+EB Garamond is loaded from Google Fonts at run time and is not included.
