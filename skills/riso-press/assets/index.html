@@ -1,0 +1,476 @@
+<!doctype html>
+<!-- impeccable-disable cream-palette: the background models uncoated riso stock and is part of theme.css -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riso press: proof sheet</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Space+Mono:wght@400;700&display=swap">
+<link rel="stylesheet" href="theme.css">
+<style>
+  body { font-size: 0.82rem; padding: 16px; }
+  .sheet { position: relative; max-width: 1560px; margin: 0 auto; background: var(--surface); border: var(--frame); padding: 28px; box-shadow: var(--shadow-2); }
+  /* crop and registration marks in the sheet corners */
+  .mark { position: absolute; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--ink); }
+  .mark::before, .mark::after { content: ""; position: absolute; background: var(--ink); }
+  .mark::before { left: -5px; right: -5px; top: 8px; height: 1px; }
+  .mark::after { top: -5px; bottom: -5px; left: 8px; width: 1px; }
+  .mark.tl { top: 5px; left: 5px; } .mark.tr { top: 5px; right: 5px; }
+  .mark.bl { bottom: 5px; left: 5px; } .mark.br { bottom: 5px; right: 5px; }
+  header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end; justify-content: space-between; border-bottom: var(--frame); padding-bottom: 12px; margin-bottom: 16px; }
+  h1 { font-size: clamp(2rem, 5vw, 3.6rem); margin: 0; }
+  .ticket h2, legend { font: 800 1.05rem var(--font-display); letter-spacing: 0; text-shadow: none; margin: 0 0 8px; }
+  .strip { display: flex; height: 32px; border: 1px solid var(--ink); }
+  .strip span { width: 32px; }
+  .layout { display: grid; grid-template-columns: minmax(290px, 360px) minmax(0, 1fr); gap: 24px; align-items: start; }
+  /* the proof stays on screen while the controls scroll */
+  .ticket { grid-area: 1 / 1; }
+  .pane { grid-area: 1 / 2; position: sticky; top: 8px; min-width: 0; }
+  .pane canvas { max-height: calc(100vh - 150px); }
+  @media (max-width: 860px) {
+    html { scroll-padding-top: 46vh; } /* focused controls must not hide under the pinned proof */
+    .sheet { padding: 22px 16px; }
+    .layout { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+    .layout .pane, .layout .proofs { display: contents; }
+    .views { order: -2; }
+    #proofFigure { order: -1; position: sticky; top: 0; z-index: 2; background: var(--surface); box-shadow: 0 0 0 8px var(--surface); padding-block: 4px; }
+    #proofFigure canvas, #bed.loupe { max-height: 36vh; }
+    .proofs > figure:first-child, #status { order: 1; }
+  }
+  fieldset, .ticket section { border: 0; border-top: 1px dashed var(--line-strong); margin: 0; padding: 12px 0; min-width: 0; }
+  legend { float: left; width: 100%; padding: 0; }
+  legend + * { clear: both; }
+  button, .filebtn, select, input[type=number] { border: 1px solid var(--ink); background: var(--surface); border-radius: var(--radius-s); padding: 4px 8px; min-height: 32px; }
+  button, .filebtn { cursor: pointer; box-shadow: var(--shadow-1); }
+  .filebtn:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+  button:disabled { opacity: .45; cursor: default; box-shadow: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    button, .filebtn { transition: transform 120ms, box-shadow 120ms; }
+    button:not(:disabled):active, .filebtn:active { transform: translate(2px, 2px); box-shadow: none; }
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .drawer { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 4px; max-height: 232px; overflow: auto; padding: 4px; border: 1px solid var(--line-strong); background: var(--surface-2); }
+  .swatch { position: relative; display: block; background: var(--surface); border: 1px solid var(--line); font-size: 0.6875rem; line-height: 1.2; cursor: pointer; }
+  .swatch i { display: block; height: 30px; background: var(--c); }
+  .swatch span { display: block; padding: 2px 3px; min-height: 2.6em; }
+  .swatch input { position: absolute; top: 3px; right: 3px; margin: 0; width: 16px; height: 16px; accent-color: #222; }
+  .swatch:has(:checked) { border: 2px solid var(--ink); box-shadow: var(--shadow-1); }
+  .swatch:has(:disabled) { opacity: .4; cursor: default; }
+  .swatch:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+  #drums { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+  #drums li { border: 1px solid var(--ink); border-left: 14px solid var(--c); padding: 8px; background: var(--surface); cursor: grab; }
+  #drums li.over { outline: 2px dashed var(--ink); }
+  #drums b { flex: 1; }
+  #drums input { width: 5.2em; }
+  .knob { display: grid; grid-template-columns: 11.5em 1fr 3.4em; gap: 8px; align-items: center; margin: 2px 0; }
+  .knob input { width: 100%; accent-color: oklch(30% 0.12 266); }
+  .knob output { text-align: right; }
+  .views { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 12px; }
+  #views { padding: 0; margin: 0; }
+  #suggestions { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 8px; }
+  #suggestions button { width: 100%; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; text-align: left; }
+  #suggestions button[aria-pressed=true] { outline: 2px solid var(--ink); }
+  #suggestions i { width: 14px; height: 14px; border: 1px solid var(--ink); flex: none; }
+  #suggestions span { flex: 1; min-width: 0; }
+  #suggestions small { width: 100%; font-size: 0.75rem; color: var(--ink-2); }
+  .views label { display: flex; gap: 4px; align-items: center; min-height: 28px; }
+  .proofs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 20px; }
+  /* subgrid: both caption rules start on one line although the proof has a paper margin */
+  figure { margin: 0; min-width: 0; display: grid; grid-row: span 2; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr); row-gap: 0; align-content: start; }
+  figcaption { border-top: var(--frame); padding-top: 8px; margin-top: 8px; align-self: start; display: flex; justify-content: space-between; gap: 8px; }
+  #timing { white-space: nowrap; }
+  canvas { width: 100%; height: auto; max-height: 82vh; object-fit: contain; background: var(--surface-2); }
+  #bed.loupe { overflow: auto; max-height: 82vh; }
+  #bed.loupe canvas { width: auto; max-width: none; max-height: none; }
+  [aria-busy=true] canvas { outline: 2px dashed var(--line-strong); }
+  #status { min-height: 1.5em; margin: 12px 0 0; }
+  body.dragging .sheet { outline: 4px dashed var(--accent); outline-offset: 6px; }
+</style>
+</head>
+<body>
+<main class="sheet">
+  <span class="mark tl" aria-hidden="true"></span><span class="mark tr" aria-hidden="true"></span>
+  <span class="mark bl" aria-hidden="true"></span><span class="mark br" aria-hidden="true"></span>
+  <header>
+    <h1>Riso press</h1>
+    <div class="strip" id="strip" aria-hidden="true"></div>
+    <div class="row">
+      <label class="filebtn">Open image<input class="sr" type="file" id="file" accept="image/*,.svg"></label>
+      <button type="button" data-sample="test/fixtures/citrus.jpg">Sample photo</button>
+      <button type="button" data-sample="test/fixtures/poster.svg">Sample poster</button>
+      <button type="button" id="export" disabled>Export PNG</button>
+      <a href="poster.html" style="color: var(--ink)">Poster demo</a>
+    </div>
+  </header>
+
+  <div class="layout">
+    <section class="pane" aria-label="Proofs">
+      <div class="views">
+        <div class="views" id="views" role="radiogroup" aria-label="Show on the right"></div>
+        <label><input type="checkbox" id="loupe"> Loupe (actual pixels)</label>
+      </div>
+      <div class="proofs">
+        <figure>
+          <canvas id="source" width="400" height="500" role="img" aria-label="Source image"></canvas>
+          <figcaption><span>Source</span><span id="sourceName"></span></figcaption>
+        </figure>
+        <figure id="proofFigure">
+          <div id="bed"><canvas id="proof" width="400" height="500" role="img" aria-label="Press proof"></canvas></div>
+          <figcaption><span id="proofName">Press proof</span><span id="timing"></span></figcaption>
+        </figure>
+      </div>
+      <p id="status" role="status"></p>
+    </section>
+
+    <section class="ticket" aria-label="Job ticket">
+      <fieldset>
+        <legend>Ink drawer (2 to 4)</legend>
+        <div class="drawer" id="drawer"></div>
+        <div class="row" style="margin-top:8px">
+          <label>Inks <select id="count"><option>2</option><option selected>3</option><option>4</option></select></label>
+          <button type="button" id="suggest">Suggest inks</button>
+        </div>
+        <ul id="suggestions" aria-label="Suggested ink sets, best first"></ul>
+      </fieldset>
+      <section aria-labelledby="h-drums">
+        <h2 id="h-drums">Drum order (first prints first)</h2>
+        <ol id="drums"></ol>
+      </section>
+      <fieldset>
+        <legend>Screen and paper</legend>
+        <div class="row">
+          <label><input type="radio" name="screen" value="am" checked> Round dots</label>
+          <label><input type="radio" name="screen" value="grain"> Grain</label>
+        </div>
+        <div class="row"><label>Paper <select id="paper"></select></label></div>
+        <div id="screenKnobs"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Press</legend>
+        <div id="pressKnobs"></div>
+        <div class="row">
+          <label>Seed <input type="number" id="seed" value="1" min="0" max="999999" step="1" style="width:7em"></label>
+          <button type="button" id="pull">Next pull</button>
+          <button type="button" id="reset">Reset press</button>
+        </div>
+      </fieldset>
+    </section>
+  </div>
+</main>
+
+<script type="module">
+import { INKS, PAPERS, DEFAULTS, readPixels, loadSource, runInWorker } from './riso.js';
+  import { playPulls } from './riso-element.js';
+
+const $ = (id) => document.getElementById(id);
+const ink = (id) => INKS.find((i) => i.id === id);
+const PREVIEW_MAX_PX = 2000;
+const fresh = () => ({
+  inks: [...DEFAULTS.inks], angles: [...DEFAULTS.angles_deg], scales: [...DEFAULTS.pitch_scales],
+});
+const state = { ...fresh(), image: null, name: '', view: null, chosen: false, rendering: null, suggesting: null, pulled: false };
+
+// [option, label, max, step, default]
+const SCREEN_KNOBS = [
+  ['pitch_px', 'Dot pitch (px, 0 auto)', 24, 1, 0], ['grain_px', 'Grain size (px, 0 auto)', 8, 0.5, 0],
+];
+const PRESS_KNOBS = [
+  ['misregistration_px', 'Misregistration px', 12, 0.5], ['misregistration_deg', 'Skew, degrees', 1, 0.02],
+  ['unevenness', 'Uneven density', 0.6, 0.01], ['streaks', 'Drum streaks', 0.5, 0.01], ['starve', 'Edge starving', 1, 0.05],
+  ['speckle', 'Pinholes', 1.5, 0.05], ['texture', 'Paper tooth', 0.2, 0.01], ['dotGain', 'Dot gain', 0.2, 0.01], ['dotJitter', 'Stencil jitter', 1, 0.05],
+  ['opacity', 'Ink opacity', 1, 0.01], ['toneMap', 'Shadow lift', 1, 0.05], ['margin_px', 'Paper margin px', 120, 2, 36],
+].map(([key, label, max, step, value]) => [key, label, max, step, value ?? DEFAULTS[key]]);
+
+for (const [host, knobs] of [['screenKnobs', SCREEN_KNOBS], ['pressKnobs', PRESS_KNOBS]]) {
+  for (const [key, label, max, step, value] of knobs) {
+    const min = key === 'opacity' ? 0.4 : 0;
+    $(host).insertAdjacentHTML('beforeend', `<div class="knob"><label for="${key}">${label}</label>
+      <input type="range" id="${key}" min="${min}" max="${max}" step="${step}" value="${value}"><output for="${key}">${value}</output></div>`);
+    $(key).addEventListener('input', () => { $(key).nextElementSibling.value = $(key).value; schedule(); });
+  }
+}
+$('paper').append(...Object.keys(PAPERS).map((name) => new Option(name, name)));
+
+for (const { id, name, hex } of INKS) {
+  $('drawer').insertAdjacentHTML('beforeend', `<label class="swatch" style="--c:${hex}"><input type="checkbox" value="${id}"><i></i><span>${name}</span></label>`);
+}
+$('drawer').addEventListener('change', (e) => {
+  const { value, checked } = e.target;
+  if (checked) state.inks.push(value);
+  else if (state.inks.length > 2) state.inks = state.inks.filter((id) => id !== value);
+  else { e.target.checked = true; say('A job needs at least two inks. Pick another before removing this one.'); return; }
+  state.chosen = true; // a new image no longer picks inks for you
+  markSuggestion();
+  state.view = null;
+  syncInks();
+  schedule();
+});
+
+function syncInks() {
+  for (const box of $('drawer').querySelectorAll('input')) {
+    box.checked = state.inks.includes(box.value);
+    box.disabled = !box.checked && state.inks.length >= 4;
+  }
+  $('strip').replaceChildren(...state.inks.map((id) => Object.assign(document.createElement('span'), { style: `background:${ink(id).hex}` })));
+  $('drums').replaceChildren(...state.inks.map(drumItem));
+  const views = [[null, 'Print'], ...state.inks.map((id) => [id, `${ink(id).name} plate`])];
+  $('views').querySelectorAll('label').forEach((el) => el.remove());
+  for (const [id, label] of views) {
+    const el = document.createElement('label');
+    el.innerHTML = `<input type="radio" name="view"> ${label}`;
+    el.firstChild.checked = state.view === id;
+    el.firstChild.addEventListener('change', () => { state.view = id; schedule(); });
+    $('views').append(el);
+  }
+}
+
+function move(from, to) {
+  if (to < 0 || to >= state.inks.length || from === to) return;
+  const [id] = state.inks.splice(from, 1);
+  state.inks.splice(to, 0, id);
+  syncInks();
+  say(`${ink(id).name} now prints ${to + 1} of ${state.inks.length}.`);
+  schedule();
+}
+
+function drumItem(id, index) {
+  const li = document.createElement('li');
+  const { name, hex } = ink(id);
+  li.draggable = true;
+  li.style.setProperty('--c', hex);
+  li.innerHTML = `<div class="row"><b>${index + 1}. ${name}</b>
+      <button type="button" data-move="-1" aria-label="Print ${name} earlier">↑</button>
+      <button type="button" data-move="1" aria-label="Print ${name} later">↓</button></div>
+    <div class="row">
+      <label>Angle° <input type="number" data-key="angles" min="0" max="179" step="1" value="${state.angles[index]}"></label>
+      <label>Pitch × <input type="number" data-key="scales" min="0.5" max="2" step="0.05" value="${state.scales[index]}"></label></div>`;
+  for (const b of li.querySelectorAll('button')) {
+    const to = index + Number(b.dataset.move);
+    b.disabled = to < 0 || to >= state.inks.length;
+    b.addEventListener('click', () => {
+      move(index, to);
+      const again = $('drums').children[to].querySelector(`[data-move="${b.dataset.move}"]`);
+      (again.disabled ? again.parentElement.querySelector('button:not(:disabled)') : again).focus();
+    });
+  }
+  for (const input of li.querySelectorAll('input')) {
+    input.addEventListener('change', () => {
+      if (!input.checkValidity() || input.value === '') { input.value = state[input.dataset.key][index]; return; }
+      state[input.dataset.key][index] = Number(input.value);
+      schedule();
+    });
+  }
+  li.addEventListener('dragstart', (e) => e.dataTransfer.setData('application/x-drum', String(index)));
+  li.addEventListener('dragover', (e) => { e.preventDefault(); li.classList.add('over'); });
+  li.addEventListener('dragleave', () => li.classList.remove('over'));
+  li.addEventListener('drop', (e) => {
+    const from = e.dataTransfer.getData('application/x-drum');
+    if (from === '') return; // a file: let the window handle it
+    e.preventDefault();
+    e.stopPropagation();
+    move(Number(from), index);
+  });
+  return li;
+}
+
+function options() {
+  const knobs = Object.fromEntries([...SCREEN_KNOBS, ...PRESS_KNOBS].map(([key]) => [key, Number($(key).value)]));
+  return {
+    ...knobs, inks: [...state.inks], angles_deg: [...state.angles], pitch_scales: [...state.scales],
+    paper: $('paper').value, screen: document.querySelector('[name=screen]:checked').value,
+    seed: Number($('seed').value) || 0, plate: state.view,
+  };
+}
+
+let announcing;
+const say = (text) => { clearTimeout(announcing); $('status').textContent = text; };
+function put(canvas, { data, width, height }) {
+  canvas.width = width;
+  canvas.height = height;
+  canvas.getContext('2d').putImageData(new ImageData(data, width, height), 0, 0);
+}
+
+const busy = (yes) => {
+  $('proofFigure').setAttribute('aria-busy', String(yes));
+  if (yes) $('export').disabled = true;
+};
+
+let timer;
+function schedule() {
+  if (!state.image) return;
+  state.rendering?.abort(); // the render in flight is already out of date
+  clearTimeout(announcing);
+  busy(true);
+  clearTimeout(timer);
+  timer = setTimeout(render, 120);
+}
+const canvasOf = (pixels) => {
+  const canvas = document.createElement('canvas');
+  put(canvas, pixels);
+  return canvas;
+};
+async function render() {
+  const job = state.rendering = new AbortController();
+  const run = (task, args) => runInWorker(task, args, { signal: job.signal });
+  try {
+    const o = options();
+    const image = state.image;
+    const start = performance.now();
+    const printed = await run('printPixels', [image, o]);
+    const ms = Math.round(performance.now() - start);
+    // the first print builds up drum by drum, the way sheets come off the press
+    const build = !state.pulled && !o.plate;
+    const sheets = [];
+    if (build) {
+      for (let pulls = 1; pulls < o.inks.length; pulls++) sheets.push(canvasOf(await run('printPixels', [image, { ...o, pulls }])));
+      state.pulled = true;
+    }
+    put($('proof'), printed);
+    const names = o.inks.map((id) => ink(id).name).join(', ');
+    const what = o.plate ? `${ink(o.plate).name} plate, as the master` : `Press proof: ${names}`;
+    $('proofName').textContent = what;
+    $('proof').setAttribute('aria-label', `${what} of ${state.name}`);
+    $('timing').textContent = `${image.width}×${image.height}, ${ms} ms`;
+    if (build) await playPulls($('proof'), [...sheets, canvasOf(printed)], { paper: PAPERS[o.paper], signal: job.signal });
+    const error = await run('reconstructionError', [image, o, 97]);
+    const result = `Printed. Mean colour error from the source: ΔE ${error.toSource.lab.toFixed(1)} (CIELAB). ${error.toTarget.lab.toFixed(1)} from what this paper could show: mostly colours these inks cannot mix.`;
+    // announced once the sliders come to rest, not after every step of a drag
+    announcing = setTimeout(say, 1000, result);
+    $('export').disabled = false;
+    busy(false);
+  } catch (err) {
+    if (job.signal.aborted) return; // a newer render owns the page
+    busy(false);
+    say(`Could not print: ${err.message}`);
+    throw err;
+  }
+}
+
+let suggested = [];
+const sameInks = (a, b) => a.length === b.length && a.every((id) => b.includes(id));
+function markSuggestion() {
+  [...$('suggestions').querySelectorAll('button')].forEach((button, i) => {
+    button.setAttribute('aria-pressed', String(sameInks(suggested[i].inks, state.inks)));
+  });
+}
+function useInks(inks) {
+  state.inks = [...inks];
+  state.view = null;
+  syncInks();
+  markSuggestion();
+  schedule();
+}
+// Returns false when a newer request replaced this one.
+async function suggest(count) {
+  state.suggesting?.abort();
+  const job = state.suggesting = new AbortController();
+  $('suggestions').setAttribute('aria-busy', 'true');
+  try {
+    const { paper, opacity, toneMap } = options();
+    suggested = await runInWorker('suggestInks', [state.image, count, { paper, opacity, toneMap }], { signal: job.signal });
+  } catch (err) {
+    if (job.signal.aborted) return false;
+    $('suggestions').setAttribute('aria-busy', 'false');
+    say(`Could not suggest inks: ${err.message}`);
+    throw err;
+  }
+  $('suggestions').replaceChildren(...suggested.map(({ inks, deltaE, hueLoss }) => {
+    const li = document.createElement('li');
+    const chips = inks.map((id) => `<i style="background:${ink(id).hex}"></i>`).join('');
+    li.innerHTML = `<button type="button">${chips}<span>${inks.map((id) => ink(id).name).join(' + ')}</span> <small>≈ΔE ${deltaE.toFixed(1)} · hues lost ${Math.round(hueLoss)}%</small></button>`;
+    li.firstChild.addEventListener('click', () => { state.chosen = true; useInks(inks); });
+    return li;
+  }));
+  $('suggestions').setAttribute('aria-busy', 'false');
+  markSuggestion();
+  return true;
+}
+$('suggest').addEventListener('click', async () => {
+  if (!state.image) return;
+  say('Trying ink sets…');
+  if (await suggest(Number($('count').value))) say(`${suggested.length} ink sets listed, best first. Choose one to use it.`);
+});
+
+let opening = 0;
+async function open(input, name) {
+  const mine = ++opening;
+  say(`Loading ${name}…`);
+  let image;
+  try {
+    image = readPixels(await loadSource(input), PREVIEW_MAX_PX);
+  } catch (err) {
+    say(`Could not open ${name}: ${err.message}`);
+    return;
+  }
+  if (mine !== opening) return;
+  state.image = image;
+  state.name = name;
+  state.rendering?.abort();
+  busy(true);
+  $('sourceName').textContent = name;
+  put($('source'), image);
+  $('source').setAttribute('aria-label', `Source image: ${name}`);
+  say('Choosing inks…');
+  // a second request would cancel this one and leave the new image unprinted
+  $('suggest').disabled = true;
+  try {
+    if (!await suggest(Number($('count').value))) return;
+  } catch (err) {
+    busy(false);
+    throw err;
+  } finally {
+    if (mine === opening) $('suggest').disabled = false;
+  }
+  if (state.chosen) schedule();
+  else useInks(suggested[0].inks);
+}
+
+$('file').addEventListener('change', (e) => { const [f] = e.target.files; if (f) open(f, f.name); });
+for (const b of document.querySelectorAll('[data-sample]')) {
+  b.addEventListener('click', () => open(b.dataset.sample, b.textContent.toLowerCase()));
+}
+const hasFiles = (e) => e.dataTransfer.types.includes('Files');
+addEventListener('dragover', (e) => { if (hasFiles(e)) { e.preventDefault(); document.body.classList.add('dragging'); } });
+addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('dragging'); });
+addEventListener('drop', (e) => {
+  document.body.classList.remove('dragging');
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  const [f] = e.dataTransfer.files;
+  if (f) open(f, f.name);
+});
+
+for (const el of [...document.querySelectorAll('[name=screen]'), $('paper'), $('seed')]) el.addEventListener('change', schedule);
+$('pull').addEventListener('click', () => { $('seed').value = (Number($('seed').value) + 1) % 1000000; schedule(); });
+$('reset').addEventListener('click', () => {
+  for (const [key, , , , value] of [...SCREEN_KNOBS, ...PRESS_KNOBS]) { $(key).value = value; $(key).nextElementSibling.value = value; }
+  Object.assign(state, { angles: fresh().angles, scales: fresh().scales });
+  syncInks();
+  schedule();
+});
+$('loupe').addEventListener('change', (e) => {
+  $('bed').classList.toggle('loupe', e.target.checked);
+  if (e.target.checked) {
+    $('bed').tabIndex = 0; // so the keyboard can scroll it
+    $('bed').setAttribute('role', 'group');
+    $('bed').setAttribute('aria-label', 'Proof at actual size, scroll to move');
+    $('bed').scrollTo(($('bed').scrollWidth - $('bed').clientWidth) / 2, ($('bed').scrollHeight - $('bed').clientHeight) / 3);
+  } else {
+    for (const name of ['tabindex', 'role', 'aria-label']) $('bed').removeAttribute(name);
+  }
+});
+$('export').addEventListener('click', () => {
+  const a = document.createElement('a');
+  // not toBlob(): Chromium encodes that in idle time, which can take seconds
+  a.href = $('proof').toDataURL('image/png');
+  a.download = `riso-${state.view ?? state.inks.join('+')}-seed${$('seed').value}.png`;
+  a.click();
+});
+
+syncInks();
+open('test/fixtures/citrus.jpg', 'sample photo');
+</script>
+</body>
+</html>

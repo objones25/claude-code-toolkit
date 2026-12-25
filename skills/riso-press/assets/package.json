@@ -1,0 +1,13 @@
+{
+  "name": "riso-press",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "serve": "python3 -m http.server 4173",
+    "test": "node --test test/riso.test.js && node --test --test-concurrency=1 --test-timeout=90000 test/browser.test.js"
+  },
+  "devDependencies": {
+    "axe-core": "4.14.1",
+    "playwright": "1.66.1"
+  }
+}

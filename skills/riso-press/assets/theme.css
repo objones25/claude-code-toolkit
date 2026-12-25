@@ -1,0 +1,25 @@
+/* The few lines of the atelier "riso" theme that index.html uses: two drums, fluorescent pink and blue on newsprint. */
+:root {
+  color-scheme: light;
+  --bg: oklch(95.5% 0.02 92); --surface: oklch(98% 0.012 92); --surface-2: oklch(91% 0.03 92);
+  --ink: oklch(30% 0.12 266); --ink-2: oklch(40% 0.12 266);
+  --line: oklch(84% 0.04 266); --line-strong: oklch(60% 0.10 266);
+  --accent: oklch(63% 0.25 0); --accent-soft: oklch(90% 0.06 0); --focus: var(--ink);
+  --font-body: "Space Mono", ui-monospace, monospace; --font-display: "Bricolage Grotesque", system-ui, sans-serif;
+  --radius-s: 2px; --frame: 2px solid var(--ink);
+  --shadow-1: 3px 3px 0 var(--accent); --shadow-2: 6px 6px 0 var(--ink);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; color: var(--ink); font-family: var(--font-body); line-height: 1.5;
+  background: var(--bg) radial-gradient(circle at 3px 3px, color-mix(in oklch, var(--accent) 24%, transparent) 1.2px, transparent 1.8px) 0 0 / 10px 10px;
+  background-image: radial-gradient(circle at 3px 3px, color-mix(in oklch, var(--accent) 24%, transparent) 1.2px, transparent 1.8px), radial-gradient(circle at 5px 4px, color-mix(in oklch, oklch(45% 0.16 265) 18%, transparent) 1.2px, transparent 1.8px);
+}
+h1, h2 { font-family: var(--font-display); font-weight: 800; line-height: 1.12; letter-spacing: -0.035em; text-wrap: balance; margin: 0 0 0.75rem;
+  text-shadow: 0.045em 0.03em 0 color-mix(in oklch, var(--accent) 85%, transparent); }
+p { text-wrap: pretty; margin: 0 0 1rem; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+::selection { background: var(--accent-soft); color: var(--ink); }
+img, svg, canvas, video { display: block; max-width: 100%; }
+button, input, select, textarea { font: inherit; color: inherit; }

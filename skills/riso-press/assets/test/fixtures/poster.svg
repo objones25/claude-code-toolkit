@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1500" viewBox="0 0 1200 1500">
+  <rect width="1200" height="1500" fill="#ffd9c7"/>
+  <circle cx="820" cy="430" r="250" fill="#ff48b0"/>
+  <path d="M0 860 L300 520 L520 760 L760 480 L1200 940 L1200 1500 L0 1500Z" fill="#3a74b8"/>
+  <path d="M230 600 L300 520 L372 598 L332 588 L300 630 L270 590Z M690 556 L760 480 L850 574 L800 560 L770 610 L732 566Z" fill="#fff6ec"/>
+  <path d="M0 1060 C260 940 420 1130 700 1040 S1060 920 1200 1000 V1500 H0Z" fill="#2b3f78"/>
+  <g fill="#ffb511"><path d="M180 1190 q70 -190 140 0z"/><path d="M290 1230 q55 -150 110 0z"/><path d="M880 1150 q80 -220 160 0z"/></g>
+  <g stroke="#2b3f78" stroke-width="14" fill="none" stroke-linecap="round"><path d="M180 260 q45 -40 90 0 q45 -40 90 0"/><path d="M420 180 q32 -28 64 0 q32 -28 64 0"/></g>
+  <g stroke="#ff8fa0" stroke-width="10" fill="none"><path d="M80 1130 H520 M640 1180 H1120 M200 1290 H900"/></g>
+  <text x="600" y="1420" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="800" font-size="150" fill="#fff6ec">NORTH PASS</text>
+</svg>
