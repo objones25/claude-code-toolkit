@@ -1,0 +1,33 @@
+---
+name: prove-then-fix
+description: Finds real bugs in code whose tests already pass, by giving separate parts to independent reviewers who must prove every finding with a runnable repro, then fixing each one reproduce-first with a failing test. Use when the user wants an independent or adversarial review, a bug hunt, a second pass before shipping a batch of new work, or asks what the tests are missing and to fix what turns up.
+---
+
+# Prove, then fix
+
+A passing suite shows what its author thought to check. In one session, about 40 new components all passed their own tests and a browser harness; independent reviewers then found 46 real bugs and 6 security issues in scripts, and all 46 bugs reproduced for the fixer.
+
+This is for a body of code. For one pass over a diff, use a code review skill. For a security review alone, use `security-audit`.
+
+## Rules
+
+- **Reviewers get the code and the brief, nothing else from the builder.** No summary, no "this part is solid", no list of what was tested. A reviewer given a conclusion tends to confirm it. So start fresh agents, never forks of the session that built the code.
+- **No repro, no finding.** It needs a command or script that was run and the output it printed. Anything else goes under "suspected". Three real bugs beat twenty nits.
+- **Reviewers don't edit the code.** They work on copies, so each repro still fails when the fixer runs it.
+- **The fixer reproduces before changing anything.** A reviewer's cause or suggested fix can be wrong while the symptom is real.
+
+## Steps
+
+- [ ] 1. **Split** the code into 2 to 4 scopes that can each be read in full, along module lines. More reviewers than that means more overlap to merge.
+- [ ] 2. **Review.** Fill in [references/reviewer-brief.md](references/reviewer-brief.md) once per scope and start the reviewers in parallel, each with its own scratch folder and port. The brief lists the bug classes that passing tests tend to miss.
+- [ ] 3. **Merge** the reports into findings files: one numbered item per defect, duplicates joined, with file and line, the repro's path and output, and the suggested fix. Keep "suspected" items marked as such. Keep repro scripts somewhere the fixer can read.
+- [ ] 4. **Fix.** Give [references/fixer-brief.md](references/fixer-brief.md) and a findings file to a fixer.
+- [ ] 5. **Verify** yourself: run the whole suite and any harness, and read the diff of the test files. If an existing assertion got weaker, send that item back to step 4. Then report what was fixed, what didn't reproduce and every conflict.
+
+## One fixer or several
+
+Use one fixer unless the findings fall into groups that share no files, tests included. Then give each fixer its own findings file and the list of files it owns, because agents editing the same file overwrite each other. Shared files belong to nobody in the group: a fixer that needs a change there reports the exact edit, and one integrator (you, or a last agent) applies them all.
+
+## When a fix conflicts with a test
+
+If the suggested fix breaks an existing test, find out why the test expects that. When it records evidence (a spec, a measured value, a past bug, a documented decision), keep the test and design a different fix. When nothing says which behaviour is meant, change neither. Either way, report the conflict, because picking a side silently hides a decision that belongs to the user.
