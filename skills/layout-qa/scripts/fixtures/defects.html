@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planted defects</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.5 sans-serif; margin: 16px; }
+  button, input { font: inherit; }
+  .cut { width: 70px; overflow: hidden; white-space: nowrap; }
+  #huge { width: 1600px; height: 4px; }
+  #spill { width: 80px; white-space: nowrap; }
+  #stack { position: relative; height: 24px; }
+  #stack span { position: absolute; left: 0; top: 0; }
+  #wrap { width: 70px; }
+  #unit { width: 46px; }
+  #scroll { height: 40px; overflow: auto; }
+  #face { font-family: "NoSuchFace", serif; }
+  #figures { font-variant-numeric: tabular-nums; }
+  #figures { font: 16px sans-serif; }
+  /* one defect per theme and mode: each shows only if that setting was really applied */
+  @media (prefers-color-scheme: dark) { #in-dark { width: 70px; overflow: hidden; white-space: nowrap; } }
+  .t-class #in-class, [data-theme="t-attr"] #in-attr, .t-query #in-query { width: 70px; overflow: hidden; white-space: nowrap; }
+  @media (prefers-reduced-motion: reduce) { #in-still { width: 70px; overflow: hidden; white-space: nowrap; } }
+  @media (forced-colors: active) { #in-forced { width: 70px; overflow: hidden; white-space: nowrap; } }
+</style>
+</head>
+<body>
+<div id="huge"></div>
+<main>
+  <h1>Planted defects</h1>
+  <div id="spill">A label far too long for its box</div>
+  <div id="cut" class="cut">This sentence is cut off by its box</div>
+  <label>Total <input id="field" type="text" value="1234567890123456" style="width:60px"></label>
+  <div id="stack"><span id="under">Underneath</span><span>On top of it</span></div>
+  <button id="wrap" type="button">Save changes</button>
+  <div id="unit">1200 ms</div>
+  <div id="scroll">one<br>two<br>three<br>four</div>
+  <div id="face">Set in a face nobody ships</div>
+  <div id="figures">1234</div>
+  <img id="noalt" src="missing.png" width="10" height="10">
+  <div id="unexplained" class="cut" data-qa-clip>Excluded without saying why</div>
+  <div id="in-dark">Cut only in the dark scheme</div>
+  <div id="in-class">Cut only in the class theme</div>
+  <div id="in-attr">Cut only in the attribute theme</div>
+  <div id="in-query">Cut only in the query theme</div>
+  <div id="in-still">Cut only with reduced motion</div>
+  <div id="in-forced">Cut only in forced colours</div>
+  <button id="grow" type="button">Grow</button>
+  <div id="after" style="width:80px; white-space:nowrap"></div>
+</main>
+<script>
+  if (new URLSearchParams(location.search).get('theme') === 't-query') document.documentElement.classList.add('t-query');
+  document.getElementById('grow').onclick = () => { document.getElementById('after').textContent = 'Shows only once somebody clicks'; };
+  console.error('planted console error');
+  setTimeout(() => { throw new Error('planted exception'); });
+</script>
+</body>
+</html>
