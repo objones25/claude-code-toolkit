@@ -21,7 +21,7 @@ When building two or more pages in one session, write a direction for each and c
 
 ## 2. Build quiet around the moment
 
-- One neutral ramp tinted toward the world, three text roles (primary, secondary, muted), one accent used for the moment, the active state and little else.
+- One neutral ramp tinted toward the world, three text roles (primary, secondary, muted), one accent used for the moment, the active state and little else. The `atelier` skill's forge builds this ramp from a seed and repairs contrast (`forge-cli.mjs --seed "<subject>"`); its themes are bases to retune, never the direction itself.
 - One text family plus at most one partner: a serif for headlines, or a mono for times and meta. Load every family the page uses, including the mono; a missing one falls back to Courier.
 - Weights 400 and 500 (600 at most), sentence case, no uppercase tracked labels.
 - Split hero: text on one side, the moment on the other, vertically centred so neither leaves an empty band.
