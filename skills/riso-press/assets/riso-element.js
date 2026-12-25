@@ -1,3 +1,7 @@
+// Contents (approximate line numbers)
+//    10  playPulls
+//    58  snapshot of an element
+//   140  hiding CSS and printElement
 // Press a live DOM element into a risograph print, and play the print building up drum by drum.
 // The element stays in the page, transparent, on top of the printed canvas: its text is still
 // read, selected and clicked as before.

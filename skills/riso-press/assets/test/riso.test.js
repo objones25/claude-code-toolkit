@@ -1,3 +1,9 @@
+// Contents (approximate line numbers)
+//    11  helpers
+//    34  solver, options and seeds
+//   120  ink suggestion
+//   189  dots and drum streaks
+//   236  one test per press behaviour
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { INKS, separate, predict, buildSeparation, printPixels, deltaE, targetColor, suggestInks, reconstructionError } from '../riso.js';

@@ -1,3 +1,9 @@
+// Contents (approximate line numbers)
+//    16  server and helpers
+//    60  determinism, timing, worker, suggestion
+//   224  proof-sheet page
+//   327  printElement and poster
+//   471  fixes found by review
 // Chromium test of the module and the proof-sheet page. Serves the folder above this one.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';

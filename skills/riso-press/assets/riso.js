@@ -1,3 +1,15 @@
+// Contents (approximate line numbers)
+//    17  inks, papers, default options
+//    58  colour spaces and deltaE
+//    94  option checks and ink model
+//   132  separation solver and lookup table
+//   290  plates and error report
+//   341  ink suggestion
+//   481  seeded noise
+//   562  screens
+//   628  press faults and printPixels
+//   753  loading images and printRiso
+//   808  worker queue and printRisoAsync
 // riso press: simulate a risograph print of any image. No dependencies, no build step.
 // printRiso() needs a DOM; everything it is built on (printPixels, separate, predict) is pure.
 
