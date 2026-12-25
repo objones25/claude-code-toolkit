@@ -1,0 +1,171 @@
+<!doctype html>
+<!-- Contents (approximate line numbers)
+    13  styles
+    58  poster markup
+    78  tide chart SVG
+    95  pressing, toggle, resize
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Low tide choir: a poster pressed in riso</title>
+<style>
+  @font-face { font-family: 'Anton'; src: url('fonts/Anton-Regular.ttf') format('truetype'); }
+  :root { --pink: #ff48b0; --blue: #0078bf; }
+  body { margin: 0; background: #23232b; color: #f5f1e8; font: 16px/1.4 ui-monospace, Menlo, monospace; }
+  header { display: flex; gap: 16px; align-items: center; justify-content: center; flex-wrap: wrap; padding: 16px; text-align: center; }
+  header p { margin: 0; }
+  button { font: inherit; padding: 8px 16px; background: #f5f1e8; color: #23232b; border: 0; cursor: pointer; }
+  button:hover { background: #fff; }
+  button:active { translate: 0 1px; }
+  button:focus-visible, a:focus-visible { outline: 3px solid var(--pink); outline-offset: 2px; }
+  a { color: inherit; }
+  main { display: grid; justify-items: center; gap: 32px; padding: 0 12px 48px; }
+  .waiting { opacity: 0; }
+
+  /* the sheet: sized in its own units (cqw) so it keeps its shape at any width */
+  .frame { width: min(680px, 100%); container-type: inline-size; }
+  #poster { position: relative; overflow: hidden; aspect-ratio: 5 / 7; background: #fff; color: var(--blue);
+    font-family: 'Anton', sans-serif; text-transform: uppercase; isolation: isolate; }
+  #poster > * { position: absolute; margin: 0; mix-blend-mode: multiply; }
+  .sun { width: 76cqw; height: 76cqw; border-radius: 50%; background: var(--pink); left: 40cqw; top: 5cqw; }
+  .moon { width: 56cqw; height: 56cqw; border-radius: 50%; background: var(--blue); left: -22cqw; top: 82cqw; }
+  h1 { left: 4cqw; top: 1cqw; font-size: 28cqw; font-weight: 400; line-height: 0.92; white-space: nowrap; }
+  h1 span { display: block; }
+  h1 span:last-child { margin-left: 13cqw; }
+  /* no multiply on the two bands: their white type must punch through to bare paper */
+  #poster > .date, #poster > .foot { mix-blend-mode: normal; left: 0; right: 0; display: flex; justify-content: space-between;
+    align-items: center; white-space: nowrap; color: #fff; padding: 0 4cqw; line-height: 1; }
+  .date { top: 60cqw; height: 17cqw; background: var(--blue); font-size: 11cqw; }
+  .lineup { right: 4cqw; top: 80cqw; text-align: right; font-size: 7cqw; line-height: 1.2; list-style: none; padding: 0; }
+  .waves { left: 0; bottom: 14cqw; width: 100%; height: 13cqw; }
+  #poster > .foot { bottom: 0; height: 16cqw; flex-direction: column; justify-content: center; gap: 0.8cqw; background: #002284; font-size: 5.6cqw; } /* both inks, solid */
+  .foot span:last-child { color: #fff; font-size: 1.25em; } /* the price is bare paper: nothing essential in one light ink */
+
+  #chart { display: block; width: 100%; height: auto; font-family: 'Anton', sans-serif; }
+</style>
+</head>
+<body>
+<header>
+  <p><a href="index.html">Riso press</a>: live HTML and SVG, printed in two inks</p>
+  <button type="button" id="toggle">Show the HTML</button>
+  <p id="status" role="status"></p>
+</header>
+<main>
+  <!-- "waiting" hides the frame, never the element itself: the press copies the element's own styles -->
+  <div class="frame waiting">
+    <article id="poster">
+      <div class="sun" aria-hidden="true"></div>
+      <div class="moon" aria-hidden="true"></div>
+      <h1><span>Low tide </span><span>choir</span></h1>
+      <p class="date"><span>Fri 16 May</span> <span>Doors 8</span></p>
+      <ul class="lineup">
+        <li>Salt Marsh Radio</li>
+        <li>The Night Ferries</li>
+        <li>Juniper Static</li>
+        <li>DJ Barnacle</li>
+      </ul>
+      <svg class="waves" viewBox="0 0 500 150" preserveAspectRatio="none" aria-hidden="true">
+        <path fill="#0078bf" d="M0 62q31-34 62 0t63 0 62 0 63 0 62 0 63 0 62 0 63 0v88H0z"/>
+        <path fill="#ff48b0" style="mix-blend-mode:multiply" d="M0 100q42-44 83 0t84 0 83 0 84 0 83 0 83 0v50H0z"/>
+      </svg>
+      <p class="foot"><span>The Boathouse, Pier 4</span> <span>£8 / pay what you can</span></p>
+    </article>
+  </div>
+
+  <div class="frame waiting">
+  <svg id="chart" viewBox="0 0 680 260" role="img" aria-label="Tide height on the night: low water, 0.6 metres, at 10 pm">
+    <rect width="680" height="260" fill="#fff"/>
+    <text x="24" y="44" font-size="30" fill="#0078bf">THE TIDE ON THE NIGHT, METRES</text>
+    <g fill="#ff48b0">
+      <path style="mix-blend-mode:multiply" d="M40 220V90C130 92 170 110 250 160S390 208 440 206s130-46 200-96v110z"/>
+    </g>
+    <g fill="#0078bf" style="mix-blend-mode:multiply">
+      <rect x="92" y="112" width="44" height="108"/><rect x="202" y="140" width="44" height="80"/><rect x="312" y="186" width="44" height="34"/>
+      <rect x="422" y="196" width="44" height="24"/><rect x="532" y="166" width="44" height="54"/>
+    </g>
+    <g fill="#0078bf" font-size="26" text-anchor="middle">
+      <text x="114" y="248">6 PM</text><text x="224" y="248">8 PM</text><text x="334" y="248">9 PM</text><text x="444" y="248">10 PM</text><text x="554" y="248">MIDNIGHT</text>
+      <text x="114" y="104">2.7</text><text x="224" y="132">2.0</text><text x="334" y="178">0.9</text><text x="444" y="188">0.6</text><text x="554" y="158">1.4</text>
+    </g>
+  </svg>
+  </div>
+</main>
+<script type="module">
+  import { printElement } from './riso-element.js';
+
+  const sheets = [document.querySelector('#poster'), document.querySelector('#chart')];
+  const reveal = () => sheets.forEach((el) => el.parentElement.classList.remove('waiting'));
+  const toggle = document.querySelector('#toggle');
+  const status = document.querySelector('#status');
+  const options = { inks: ['fluorescent-pink', 'blue'], seed: 11, toneMap: 0, misregistration_px: 5, misregistration_deg: 0.25, pitch_px: 4.5, speckle: 0.3, starve: 0.18, pixelRatio: Math.min(2, devicePixelRatio) };
+  let handles = [];
+  let job;
+
+  const forced = matchMedia('(forced-colors: active)');
+  forced.addEventListener('change', () => press(false));
+
+  async function press(animate) {
+    job?.abort();
+    const mine = job = new AbortController();
+    unpress();
+    toggle.hidden = forced.matches;
+    if (forced.matches) { // the reader's colours beat the print
+      reveal();
+      document.body.dataset.press = 'off';
+      return;
+    }
+    toggle.textContent = 'Show the HTML';
+    document.body.dataset.press = 'working';
+    try {
+      await document.fonts.load("20px Anton");
+      for (const el of sheets) {
+        // only the poster builds up; the chart is printed meanwhile, so the sequence stays short
+        // misregistration and dot pitch were set for a 680px sheet; on a phone they must shrink with the type
+        const scale = Math.max(0.5, el.getBoundingClientRect().width / 680);
+        const handle = await printElement(el, {
+          ...options, misregistration_px: options.misregistration_px * scale, pitch_px: options.pitch_px * scale,
+          animate: animate && el === sheets[0], signal: mine.signal,
+        });
+        handles.push(handle);
+        el.parentElement.classList.remove('waiting');
+      }
+      await Promise.all(handles.map((handle) => handle.played));
+      if (mine.signal.aborted) return;
+      document.body.dataset.press = 'done';
+      status.textContent = '';
+    } catch (error) {
+      if (mine.signal.aborted) return;
+      reveal(); // the page must stay readable
+      status.textContent = `Could not press the page: ${error.message}`;
+      throw error;
+    }
+  }
+  function unpress() {
+    handles.forEach((handle) => handle.restore());
+    handles = [];
+  }
+
+  toggle.addEventListener('click', () => {
+    if (handles.length) {
+      job.abort();
+      unpress();
+      reveal();
+      toggle.textContent = 'Press it';
+    } else press(true);
+  });
+
+  let width = innerWidth, timer;
+  addEventListener('resize', () => {
+    if (innerWidth === width) return;
+    width = innerWidth;
+    if (!handles.length) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => press(false), 200);
+  });
+
+  press(true);
+</script>
+</body>
+</html>
