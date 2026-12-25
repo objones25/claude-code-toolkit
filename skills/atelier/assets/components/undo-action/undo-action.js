@@ -38,7 +38,7 @@
       if (trigger && !trigger.isConnected) mine.node.querySelector('.toast-stack__action').focus();
     }
     const onKey = (e) => {
-      if (!pending.length || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.key.toLowerCase() !== 'z') return;
+      if (e.defaultPrevented || !pending.length || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.key.toLowerCase() !== 'z') return;
       if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
       e.preventDefault();
       undo();

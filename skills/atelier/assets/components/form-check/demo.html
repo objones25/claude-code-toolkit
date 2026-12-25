@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Form check · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="form-check.css">
+  <link rel="stylesheet" href="../demo.css">
+</head>
+<body>
+<main>
+  <h1>Errors that wait, then tell you how</h1>
+  <p class="lede">Nothing turns red while you are still typing. Submit empty to see the summary. The name <code>freezer-b</code> is already taken, which only the server knows.</p>
+  <div class="grid">
+    <section class="panel">
+      <h2 style="margin-top:0">Pair a probe</h2>
+      <form id="probe">
+        <div class="form-check__field">
+          <label class="form-check__label" for="name">Probe name</label>
+          <span class="form-check__hint" id="name-hint">Lowercase letters, digits and dashes.</span>
+          <input class="form-check__control" id="name" name="name" required pattern="[a-z0-9\-]+" aria-describedby="name-hint" autocomplete="off"
+            data-msg-required="Name the probe" data-msg-pattern="Use lowercase letters, digits and dashes only">
+        </div>
+        <div class="form-check__field">
+          <label class="form-check__label" for="low">Alarm below (°C)</label>
+          <input class="form-check__control" id="low" name="low" type="number" value="-85" required data-msg-required="Set the low limit">
+        </div>
+        <div class="form-check__field">
+          <label class="form-check__label" for="high">Alarm above (°C)</label>
+          <input class="form-check__control" id="high" name="high" type="number" value="-70" required data-msg-required="Set the high limit">
+        </div>
+        <div class="form-check__field">
+          <label class="form-check__label" for="email">Send alarms to</label>
+          <input class="form-check__control" id="email" name="email" type="email" required autocomplete="email"
+            data-msg-required="Enter an address for alarms" data-msg-type="Enter an address like lab@example.org">
+        </div>
+        <button class="form-check__submit" type="submit">Pair probe</button>
+        <p class="meta" id="saved" role="status"></p>
+      </form>
+    </section>
+    <section class="panel" data-theme="nocturne">
+      <h2 style="margin-top:0">Schedule a deploy</h2>
+      <form id="window">
+        <div class="form-check__field">
+          <label class="form-check__label" for="service">Service</label>
+          <select class="form-check__control" id="service" name="service" required data-msg-required="Pick a service">
+            <option value="">Choose one</option><option>api-gateway</option><option>billing-worker</option>
+          </select>
+        </div>
+        <div class="form-check__field">
+          <label class="form-check__label" for="why">Release note</label>
+          <textarea class="form-check__control" id="why" name="why" rows="2" required data-msg-required="Say what is shipping"></textarea>
+        </div>
+        <button class="form-check__submit" type="submit">Schedule deploy</button>
+      </form>
+    </section>
+  </div>
+</main>
+<script src="form-check.js"></script>
+<script>
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  formCheck(document.getElementById('probe'), {
+    rules: { high: (v, form) => (Number(v) <= Number(form.elements.low.value) ? 'Set this above the low limit' : '') },
+    async onSubmit(data) {
+      await wait(600);
+      if (data.get('name') === 'freezer-b') return { name: 'That name is taken. Try freezer-b-2' };
+      document.getElementById('saved').textContent = `${data.get('name')} paired.`;
+    },
+  });
+  formCheck(document.getElementById('window'), { async onSubmit() { await wait(400); throw new Error('the deploy server did not answer'); } });
+</script>
+</body>
+</html>

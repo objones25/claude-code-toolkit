@@ -6,7 +6,7 @@
 .marey__run path { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
 .marey__hit { stroke: transparent; stroke-width: 10px; }
 .marey__line { stroke: var(--marey-line, var(--ink-2)); stroke-width: 1.5px; }
-.marey__stall { stroke: var(--marey-stall, var(--bad)); stroke-width: 5px; }
+.marey__stall { stroke: var(--marey-stall, var(--bad)); stroke-width: 4px; }
 .marey__running { stroke: var(--marey-line, var(--ink-2)); stroke-width: 1.5px; stroke-dasharray: 3 4; }
 .marey__open { fill: var(--viz-surface, var(--surface)); stroke: var(--marey-line, var(--ink-2)); stroke-width: 1.5px; }
 .marey .marey__stalltext { fill: var(--ink); font-weight: var(--weight-strong); paint-order: stroke; stroke: var(--viz-surface, var(--surface)); stroke-width: 3px; }

@@ -73,7 +73,13 @@
       g.fillText(word, 0, 0);
       this.mask = g.getImageData(0, 0, this.cols, this.rows).data;
       // the display face may arrive after the first paint
-      if (!document.fonts.check(g.font)) document.fonts.load(g.font, word).then(() => this.refresh());
+      /* once per face and word, not while fonts.check() says no: with the CJK faces' overlapping
+         slices it can say no forever, and each reload repaints and asks again */
+      const face = `${g.font} ${word}`;
+      if (this.face !== face) {
+        this.face = face;
+        document.fonts.load(g.font, word).then(() => this.refresh());
+      }
     }
 
     draw(t) {

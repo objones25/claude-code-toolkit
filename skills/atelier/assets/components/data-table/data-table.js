@@ -1,4 +1,4 @@
-/* dataTable(el, { label, columns, rows, rowKey, onSelect, onEdit }) -> { selected(), setRows(rows), destroy() }
+/* dataTable(el, { label, columns, rows, rowKey, empty, onSelect, onEdit }) -> { selected(), clear(), setRows(rows), destroy() }
    columns: [{ key, label, numeric?, editable?, validate?(string) -> error message or '' }]
    onSelect(keys), onEdit({ key, column, value, previous }). Set data-density="compact" on el for tight rows.
    One tab stop. Arrows move between cells; see README for the keys. */
@@ -11,7 +11,7 @@
     return node;
   };
 
-  function dataTable(root, { label, columns, rows, rowKey = 'id', onSelect, onEdit }) {
+  function dataTable(root, { label, columns, rows, rowKey = 'id', empty = 'No rows.', onSelect, onEdit }) {
     if (!label || !Array.isArray(columns) || !Array.isArray(rows)) throw new TypeError('dataTable: label, columns and rows are required');
     root.classList.add('data-table');
     const scroll = el('div', 'data-table__scroll');
@@ -24,7 +24,8 @@
     const status = el('span');
     status.setAttribute('role', 'status');
     foot.append(count, status);
-    scroll.append(table);
+    const none = el('p', 'data-table__empty', empty);
+    scroll.append(table, none);
     root.replaceChildren(scroll, foot);
 
     // shortcut: every row is in the DOM, fine to a few thousand; window the rows beyond that
@@ -52,6 +53,7 @@
       const all = table.tHead.rows[0].cells[0].firstChild;
       all.checked = data.length > 0 && picked.size === data.length;
       all.indeterminate = picked.size > 0 && picked.size < data.length;
+      none.hidden = data.length > 0;
       count.textContent = `${picked.size} of ${data.length} selected`;
     }
     const changed = () => { paint(); onSelect?.([...picked]); };
@@ -79,6 +81,10 @@
       input.setAttribute('aria-label', name);
       return input;
     }
+    const order = () => {
+      const col = columns.find((c) => c.key === sort?.key);
+      if (col) data.sort((a, b) => sort.dir * (col.numeric ? a[col.key] - b[col.key] : String(a[col.key]).localeCompare(String(b[col.key]), undefined, { numeric: true })));
+    };
     function render() {
       const head = el('thead'), hr = el('tr'), body = el('tbody');
       const pickHead = el('th');
@@ -118,7 +124,7 @@
     function sortBy(c) {
       const col = columns[c - 1];
       sort = { key: col.key, dir: sort?.key === col.key ? -sort.dir : 1 };
-      data.sort((a, b) => sort.dir * (col.numeric ? a[col.key] - b[col.key] : String(a[col.key]).localeCompare(String(b[col.key]), undefined, { numeric: true })));
+      order();
       render();
       move(0, c);
       status.textContent = `Sorted by ${col.label}, ${sort.dir > 0 ? 'ascending' : 'descending'}`;
@@ -206,15 +212,22 @@
 
     return {
       selected: () => [...picked],
+      clear() {
+        if (!picked.size) return;
+        picked.clear();
+        changed();
+      },
       setRows(next) {
         editing = false;
         data = [...next];
-        sort = null;
+        order();
         const keys = new Set(data.map((row) => row[rowKey]));
+        const was = picked.size;
         for (const key of picked) if (!keys.has(key)) picked.delete(key);
         const had = table.contains(document.activeElement);
         render();
         if (had) move(at.r, at.c);
+        if (picked.size !== was) onSelect?.([...picked]);
       },
       destroy() { root.replaceChildren(); },
     };

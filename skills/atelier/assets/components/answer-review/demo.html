@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Answer review · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="../form-check/form-check.css">
+  <link rel="stylesheet" href="answer-review.css">
+  <link rel="stylesheet" href="../demo.css">
+</head>
+<body>
+<main>
+  <h1>Check your answers</h1>
+  <p class="lede">Change takes you to the exact field. Press Enter or "Back to your answers" and you are on the same link again. Sample data.</p>
+  <div class="grid">
+    <section class="panel">
+      <h2 style="margin-top:0">Your mooring booking</h2>
+      <div class="form-check">
+        <div class="form-check__field"><label class="form-check__label" for="boat">Boat name</label><input class="form-check__control" id="boat" value="Kittiwake"></div>
+        <div class="form-check__field"><label class="form-check__label" for="length">Length overall</label><select class="form-check__control" id="length"><option value="">Choose one</option><option value="s">Under 8 m</option><option value="m" selected>8 to 12 m</option><option value="l">Over 12 m</option></select></div>
+        <div class="form-check__field"><label class="form-check__label" for="arrive">Arriving</label><input class="form-check__control" id="arrive" type="date" value="2027-04-16"></div>
+        <fieldset class="form-check__field" id="hookups"><legend class="form-check__label">Hook-ups</legend>
+          <label><input type="checkbox" checked> Shore power</label><label><input type="checkbox"> Fresh water</label></fieldset>
+        <div class="form-check__field"><label class="form-check__label" for="notes">Notes for the harbour office</label><textarea class="form-check__control" id="notes" rows="2"></textarea></div>
+      </div>
+    </section>
+    <section data-specimen>
+      <dl class="answer-review" id="booking">
+        <div class="answer-review__row" data-for="boat"><dt>Boat name</dt><dd class="answer-review__value">Kittiwake</dd><dd><a class="answer-review__change" href="#boat">Change<span class="answer-review__hidden"> boat name</span></a></dd></div>
+        <div class="answer-review__row" data-for="length"><dt>Length</dt><dd class="answer-review__value">8 to 12 m</dd><dd><a class="answer-review__change" href="#length">Change<span class="answer-review__hidden"> length</span></a></dd></div>
+        <div class="answer-review__row" data-for="arrive"><dt>Arriving</dt><dd class="answer-review__value">16 April 2027</dd><dd><a class="answer-review__change" href="#arrive">Change<span class="answer-review__hidden"> arrival date</span></a></dd></div>
+        <div class="answer-review__row" data-for="hookups"><dt>Hook-ups</dt><dd class="answer-review__value">Shore power</dd><dd><a class="answer-review__change" href="#hookups">Change<span class="answer-review__hidden"> hook-ups</span></a></dd></div>
+        <div class="answer-review__row" data-for="notes"><dt>Notes</dt><dd class="answer-review__value">Not provided</dd><dd><a class="answer-review__change" href="#notes">Change<span class="answer-review__hidden"> notes</span></a></dd></div>
+      </dl>
+      <p style="margin-top:var(--space-5)"><button type="button" class="btn btn--main" id="send">Send booking request</button></p>
+      <p class="meta" id="sent" role="status"></p>
+    </section>
+  </div>
+  <section class="panel" data-theme="nocturne" style="margin-top:var(--space-7)">
+    <h2 style="margin-top:0">Berth 7, as recorded</h2>
+    <dl class="answer-review">
+      <div class="answer-review__row"><dt>Depth at low water</dt><dd class="answer-review__value">1.8 m</dd></div>
+      <div class="answer-review__row"><dt>Shore power</dt><dd class="answer-review__value">16 A, metered</dd></div>
+      <div class="answer-review__row"><dt>Last dredged</dt><dd class="answer-review__value">9 September 2026</dd></div>
+    </dl>
+  </section>
+</main>
+<script src="answer-review.js"></script>
+<script>
+  answerReview(document.getElementById('booking'));
+  document.getElementById('send').onclick = () => { document.getElementById('sent').textContent = 'Sample page: nothing was sent.'; };
+</script>
+</body>
+</html>

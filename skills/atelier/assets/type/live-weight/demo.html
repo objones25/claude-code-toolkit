@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Live weight · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <!-- the theme loader asks for single weights of these three; a smooth axis needs ranges -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300..800&family=Space+Grotesk:wght@300..700&family=Geist:wght@300..800&display=swap">
+  <link rel="stylesheet" href="live-weight.css">
+  <style>
+    main { max-width: 58rem; margin: 0 auto; padding: var(--space-7) var(--space-5) var(--space-8); }
+    nav.local { display: flex; flex-wrap: wrap; gap: var(--space-5); margin-bottom: var(--space-7); border-bottom: var(--border-w) solid var(--line); padding-bottom: var(--space-3); }
+    .hero { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-5); margin-bottom: var(--space-7); }
+    .hero live-weight { --live-weight-align: start; font-size: calc(var(--text-3xl) * 1.6); line-height: 1; }
+    .hero p { margin: 0; max-width: 20rem; color: var(--ink-2); }
+    .scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; background: var(--surface); }
+    th, td { text-align: right; padding: var(--space-2) var(--space-3); border-bottom: var(--border-w) solid var(--line); }
+    th { font-weight: var(--weight-body); color: var(--ink-3); font-size: var(--text-s); }
+    th:first-child, td:first-child { text-align: left; }
+    button { background: var(--surface); border: var(--border-w) solid var(--line-strong); border-radius: var(--radius-s); padding: var(--space-1) var(--space-3); cursor: pointer; margin-top: var(--space-4); }
+  </style>
+</head>
+<body><main>
+  <nav class="local" aria-label="Cluster">
+    <a class="live-weight-hover" href="#nodes" data-text="Nodes" aria-current="page"><span>Nodes</span></a>
+    <a class="live-weight-hover" href="#deploys" data-text="Deploy queue"><span>Deploy queue</span></a>
+    <a class="live-weight-hover" href="#alerts" data-text="Alerts"><span>Alerts</span></a>
+    <a class="live-weight-hover" href="#spend" data-text="Spend"><span>Spend</span></a>
+  </nav>
+
+  <div class="hero">
+    <live-weight id="fleet" value="41" warn="85" suffix="%"></live-weight>
+    <p>Fleet CPU load, averaged over the last minute. The figure thickens as the fleet fills; a mark appears at 85%.</p>
+  </div>
+
+  <div class="scroll"><table id="nodes">
+    <thead><tr><th scope="col">Node</th><th scope="col">CPU</th><th scope="col">Memory</th><th scope="col">p99, ms</th></tr></thead>
+    <tbody>
+      <tr><td>ingest-ams-1</td><td><live-weight value="92" warn="85" suffix="%"></live-weight></td><td><live-weight value="71" warn="90" suffix="%"></live-weight></td><td><live-weight value="240" max="400" warn="300"></live-weight></td></tr>
+      <tr><td>ingest-ams-2</td><td><live-weight value="38" warn="85" suffix="%"></live-weight></td><td><live-weight value="64" warn="90" suffix="%"></live-weight></td><td><live-weight value="112" max="400" warn="300"></live-weight></td></tr>
+      <tr><td>query-fra-1</td><td><live-weight value="7" warn="85" suffix="%"></live-weight></td><td><live-weight value="22" warn="90" suffix="%"></live-weight></td><td><live-weight value="48" max="400" warn="300"></live-weight></td></tr>
+      <tr><td>query-fra-2</td><td><live-weight value="66" warn="85" suffix="%"></live-weight></td><td><live-weight value="93" warn="90" suffix="%"></live-weight></td><td><live-weight value="356" max="400" warn="300"></live-weight></td></tr>
+    </tbody>
+  </table></div>
+  <button type="button" id="sample">Take next sample</button>
+</main>
+<script src="live-weight.js"></script>
+<script>
+document.getElementById('sample').addEventListener('click', () => {
+  for (const el of document.querySelectorAll('live-weight')) {
+    const max = Number(el.getAttribute('max') ?? 100);
+    el.value = Math.round(Math.min(max, Math.max(1, el.value + (Math.random() - 0.5) * max * 0.5)));
+  }
+});
+</script>
+</body></html>

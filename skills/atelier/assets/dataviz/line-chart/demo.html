@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Line chart · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="../viz-core.css">
+  <link rel="stylesheet" href="../demo.css">
+  <link rel="stylesheet" href="line-chart.css">
+</head>
+<body>
+<main class="demo">
+<h1>Line chart</h1>
+<p>Median CI build time for five repositories, weekly. The mobile app is the one that got slower, so it takes the accent. All figures on this page are sample data.</p>
+<div class="panel" id="builds"></div>
+<h2>Soil moisture in the raised beds</h2>
+<p>Morning readings. The three end within two points of each other, so their labels are pushed apart and joined to their lines.</p>
+<div class="panel" id="soil" style="max-width: 24rem"></div>
+</main>
+<script src="../viz-core.js"></script>
+<script src="line-chart.js"></script>
+<script>
+// sample data only
+const $ = (id) => document.getElementById(id);
+const V = atelierViz;
+const weeks = ['7 Sep', '14 Sep', '21 Sep', '28 Sep', '5 Oct', '12 Oct', '19 Oct', '26 Oct', '2 Nov', '9 Nov', '16 Nov', '23 Nov', '30 Nov', '7 Dec', '14 Dec'];
+$('builds').append(V.lineChart([
+  { name: 'mobile-app', values: [11.2, 11.4, 11.1, 11.9, 12.6, 14.8, 15.1, 15.6, 15.3, 16.2, 16.8, 16.5, 17.1, 17.4, 17.9] },
+  { name: 'web', values: [9.8, 9.9, 9.6, 9.7, 9.5, 9.4, 9.6, 8.1, 7.9, 7.8, 8.0, 7.7, 7.6, 7.8, 7.5] },
+  { name: 'api', values: [6.4, 6.5, 6.3, 6.6, 6.4, 6.7, 6.8, 6.6, 6.9, 7.0, 6.8, 7.1, 7.0, 7.2, 7.2] },
+  { name: 'data-jobs', values: [5.1, 5.0, 5.3, 5.2, 5.4, 5.2, null, null, 5.5, 5.4, 5.6, 5.7, 5.5, 5.8, 6.9] },
+  { name: 'docs', values: [2.2, 2.1, 2.3, 2.2, 2.2, 2.4, 2.3, 2.2, 2.4, 2.3, 2.3, 2.5, 2.4, 2.4, 2.5] },
+], { times: weeks, highlight: ['mobile-app'], unit: 'min', digits: 1, title: 'Median CI build time', height: 280 }));
+$('soil').append(V.lineChart([
+  { name: 'Tomatoes', values: [31, 29, 26, 24, 34, 32, 29] },
+  { name: 'Lettuce', values: [36, 33, 31, 28, 35, 33, 30] },
+  { name: 'Herbs', values: [24, 23, 22, 21, 30, 29, 28] },
+], { times: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], highlight: ['Tomatoes'], unit: '%', title: 'Soil moisture, week 50', height: 180 }));
+</script>
+</body>
+</html>

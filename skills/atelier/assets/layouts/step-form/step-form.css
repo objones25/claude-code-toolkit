@@ -1,0 +1,18 @@
+/* step-form: one question per page. Without script every question shows in turn and one button sends them. */
+.step-form {
+  box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5);
+  max-width: var(--step-form-width, 38rem); margin-inline: auto; color: var(--ink); font: var(--weight-body) var(--text-m)/var(--leading) var(--font-body);
+}
+.step-form__top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-2) var(--space-4); padding-bottom: var(--space-3); border-bottom: var(--border-w) solid var(--line-strong); }
+.step-form__back { min-height: 24px; color: var(--ink); text-underline-offset: 0.2em; }
+.step-form__back::before { content: ""; display: inline-block; width: 0.45em; height: 0.45em; margin-inline-end: 0.35em; border: solid currentColor; border-width: 0 0 2px 2px; rotate: 45deg; translate: 0 -0.08em; }
+.step-form__back[hidden] { display: inline; visibility: hidden; }
+.step-form__count { margin: 0; margin-inline-start: auto; color: var(--ink-2); font-size: var(--text-s); font-variant-numeric: tabular-nums; }
+.step-form__step { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
+.step-form__step[hidden], .step-form__send[hidden] { display: none; }
+.step-form__question { margin: 0; padding: 0; border: 0; font: var(--weight-display) var(--text-xl)/var(--leading-tight) var(--font-display); }
+.step-form__question .form-check__label { font: inherit; }
+.step-form__question:focus-visible, .step-form__back:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.step-form__step > p { margin: 0; color: var(--ink-2); }
+.step-form .form-check__control:is([type="number"], [type="date"]) { width: 14rem; max-width: 100%; }
+.step-form__continue { justify-self: start; }

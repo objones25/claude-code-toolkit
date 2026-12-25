@@ -10,7 +10,35 @@
     get value() { return Number(this.getAttribute('value')); }
     set value(v) { this.setAttribute('value', v); }
 
-    connectedCallback() { this.render(); }
+    connectedCallback() {
+      this.render();
+      /* the container, the glyphs or the web font can all change the room or the need */
+      this.refit = () => { cancelAnimationFrame(this.frame); this.frame = requestAnimationFrame(() => this.fit()); };
+      this.watch = new ResizeObserver(this.refit);
+      this.watch.observe(this);
+      if (this.parentElement) this.watch.observe(this.parentElement);
+      if (this.face) this.watch.observe(this.face);
+      document.fonts.addEventListener('loadingdone', this.refit);
+    }
+
+    disconnectedCallback() {
+      this.watch.disconnect();
+      cancelAnimationFrame(this.frame);
+      document.fonts.removeEventListener('loadingdone', this.refit);
+    }
+
+    /* shrink the digits until the number fits its container; more than one pass because
+       optically sized faces get relatively wider as they get smaller */
+    fit() {
+      if (!this.face) return;
+      this.face.style.removeProperty('--digit-roll-fit');
+      for (let pass = 0, scale = 1; pass < 3; pass++) {
+        const need = this.face.getBoundingClientRect().width, room = this.getBoundingClientRect().width;
+        if (need <= room + 0.5) return;
+        scale *= room / need;
+        this.face.style.setProperty('--digit-roll-fit', scale);
+      }
+    }
     attributeChangedCallback() { if (this.isConnected) this.render(); }
 
     render() {
@@ -24,6 +52,7 @@
         this.face = span('digit-roll__face');
         this.face.setAttribute('aria-hidden', 'true');
         this.replaceChildren(this.sr, this.face);
+        this.watch?.observe(this.face); /* value set after connecting */
       }
       this.sr.textContent = text;
 
@@ -47,7 +76,7 @@
         return cell;
       }).reverse();
       this.face.replaceChildren(...cells);
-      this.face.getBoundingClientRect(); /* new columns must lay out at 0 before they roll */
+      this.fit(); /* measuring also lays new columns out at 0 before they roll */
       for (const c of cells) if (c.pending !== undefined) c.lastElementChild.style.setProperty('--digit-roll-d', c.pending);
     }
   });

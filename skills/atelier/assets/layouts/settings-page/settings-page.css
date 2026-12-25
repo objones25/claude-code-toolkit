@@ -28,6 +28,10 @@
 .settings-page__row > * { min-width: 0; }
 .settings-page__row label, .settings-page__label { display: block; font-weight: var(--weight-strong); }
 .settings-page input:is([type="text"], [type="email"], [type="time"], [type="number"]), .settings-page select { font: inherit; color: var(--ink); background: var(--surface); border: var(--border-w) solid var(--line-strong); border-radius: var(--radius-s); padding: var(--space-2) var(--space-3); max-width: 100%; }
+/* a checkbox and its caption are one label, so the words are a target too */
+.settings-page__row label.settings-page__check { display: flex; gap: var(--space-2); align-items: center; min-height: 24px; font-weight: var(--weight-body); }
+/* an address is longer than the browser's default field */
+.settings-page input[type="email"] { inline-size: var(--settings-page-field-width, 22rem); }
 .settings-page__button { font: inherit; font-weight: var(--weight-strong); cursor: pointer; color: var(--accent-ink); background: var(--accent); border: var(--border-w) solid var(--accent); border-radius: var(--radius-s); padding: var(--space-2) var(--space-4); }
 .settings-page :is(input, select, button):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 

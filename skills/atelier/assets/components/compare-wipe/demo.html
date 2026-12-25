@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Compare wipe · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="compare-wipe.css">
+  <link rel="stylesheet" href="../demo.css">
+  <style>
+    .bus { padding: var(--space-4); font-size: var(--text-s); }
+    .bus p { margin: 0 0 var(--space-3); }
+    .bus__tag { font-weight: var(--weight-strong); }
+    .bus--after .bus__tag { text-align: right; }
+    .bus table { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .bus caption { text-align: right; padding-bottom: var(--space-2); }
+    .bus :is(th, td) { border-top: var(--border-w) solid var(--line-strong); padding: var(--space-1) var(--space-2); text-align: right; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Station sign, before and after</h1>
+  <p class="lede">A made-up redesign. Drag across the picture, or focus the divider and use the arrow keys.</p>
+  <figure class="compare-wipe" id="sign" style="max-width:40rem" data-specimen>
+    <!-- data-qa-overlap: the two layers sit on each other by design, the top one clipped at the divider -->
+    <div class="compare-wipe__stage" data-qa-overlap>
+      <div data-compare="before"><svg viewBox="0 0 640 360" role="img" aria-label="Old sign: six lines of full sentences in one size, with no arrows"><rect width="640" height="360" fill="var(--surface-2)"/>
+<g fill="var(--ink)" font-family="var(--font-body)" font-size="22">
+<text x="24" y="48">PASSENGERS FOR THE ISLAND FERRY ARE REQUESTED</text>
+<text x="24" y="80">TO PROCEED VIA THE FOOTBRIDGE TO BERTH 3</text>
+<text x="24" y="140">Toilets located adjacent to ticket office</text>
+<text x="24" y="172">Ticket office located adjacent to platform 1</text>
+<text x="24" y="232">Buses (rail replacement and local services)</text>
+<text x="24" y="264">depart from the forecourt and Mill Road</text></g><text x="24" y="336" fill="var(--ink)" font-family="var(--font-body)" font-size="24" font-weight="700">Before</text></svg></div>
+      <div data-compare="after"><svg viewBox="0 0 640 360" role="img" aria-label="New sign: three destinations, each with a direction arrow and a short note"><rect width="640" height="360" fill="var(--ink)"/><g fill="var(--bg)" font-family="var(--font-display)"><text x="32" y="96" font-size="56">→</text><text x="128" y="96" font-size="44">Island ferry</text><text x="608" y="96" font-size="26" text-anchor="end">Berth 3</text></g><path d="M32 124H608" stroke="var(--bg)" stroke-width="2"/><g fill="var(--bg)" font-family="var(--font-display)"><text x="32" y="200" font-size="56">←</text><text x="128" y="200" font-size="44">Buses</text><text x="608" y="200" font-size="26" text-anchor="end">Forecourt</text></g><path d="M32 228H608" stroke="var(--bg)" stroke-width="2"/><g fill="var(--bg)" font-family="var(--font-display)"><text x="32" y="304" font-size="56">←</text><text x="128" y="304" font-size="44">Toilets</text><text x="608" y="304" font-size="26" text-anchor="end">20 m</text></g><text x="616" y="344" text-anchor="end" fill="var(--bg)" font-family="var(--font-body)" font-size="24" font-weight="700">After</text></svg></div>
+    </div>
+    <figcaption>Left of the divider is the old sign, right of it the new one.</figcaption>
+  </figure>
+
+  <h2>Any two elements, not only pictures</h2>
+  <figure class="compare-wipe" id="times" style="max-width:28rem">
+    <!-- data-qa-overlap: as above -->
+    <div class="compare-wipe__stage" data-qa-overlap>
+      <div data-compare="before" class="bus"><p class="bus__tag">Before</p><p>Departures from this stop are at 07:05, 07:35, 08:05, 08:35 and 09:05 on weekdays.</p></div>
+      <div data-compare="after" class="bus bus--after"><p class="bus__tag">After</p><table><caption>Weekdays</caption><tbody><tr><th scope="row">07</th><td>05</td><td>35</td></tr><tr><th scope="row">08</th><td>05</td><td>35</td></tr><tr><th scope="row">09</th><td>05</td><td></td></tr></tbody></table></div>
+    </div>
+  </figure>
+</main>
+<script src="compare-wipe.js"></script>
+<script>
+  compareWipe(document.getElementById('sign'), { label: 'Station sign' });
+  compareWipe(document.getElementById('times'), { label: 'Bus timetable', start: 60 });
+</script>
+</body>
+</html>

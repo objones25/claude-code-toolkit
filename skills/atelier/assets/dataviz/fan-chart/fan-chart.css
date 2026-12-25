@@ -1,0 +1,22 @@
+.fan-chart__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-4); margin-bottom: var(--space-1); }
+.fan-chart path { vector-effect: non-scaling-stroke; }
+.fan-chart__band { fill: color-mix(in oklch, var(--fan-chart-ink, var(--accent)) 14%, transparent); stroke: color-mix(in oklch, var(--fan-chart-ink, var(--accent)) 55%, transparent); stroke-width: 1px; }
+.fan-chart__history, .fan-chart__mid, .fan-chart__scenario { fill: none; stroke-linejoin: round; }
+.fan-chart__history { stroke: var(--fan-chart-history, var(--ink)); stroke-width: 2px; }
+.fan-chart__mid { stroke: var(--fan-chart-ink, var(--accent)); stroke-width: 2.5px; stroke-dasharray: 7 4; }
+.fan-chart__scenario { stroke: var(--ink-2); stroke-width: 1.5px; }
+.fan-chart__scenario--1 { stroke-dasharray: 2 3; }
+.fan-chart__scenario--2 { stroke-dasharray: 9 3 2 3; }
+.fan-chart__now { stroke: var(--ink-3); stroke-width: 1px; }
+.fan-chart__key { margin-top: var(--space-2); }
+.fan-chart__swatch { width: 1.5rem; height: 0; border-top: 2px solid var(--ink-2); }
+.fan-chart__swatch--history { border-color: var(--fan-chart-history, var(--ink)); }
+.fan-chart__swatch--mid { border-top: 3px dashed var(--fan-chart-ink, var(--accent)); }
+[class*='fan-chart__swatch--band'] { height: 0.75rem; border: 1px solid color-mix(in oklch, var(--fan-chart-ink, var(--accent)) 55%, transparent); }
+.fan-chart__swatch--band0 { background: color-mix(in oklch, var(--fan-chart-ink, var(--accent)) 45%, transparent); }
+.fan-chart__swatch--band1 { background: color-mix(in oklch, var(--fan-chart-ink, var(--accent)) 28%, transparent); }
+.fan-chart__swatch--band2 { background: color-mix(in oklch, var(--fan-chart-ink, var(--accent)) 14%, transparent); }
+.fan-chart__swatch--band3 { background: color-mix(in oklch, var(--fan-chart-ink, var(--accent)) 7%, transparent); }
+.fan-chart__swatch--scenario1 { border-top-style: dotted; }
+.fan-chart__swatch--scenario2 { border-top-style: dashed; }
+.fan-chart__method { margin: var(--space-2) 0 0; max-width: 68ch; font-size: var(--text-xs); color: var(--ink-2); }

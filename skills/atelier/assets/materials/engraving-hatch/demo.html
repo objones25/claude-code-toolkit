@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Engraving hatch · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="engraving-hatch.css">
+  <style>
+    main { max-width: 60rem; margin: 0 auto; padding: var(--space-7) var(--space-5) var(--space-8); display: grid; gap: var(--space-6); }
+    .card { background: var(--surface); border: var(--border-w) solid var(--line); border-radius: var(--radius-m); padding: var(--space-5); }
+    .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: var(--space-6); }
+    .num { font: var(--text-s) var(--font-mono); font-variant-numeric: tabular-nums; }
+    table { width: 100%; border-collapse: collapse; }
+    td, th { text-align: left; padding: var(--space-2) var(--space-3) var(--space-2) 0; border-bottom: var(--border-w) solid var(--line); }
+    h2 { font-size: var(--text-l); } p { max-width: 62ch; }
+    .stack { display: flex; height: 2.2rem; gap: 2px; }
+    .key { display: inline-block; width: 1.4rem; height: 1rem; vertical-align: -2px; }
+    .rows { display: grid; grid-template-columns: 6rem 1fr 4rem; gap: var(--space-3); align-items: center; }
+  </style>
+</head>
+<body><main>
+  <section class="card engraving-hatch-shadow">
+    <h2>Reading room occupancy</h2>
+    <p>Seats taken at 15:00, by what people came to do. Patterns carry the series, so the chart survives a black and white printout.</p>
+    <div class="rows num" id="rows"></div>
+    <p class="num" id="key" style="margin:var(--space-4) 0 0"></p>
+  </section>
+  <div class="two">
+    <article class="card engraving-hatch-shadow"><h2>Acquisitions</h2><p>214 volumes catalogued in November, 31 awaiting repair.</p></article>
+    <article class="card engraving-hatch-shadow" style="--engraving-hatch-ink:var(--accent);--engraving-hatch-depth:16px"><h2>Overdue</h2><p>12 loans are more than 30 days late. Notices go out Monday.</p></article>
+  </div>
+</main>
+<script>
+  const names = ['Study', 'Archive', 'Press', 'Children', 'Computers', 'Waiting'];
+  const floors = { Ground: [6, 0, 9, 14, 8, 4], First: [21, 5, 3, 0, 6, 0], Second: [12, 17, 0, 0, 2, 1] };
+  document.getElementById('rows').innerHTML = Object.entries(floors).map(([floor, v]) =>
+    `<span>${floor}</span><span class="stack" role="img" aria-label="${floor}: ${v.map((n, i) => `${names[i]} ${n}`).join(', ')}">${v.map((n, i) => n ? `<span class="engraving-hatch engraving-hatch--${i + 1}" style="flex:${n}" title="${names[i]} ${n}"></span>` : '').join('')}</span><span>${v.reduce((a, b) => a + b)} seats</span>`).join('');
+  document.getElementById('key').innerHTML = names.map((n, i) => `<span style="white-space:nowrap;margin-right:var(--space-4)"><span class="engraving-hatch engraving-hatch--${i + 1} key"></span> ${n}</span>`).join(' ');
+</script>
+</body></html>

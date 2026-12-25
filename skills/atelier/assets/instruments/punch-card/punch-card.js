@@ -13,21 +13,27 @@
       if (!rows.length || !columns.length) throw new Error('punch-card: rows and columns are required');
       const scroll = add('div', this, 'punch-card__scroll');
       const table = add('table', add('div', scroll, 'punch-card__card'), 'punch-card__table');
+      table.setAttribute('role', 'grid');
       add('caption', table).textContent = this.getAttribute('label') || 'Flags';
       const head = add('tr', add('thead', table));
       add('td', head);
       columns.forEach((c) => { const th = add('th', head); th.scope = 'col'; th.textContent = c; });
       const body = add('tbody', table);
       this.boxes = new Map();
+      const grid = [];
       rows.forEach((row) => {
         const tr = add('tr', body);
         const th = add('th', tr);
         th.scope = 'row';
         th.textContent = row;
+        const line = [];
+        grid.push(line);
         columns.forEach((column, i) => {
           const box = add('input', add('td', tr), 'punch-card__hole');
           box.type = 'checkbox';
           box.disabled = this.hasAttribute('readonly');
+          box.tabIndex = grid.length === 1 && i === 0 ? 0 : -1;
+          line.push(box);
           box.setAttribute('aria-label', `${row} in ${column}`);
           box.dataset.digit = i + 1;
           box.onchange = (e) => {
@@ -36,6 +42,17 @@
           };
           this.boxes.set(JSON.stringify([row, column]), { box, row, column });
         });
+      });
+      // one tab stop (W3C grid pattern): arrows move between holes, Tab leaves the card
+      table.addEventListener('focusin', (e) => { for (const line of grid) for (const box of line) box.tabIndex = box === e.target ? 0 : -1; });
+      table.addEventListener('keydown', (e) => {
+        const r = grid.findIndex((line) => line.includes(e.target));
+        if (r < 0) return;
+        const c = grid[r].indexOf(e.target), far = e.ctrlKey || e.metaKey;
+        const to = { ArrowUp: [r - 1, c], ArrowDown: [r + 1, c], ArrowLeft: [r, c - 1], ArrowRight: [r, c + 1], Home: [far ? 0 : r, 0], End: [far ? grid.length - 1 : r, columns.length - 1] }[e.key];
+        if (!to) return;
+        e.preventDefault();
+        grid[to[0]]?.[to[1]]?.focus();
       });
       this.twin = instrument.twin(this, 2000);
       instrument.upgrade(this, 'value');

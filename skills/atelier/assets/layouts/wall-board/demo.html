@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Wall board · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="../../dataviz/viz-core.css">
+  <link rel="stylesheet" href="../../dataviz/uptime-strip/uptime-strip.css">
+  <link rel="stylesheet" href="../../instruments/split-flap/split-flap.css">
+  <link rel="stylesheet" href="../../instruments/digit-readout/digit-readout.css">
+  <link rel="stylesheet" href="wall-board.css">
+</head>
+<body>
+<main class="wall-board">
+  <header class="wall-board__head"><h1>Harbour Gazette, news desk</h1><time class="wall-board__clock" id="clock"></time></header>
+  <section class="wall-board__main" aria-label="Publish queue">
+    <split-flap id="queue" cols="30" label="Publish queue" value="14:00 BUDGET REACTION  HELD|14:15 FERRY TIMETABLE  READY|14:30 COURT: PIER FIRE  LEGAL|15:00 SCHOOL RESULTS   EDIT"></split-flap>
+  </section>
+  <aside class="wall-board__side" aria-label="Today">
+    <digit-readout digits="3" value="47" label="Stories published today"></digit-readout>
+    <digit-readout digits="3" value="6" label="Waiting for a second read"></digit-readout>
+    <digit-readout digits="5" value="00:42" label="Until the budget embargo lifts"></digit-readout>
+  </aside>
+  <section class="wall-board__strip" aria-label="Services"><div id="uptime"></div></section>
+</main>
+<script src="../../dataviz/viz-core.js"></script>
+<script src="../../dataviz/uptime-strip/uptime-strip.js"></script>
+<script src="../../instruments/instrument.js"></script>
+<script src="../../instruments/split-flap/split-flap.js"></script>
+<script src="../../instruments/digit-readout/digit-readout.js"></script>
+<script>
+const days = (bad) => Array.from({ length: 30 }, (_, i) => ({ date: new Date(Date.UTC(2026, 10, 25 + i)).toISOString().slice(0, 10), status: bad[i] ? 'degraded' : 'ok', downtime_min: bad[i] || 0 }));
+document.getElementById('uptime').append(atelierViz.uptimeStrip([{ name: 'Website', days: days({ 11: 18 }) }, { name: 'Push alerts', days: days({ 3: 41, 27: 12 }) }]));
+const clock = document.getElementById('clock');
+const tick = () => { clock.textContent = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); };
+tick();
+setInterval(tick, 5000);
+</script>
+</body>
+</html>

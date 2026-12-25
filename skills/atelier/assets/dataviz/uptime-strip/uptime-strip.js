@@ -1,5 +1,5 @@
 /* uptime strip: one tick per day. Trouble is taller and textured, so it reads without color.
-   atelierViz.uptimeStrip([{name, days: [{date, status, downtime_min?, note?}]}], {title?}) -> <figure>
+   atelierViz.uptimeStrip([{name, days: [{date, status, downtime_min?, note?}]}], {title?, formatDate?(date) -> axis text}) -> <figure>
    status: 'ok' | 'degraded' | 'down' | 'none' (no data) */
 (function (g) {
   const v = g.atelierViz;
@@ -15,7 +15,9 @@
   // rounds down, so a bad day can never display as 100%
   const pct = (x) => (x === null ? 'no data' : `${(Math.floor(x * 100 + 1e-7) / 100).toFixed(2)}%`);
 
-  v.uptimeStrip = (services, { title } = {}) => {
+  const dayMonth = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+
+  v.uptimeStrip = (services, { title, formatDate = (date) => dayMonth.format(new Date(date)) } = {}) => {
     const fig = v.figure('uptime', title || 'Service uptime', title);
     const marks = [], table = [], summary = [];
     for (const s of services) {
@@ -30,7 +32,7 @@
 
       const block = v.html('div', { class: 'uptime__service' }, fig);
       const head = v.html('div', { class: 'uptime__head' }, block);
-      v.html('span', { class: 'uptime__name' }, head, s.name);
+      if (!(title && services.length === 1)) v.html('span', { class: 'uptime__name' }, head, s.name);
       v.html('span', { class: 'viz__sub' }, head, trouble);
       v.html('b', { class: 'uptime__pct viz__num' }, head, up);
       const plot = v.plot(block, H, { role: 'group', 'aria-label': `${s.name}: ${up} uptime over ${s.days.length} days, ${trouble}` });
@@ -48,8 +50,8 @@
         return { node, text };
       }));
       const axis = v.html('div', { class: 'uptime__axis viz__sub viz__num' }, block);
-      v.html('span', {}, axis, s.days[0].date);
-      v.html('span', {}, axis, s.days.at(-1).date);
+      v.html('span', {}, axis, formatDate(s.days[0].date));
+      v.html('span', {}, axis, formatDate(s.days.at(-1).date));
       summary.push([s.name, `${up} uptime`, `${s.days.length} days`, trouble, '']);
     }
     v.marks(fig, marks);

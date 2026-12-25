@@ -1,0 +1,54 @@
+.forge { display: grid; grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+
+.forge__controls { display: grid; gap: var(--space-4); position: sticky; top: var(--space-4); }
+/* in one column a sticky panel would ride over the preview */
+@media (max-width: 52rem) { .forge { grid-template-columns: minmax(0, 1fr); } .forge__controls { position: static; } }
+.forge__field { display: grid; gap: var(--space-1); font-size: var(--text-s); color: var(--ink-2); }
+.forge__field output { font-family: var(--font-mono); color: var(--ink); font-variant-numeric: tabular-nums; }
+.forge__field input[type="text"], .forge__field select {
+  background: var(--surface); border: var(--border-w) solid var(--line-strong); border-radius: var(--radius-s);
+  padding: var(--space-2) var(--space-3); color: var(--ink);
+}
+.forge__row { display: flex; justify-content: space-between; align-items: baseline; }
+.forge input[type="range"] { width: 100%; margin-inline: 0; accent-color: var(--accent); }
+.forge__hue {
+  height: 0.6rem; border-radius: var(--radius-s);
+  background: linear-gradient(90deg in oklch longer hue, oklch(from var(--accent) 0.7 0.14 0), oklch(from var(--accent) 0.7 0.14 359));
+}
+.forge__modes { display: flex; gap: var(--space-2); }
+.forge__modes label { flex: 1; text-align: center; padding: var(--space-2); border: var(--border-w) solid var(--line-strong); border-radius: var(--radius-s); cursor: pointer; font-size: var(--text-s); }
+.forge__modes input { position: absolute; opacity: 0; pointer-events: none; }
+.forge__modes label:has(input:checked) { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.forge__modes label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.forge__stage { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); min-width: 0; } /* a long CSS line scrolls, it does not widen the column */
+
+/* the preview reads the forged tokens because it carries data-theme="forge" */
+.forge__preview { border-radius: var(--radius-l); padding: var(--space-6); border: var(--border-w) solid var(--line); display: grid; gap: var(--space-5); transition: background-color var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out); }
+.forge__preview h2 { font-size: var(--text-2xl); margin: 0; }
+.forge__preview p { color: var(--ink-2); max-width: 52ch; margin: 0; }
+.forge__kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--space-3); }
+.forge__kpi { background: var(--surface); border: var(--border-w) solid var(--line); border-radius: var(--radius-m); padding: var(--space-3) var(--space-4); box-shadow: var(--shadow-1); }
+.forge__kpi b { display: block; font: var(--weight-display) var(--text-xl)/1.1 var(--font-display); font-variant-numeric: tabular-nums; color: var(--ink); }
+.forge__kpi span { font-size: var(--text-xs); color: var(--ink-3); }
+.forge__actions { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+.forge__btn { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: var(--radius-m); padding: var(--space-2) var(--space-4); font-weight: var(--weight-strong); cursor: pointer; }
+.forge__btn--ghost { background: var(--accent-soft); color: var(--ink); }
+.forge__chip { font: 500 var(--text-xs)/1 var(--font-mono); padding: var(--space-1) var(--space-2); border-radius: var(--radius-s); border: var(--border-w) solid currentColor; }
+.forge__chip--good { color: var(--good); } .forge__chip--warn { color: var(--warn); } .forge__chip--bad { color: var(--bad); }
+.forge__bars { display: flex; align-items: end; gap: var(--space-2); height: 6rem; border-bottom: var(--border-w) solid var(--line-strong); }
+.forge__bars i { flex: 1; border-radius: var(--radius-s) var(--radius-s) 0 0; }
+.forge__seq { display: grid; grid-template-columns: repeat(12, 1fr); gap: 2px; }
+.forge__seq i { height: 1.25rem; border-radius: 2px; }
+
+.forge__report { font-family: var(--font-mono); font-size: var(--text-xs); border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.forge__report td, .forge__report th { padding: var(--space-1) var(--space-2); border-bottom: var(--border-w) solid var(--line); text-align: left; font-weight: 400; }
+.forge__report th { color: var(--ink-3); }
+.forge__report td:nth-child(3), .forge__report td:nth-child(4) { text-align: right; }
+.forge__swatch { display: inline-block; width: 0.9em; height: 0.9em; vertical-align: -0.1em; border-radius: 2px; margin-right: 0.4em; border: var(--border-w) solid var(--line); }
+.forge__out { position: relative; }
+.forge__out pre { background: var(--surface-2); color: var(--ink); padding: var(--space-4); border-radius: var(--radius-m); overflow: auto; max-height: 22rem; font-size: var(--text-xs); margin: 0; max-width: 100%; }
+.forge__out .forge__btn { position: absolute; top: var(--space-2); right: var(--space-2); }
+.forge__note { font-size: var(--text-xs); color: var(--ink-3); }
+
+@media (prefers-reduced-motion: reduce) { .forge__preview { transition: none; } }

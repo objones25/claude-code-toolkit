@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>File tree · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="file-tree.css">
+  <link rel="stylesheet" href="../demo.css">
+</head>
+<body>
+<main>
+  <h1>Add a bubbler sensor reader</h1>
+  <p class="lede">A sample pull request. Arrows move and fold, typing jumps to a name, Enter opens a file.</p>
+  <div class="grid">
+    <div class="panel" data-specimen>
+<ul class="file-tree" id="repo" aria-label="Files changed in this pull request">
+  <li data-dir data-open>tidegauge<ul>
+    <li data-dir data-open>readers<ul>
+      <li data-status="added">bubbler.py</li>
+      <li data-status="modified">pressure.py</li>
+      <li>radar.py</li>
+      <li data-status="deleted">serial_legacy.py</li></ul></li>
+    <li>__init__.py</li>
+    <li data-status="modified">schedule.py</li></ul></li>
+  <li data-dir>tests<ul>
+    <li data-status="added">test_bubbler.py</li>
+    <li>test_pressure.py</li></ul></li>
+  <li data-dir>docs<ul>
+    <li>index.md</li>
+    <li data-dir>sensors<ul><li data-status="added">bubbler.md</li></ul></li></ul></li>
+  <li data-status="modified">pyproject.toml</li>
+  <li>README.md</li>
+</ul>
+    </div>
+    <div>
+      <p class="meta" id="opened" role="status">No file open</p>
+      <h2>Staff handbook</h2>
+      <div class="panel">
+<ul class="file-tree" id="docs" aria-label="Handbook pages">
+  <li data-dir data-open>Kitchen<ul><li>Opening checklist</li><li data-status="modified">Allergen sheet</li></ul></li>
+  <li data-dir>Front of house<ul><li>Till close</li><li>Bookings</li></ul></li>
+  <li>Fire plan</li>
+</ul>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="file-tree.js"></script>
+<script>
+  for (const tree of document.querySelectorAll('.file-tree')) fileTree(tree);
+  addEventListener('file-tree:open', (e) => { document.getElementById('opened').textContent = `Open: ${e.detail.path}`; });
+</script>
+</body>
+</html>

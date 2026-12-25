@@ -37,6 +37,31 @@
     return format || ((x) => (x === null ? 'no data' : `${nf.format(x)}${unit === '%' || !unit ? unit : ` ${unit}`}`));
   };
 
+  /* the size of a change; between two percentages it is points, not percent */
+  v.changeText = (diff, { unit, digits, format } = {}) =>
+    unit === '%' ? `${v.formatter({ digits })(Math.abs(diff))} pts` : v.formatter({ unit, digits, format })(Math.abs(diff));
+
+  /* positions at least `gap` apart inside [lo, hi], keeping order and staying as close to `want` as possible */
+  v.spread = (want, gap, lo, hi) => {
+    if (gap * (want.length - 1) > hi - lo) throw new RangeError(`spread: ${want.length} labels need more than ${hi - lo}px`);
+    const order = want.map((_, i) => i).sort((a, b) => want[a] - want[b]);
+    const blocks = [];
+    for (const i of order) {
+      let block = { items: [i], sum: want[i] };
+      const start = (b) => Math.max(lo, Math.min(hi - gap * (b.items.length - 1), b.sum / b.items.length));
+      // a block that runs into the one before it merges with it and re-centres
+      while (blocks.length && start(blocks.at(-1)) + gap * blocks.at(-1).items.length > start(block)) {
+        const prev = blocks.pop();
+        block = { items: [...prev.items, ...block.items], sum: prev.sum + block.sum - gap * prev.items.length * block.items.length };
+      }
+      block.start = start;
+      blocks.push(block);
+    }
+    const out = [];
+    for (const b of blocks) b.items.forEach((i, k) => { out[i] = b.start(b) + k * gap; });
+    return out;
+  };
+
   /* ---- DOM ---- */
   const make = (node, attrs, parent, text) => {
     for (const [k, val] of Object.entries(attrs || {})) if (val !== undefined) node.setAttribute(k, val);

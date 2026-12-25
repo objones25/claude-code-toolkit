@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Data numerals · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="data-numerals.css">
+  <style>
+    main { max-width: 56rem; margin: 0 auto; padding: var(--space-7) var(--space-5) var(--space-8); }
+    section { margin-top: var(--space-7); }
+    .scroll { overflow-x: auto; }
+    .columns { display: flex; flex-wrap: wrap; gap: var(--space-7); margin-block: var(--space-4); }
+    .columns p { margin: 0; font-size: var(--text-xl); line-height: 1.4; text-align: right; }
+    .columns small { display: block; font-size: var(--text-s); color: var(--ink-3); }
+    .recipe { max-width: 30rem; }
+  </style>
+</head>
+<body><main>
+  <h1>Numerals for data</h1>
+  <p>Cold-room log, building C. Every column lines up on its decimal point, whatever the number of places.</p>
+  <div class="scroll" tabindex="0" role="region" aria-label="Cold-room readings"><table class="data-numerals-table" data-align-decimals>
+    <thead><tr><th scope="col">Sensor</th><th scope="col">Temperature</th><th scope="col">Humidity</th><th scope="col">Draw</th></tr></thead>
+    <tbody>
+      <tr><td>Freezer A, plasma</td><td>-80.25<span class="data-numerals__unit">°C</span></td><td>11.5<span class="data-numerals__unit">%</span></td><td>1,104<span class="data-numerals__unit">W</span></td></tr>
+      <tr><td>Freezer B, samples</td><td>-18.4<span class="data-numerals__unit">°C</span></td><td>34<span class="data-numerals__unit">%</span></td><td>412.75<span class="data-numerals__unit">W</span></td></tr>
+      <tr><td>Reagent fridge</td><td>4<span class="data-numerals__unit">°C</span></td><td>48.25<span class="data-numerals__unit">%</span></td><td>96.5<span class="data-numerals__unit">W</span></td></tr>
+      <tr><td>Incubator 2</td><td>37.02<span class="data-numerals__unit">°C</span></td><td>95.1<span class="data-numerals__unit">%</span></td><td>—</td></tr>
+    </tbody>
+  </table></div>
+
+  <section>
+    <h2>Tabular or proportional</h2>
+    <p>Use tabular figures where digits are compared or change in place, proportional ones in running text.</p>
+    <div class="columns">
+      <p class="data-numerals-proportional">111,011<br>888,088<br>1,714<small>proportional (body face)</small></p>
+      <p class="data-numerals-tabular">111,011<br>888,088<br>1,714<small>tabular (data face)</small></p>
+    </div>
+  </section>
+
+  <section class="recipe">
+    <h2>Units and fractions</h2>
+    <p>Cut the brackets from <span class="data-numerals__fraction"><sup>3</sup>&#x2044;<sub>4</sub></span> inch ply and pre-drill with a <span class="data-numerals__fraction"><sup>13</sup>&#x2044;<sub>64</sub></span> bit. Each shelf carries 18<span class="data-numerals__unit">kg</span> over a 610<span class="data-numerals__unit">mm</span> span.</p>
+  </section>
+</main>
+<script src="data-numerals.js"></script>
+</body></html>

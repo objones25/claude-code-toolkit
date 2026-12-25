@@ -1,0 +1,33 @@
+range-filter { display: block; position: relative; min-width: 0; color: var(--ink); font: var(--text-s)/1.4 var(--font-body); }
+.range-filter__head, .range-filter__ends { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-1) var(--space-3); }
+.range-filter__label { font-weight: var(--weight-strong); }
+.range-filter__count, .range-filter__ends { font: var(--text-xs)/1.4 var(--font-mono); font-variant-numeric: tabular-nums; }
+.range-filter__ends { color: var(--ink-2); }
+.range-filter__readout { color: var(--ink); }
+/* the side margin is half a thumb, so a thumb at either end stays inside */
+.range-filter__plot, .range-filter__track { margin-inline: 0.75rem; position: relative; }
+.range-filter__plot { height: var(--range-filter-height, 4rem); margin-top: var(--space-3); }
+.range-filter__bars { position: absolute; inset: 0; display: flex; align-items: flex-end; }
+.range-filter__bar { flex: 1; box-sizing: border-box; min-height: 2px; border-inline-end: 1px solid var(--surface); }
+.range-filter__bar[data-empty] { visibility: hidden; }
+/* filtered out is hatched, not only paler */
+.range-filter__bars--out .range-filter__bar { background: repeating-linear-gradient(45deg, var(--line-strong) 0 1px, transparent 1px 5px); border-top: 1px solid var(--line-strong); }
+.range-filter__bars--in { clip-path: inset(0 calc(100% - var(--_hi, 100%)) 0 var(--_lo, 0%)); }
+.range-filter__bars--in .range-filter__bar { background: var(--range-filter-bar, var(--viz-1)); }
+.range-filter__track { height: 1.75rem; cursor: pointer; touch-action: pan-y; }
+.range-filter__track::before, .range-filter__fill { content: ""; position: absolute; top: calc(50% - 2px); height: 4px; }
+.range-filter__track::before { inset-inline: 0; background: var(--line); }
+.range-filter__fill { left: var(--_lo, 0%); width: calc(var(--_hi, 100%) - var(--_lo, 0%)); background: var(--range-filter-bar, var(--viz-1)); }
+.range-filter__thumb { position: absolute; top: calc(50% - 0.75rem); width: 1.5rem; height: 1.5rem; box-sizing: border-box; translate: -50% 0; background: var(--surface); border: 2px solid var(--ink); border-radius: min(var(--radius-l), 50%); cursor: ew-resize; touch-action: none; }
+.range-filter__thumb:nth-of-type(2) { left: var(--_lo, 0%); }
+.range-filter__thumb:nth-of-type(3) { left: var(--_hi, 100%); }
+.range-filter__thumb:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.range-filter__sr { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+table.range-filter__sr { table-layout: fixed; }
+@media (forced-colors: active) {
+  .range-filter__bar, .range-filter__fill, .range-filter__thumb, .range-filter__track::before { forced-color-adjust: none; }
+  .range-filter__bars--out .range-filter__bar { background: Canvas; border: 1px solid GrayText; }
+  .range-filter__bars--in .range-filter__bar, .range-filter__fill { background: CanvasText; }
+  .range-filter__track::before { background: GrayText; }
+  .range-filter__thumb { background: Canvas; border-color: CanvasText; }
+}

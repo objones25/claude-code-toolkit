@@ -31,6 +31,9 @@
       const x = anchor.offsetLeft + (inside ? anchor.offsetWidth - mark.offsetWidth - 4 : anchor.offsetWidth + 8);
       mark.style.left = `${x}px`;
       mark.style.top = `${anchor.offsetTop + (anchor.offsetHeight - mark.offsetHeight) / 2}px`;
+      /* beside a control at the right edge of a phone the mark would widen the page: pull it back in */
+      const past = mark.getBoundingClientRect().right - document.documentElement.clientWidth + 4;
+      if (past > 0) mark.style.left = `${x - past}px`;
     }
     control.classList.add('saved-confirm__source');
 

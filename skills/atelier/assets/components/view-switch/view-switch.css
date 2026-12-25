@@ -28,7 +28,17 @@
   }
   .view-switch--segmented::before { top: anchor(top); border-radius: var(--radius-s); }
   .view-switch--tabs::before { height: 3px; }
-  .view-switch__option:has(:checked) { background: transparent; }
+  /* The label takes its new ink at once but the marker is still on its way, so the label carries
+     a halo of the marker's color: invisible once the marker lands, its backing until then. */
+  .view-switch__option:has(:checked) {
+    background: transparent;
+    text-shadow: 0 0 2px var(--view-switch-marker, var(--accent)), 0 0 2px var(--view-switch-marker, var(--accent)), 0 0 4px var(--view-switch-marker, var(--accent)), 0 0 4px var(--view-switch-marker, var(--accent));
+  }
   .view-switch__tab[aria-selected="true"] { border-bottom-color: transparent; }
 }
 @media (prefers-reduced-motion: reduce) { .view-switch::before { transition: none; } }
+/* forced colors drops the marker's fill, which would leave the choice unmarked */
+@media (forced-colors: active) {
+  .view-switch::before { background: Highlight; }
+  .view-switch__option:has(:checked) { background: Highlight; color: HighlightText; text-shadow: none; forced-color-adjust: none; }
+}

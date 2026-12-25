@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Editorial details · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="editorial.css">
+  <style>
+    main { max-width: 62rem; margin: 0 auto; padding: var(--space-7) var(--space-5) var(--space-8); }
+    .incident { margin-top: var(--space-8); background: var(--surface); border: var(--border-w) solid var(--line); border-radius: var(--radius-m); padding: var(--space-5); max-width: 40rem; }
+  </style>
+</head>
+<body><main>
+  <!-- data-qa-overflow on sidenotes: they hang in the margin by design -->
+  <article class="editorial">
+    <h1 style="font-size:var(--text-2xl)">The station that counts eels</h1>
+    <p class="editorial__dropcap">Every autumn a wire cage at the weir fills with eels on their way to the sea, and somebody from the <abbr title="Lower Arle Rivers Trust">LART</abbr> has to count them before they are let go.<span class="editorial__ref"></span><span class="editorial__note" data-qa-overflow>The trust has counted at this weir since 1994, with two seasons lost to flood damage.</span> The work starts before light and is mostly waiting.</p>
+    <p>Each fish is weighed, measured and checked for the small scar that means it has been tagged. The figures go into a paper book first and a database later, because the book still works when it is wet.<span class="editorial__ref"></span><span class="editorial__note" data-qa-overflow>Waterproof paper, pencil only. Ink runs.</span> This year the run began nine days early.</p>
+    <blockquote class="editorial__quote">
+      <p>You learn the weight in your hands before the scale tells you, and then you check the scale anyway.</p>
+      <footer>Ines Varela, volunteer warden</footer>
+    </blockquote>
+    <figure class="editorial__figure">
+      <svg viewBox="0 0 340 110" role="img" aria-label="Eels counted per week, weeks 1 to 8: 3, 9, 22, 41, 38, 19, 8, 2" style="fill:var(--ink)">
+        <g>
+          <rect x="4" y="103" width="34" height="6"/><rect x="46" y="91" width="34" height="18"/><rect x="88" y="65" width="34" height="44"/><rect x="130" y="27" width="34" height="82" style="fill:var(--accent)"/>
+          <rect x="172" y="33" width="34" height="76"/><rect x="214" y="71" width="34" height="38"/><rect x="256" y="93" width="34" height="16"/><rect x="298" y="105" width="34" height="4"/>
+        </g>
+        <text x="147" y="20" text-anchor="middle" style="font:11px var(--font-mono)">41</text>
+      </svg>
+      <figcaption><b>Figure 1.</b>Eels counted per week at the weir, 2026. The fourth week, highlighted, was the peak.</figcaption>
+    </figure>
+    <p>By the end of November the cage came up empty three mornings running, and the wardens took it out for the winter.</p>
+  </article>
+
+  <article class="editorial incident">
+    <h2 style="margin-top:0">Incident 214, short account</h2>
+    <p>The <abbr title="content delivery network">CDN</abbr> served stale pricing for 47 minutes after a purge request returned <abbr>OK</abbr> without purging.<span class="editorial__ref"></span><span class="editorial__note" data-qa-overflow>The purge API reports acceptance, not completion.</span></p>
+    <p>We now read back one object per region before closing a release.</p>
+  </article>
+</main>
+</body></html>

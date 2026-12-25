@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Fit headline · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="fit-headline.css">
+  <style>
+    main { max-width: 68rem; margin: 0 auto; padding: var(--space-7) var(--space-5) var(--space-8); }
+    .front { border-block: 3px solid var(--ink); padding-block: var(--space-4); margin-bottom: var(--space-7); }
+    .dateline { display: flex; justify-content: space-between; gap: var(--space-4); font-family: var(--font-mono); font-size: var(--text-s); color: var(--ink-3); }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: var(--space-4); }
+    .card { background: var(--surface); border: var(--border-w) solid var(--line); border-radius: var(--radius-m); padding: var(--space-4); container-type: inline-size; min-width: 0; }
+    .card p { margin: var(--space-2) 0 0; color: var(--ink-2); font-size: var(--text-s); }
+    section { margin-top: var(--space-7); container-type: inline-size; }
+  </style>
+</head>
+<body><main>
+  <header class="front">
+    <div class="dateline"><span>The Harbour Ledger</span><span>Thursday 24 December 2026</span></div>
+    <h1 style="margin:0"><fit-headline>Ferry runs resume</fit-headline></h1>
+    <fit-headline style="--fit-headline-font:var(--font-body);--fit-headline-weight:var(--weight-body)">after nine days of ice in the north channel</fit-headline>
+  </header>
+
+  <div class="cards">
+    <div class="card"><fit-headline max="120">Deploys frozen</fit-headline><p>Change window reopens 4 January. Hotfixes need two approvals.</p></div>
+    <div class="card"><fit-headline max="120">-18.4 °C</fit-headline><p>Freezer B, sample store. Last read 09:41, within range.</p></div>
+    <div class="card"><fit-headline max="120">412 queued</fit-headline><p>Render jobs waiting for a GPU. Oldest has waited 26 minutes.</p></div>
+  </div>
+
+  <section>
+    <h2 class="fit-headline-balance">Not every heading should be fitted: long ones balance their lines and scale gently instead</h2>
+  </section>
+</main>
+<script src="fit-headline.js"></script>
+</body></html>

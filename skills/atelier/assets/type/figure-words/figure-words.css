@@ -1,0 +1,45 @@
+/* figure-words: keys 1-4 are a colour and a line style, on the words and on the marks alike. */
+.figure-words { display: block; color: var(--ink); }
+.figure-words [data-key="1"] { --figure-words-c: var(--viz-1); }
+.figure-words [data-key="2"] { --figure-words-c: var(--viz-2); }
+.figure-words [data-key="3"] { --figure-words-c: var(--viz-3); }
+.figure-words [data-key="4"] { --figure-words-c: var(--viz-4); }
+
+/* words keep the ink colour for contrast; the underline carries the key */
+.figure-words [data-key]:not(svg *, [data-figure] *) {
+  text-decoration: underline solid var(--figure-words-c);
+  text-decoration-thickness: var(--figure-words-rule, 3px);
+  text-underline-offset: 0.22em;
+  text-decoration-skip-ink: none;
+  border-radius: var(--radius-s);
+  cursor: default;
+}
+.figure-words [data-key="2"]:not(svg *, [data-figure] *) { text-decoration-style: dashed; }
+.figure-words [data-key="3"]:not(svg *, [data-figure] *) { text-decoration-style: dotted; }
+.figure-words [data-key="4"]:not(svg *, [data-figure] *) { text-decoration-style: double; text-decoration-thickness: 1px; }
+.figure-words [data-active]:not(svg *, [data-figure] *) { background: var(--figure-words-mark, var(--accent-soft)); }
+
+/* marks: a path, line or polyline that carries data-part, or sits inside the element that does */
+.figure-words svg [data-key] { transition: opacity var(--dur-1) var(--ease-out); outline: none; }
+.figure-words svg [data-key]:is(path, line, polyline),
+.figure-words svg [data-key] :is(path, line, polyline):not(.figure-words__hit) { fill: none; stroke: var(--figure-words-c); stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
+.figure-words svg [data-key="2"]:is(path, line, polyline), .figure-words svg [data-key="2"] :is(path, line, polyline):not(.figure-words__hit) { stroke-dasharray: 9 5; }
+.figure-words svg [data-key="3"]:is(path, line, polyline), .figure-words svg [data-key="3"] :is(path, line, polyline):not(.figure-words__hit) { stroke-dasharray: 2 4; }
+.figure-words svg [data-key="4"]:is(path, line, polyline), .figure-words svg [data-key="4"] :is(path, line, polyline):not(.figure-words__hit) { stroke-dasharray: 12 4 2 4; }
+/* a wide invisible copy of a thin line, so it can be pointed at */
+.figure-words__hit { fill: none; stroke: transparent; stroke-width: 16px; pointer-events: stroke; vector-effect: non-scaling-stroke; }
+.figure-words svg [data-key] text { fill: var(--ink); font: var(--text-xs) var(--font-mono); stroke: none; }
+
+.figure-words[data-engaged] svg [data-key]:not([data-active]) { opacity: var(--figure-words-dim, 0.35); }
+.figure-words svg [data-key][data-active]:is(path, line, polyline),
+.figure-words svg [data-key][data-active] :is(path, line, polyline):not(.figure-words__hit) { stroke-width: 4.5px; }
+.figure-words svg [data-key][data-active] text { font-weight: var(--weight-strong); }
+.figure-words [data-key]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.figure-words__sr { display: none; }
+
+@media (prefers-reduced-motion: reduce) { .figure-words svg [data-key] { transition: none; } }
+@media (forced-colors: active) {
+  .figure-words svg [data-key]:is(path, line, polyline), .figure-words svg [data-key] :is(path, line, polyline):not(.figure-words__hit) { stroke: CanvasText; }
+  .figure-words svg [data-key] text { fill: CanvasText; }
+  .figure-words [data-key]:not(svg *) { text-decoration-color: CanvasText; }
+}

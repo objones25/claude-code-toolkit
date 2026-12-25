@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Rank shift · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="rank-shift.css">
+  <style>
+    main { max-width: 62rem; margin: 0 auto; padding: var(--space-7) var(--space-5) var(--space-8); }
+    section { margin-top: var(--space-7); }
+    .lede { color: var(--ink-2); max-width: 38rem; }
+    .panel { background: var(--surface); border: var(--border-w) solid var(--line); border-radius: var(--radius-m); padding: var(--space-4) var(--space-5); }
+    .btn { background: var(--surface); border: var(--border-w) solid var(--line-strong); border-radius: var(--radius-s); padding: var(--space-1) var(--space-3); cursor: pointer; font-family: var(--font-mono); font-size: var(--text-s); }
+    .row { display: flex; gap: var(--space-4); justify-content: space-between; align-items: baseline; padding: var(--space-2) 0; border-bottom: var(--border-w) solid var(--line); }
+    .row > :last-child { color: var(--ink-3); font-family: var(--font-mono); font-size: var(--text-s); text-align: right; }
+    .mono { font-family: var(--font-mono); font-size: var(--text-s); }
+    .plain { list-style: none; margin: 0; padding: 0; }
+    ul.panel, ol.panel { padding-inline: var(--space-3); }
+  </style>
+</head>
+<body><main>
+  <h1>Slowest endpoints</h1>
+  <p><button class="btn" id="poll">Next minute</button> <button class="btn" id="auto" aria-pressed="false">Poll every 2 s</button></p>
+  <section class="panel">
+    <table style="width:100%;border-collapse:collapse;text-align:left">
+      <thead><tr><th scope="col">Endpoint</th><th scope="col" style="text-align:right">p99, ms</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
+  <section>
+    <h2>Volunteer hours this month</h2>
+    <p><button class="btn" id="log">Log a shift</button></p>
+    <ol class="plain panel" id="board"></ol>
+  </section>
+</main>
+<script src="rank-shift.js"></script>
+<script>
+const rows = document.getElementById('rows');
+const data = { '/search': 812, '/export/csv': 640, '/login': 433, '/invoices/{id}': 390, '/health': 41, '/upload': 705 };
+for (const path of Object.keys(data)) {
+  const tr = document.createElement('tr');
+  tr.dataset.key = path;
+  tr.style.borderTop = 'var(--border-w) solid var(--line)';
+  tr.innerHTML = `<td class="mono" style="padding:var(--space-2) 0">${path}</td><td class="mono" style="text-align:right"></td>`;
+  rows.append(tr);
+}
+const sort = () => {
+  for (const tr of rows.children) tr.lastElementChild.textContent = data[tr.dataset.key];
+  rows.append(...[...rows.children].sort((a, b) => data[b.dataset.key] - data[a.dataset.key]));
+};
+sort();
+let minute = 0;
+const poll = () => {
+  minute++;
+  Object.keys(data).forEach((path, i) => { data[path] = 40 + (data[path] + 97 * (i + minute) * (i + 1)) % 860; });
+  rankShift(rows, sort);
+};
+document.getElementById('poll').onclick = poll;
+let timer = 0;
+const auto = document.getElementById('auto');
+auto.onclick = () => {
+  const on = auto.getAttribute('aria-pressed') !== 'true';
+  auto.setAttribute('aria-pressed', on);
+  clearInterval(timer);
+  if (on) timer = setInterval(() => document.hidden || poll(), 2000);
+};
+
+const board = document.getElementById('board');
+const hours = { Priya: 31, Marek: 27, Ines: 22, Tobias: 18 };
+const draw = () => {
+  board.innerHTML = Object.entries(hours).sort((a, b) => b[1] - a[1])
+    .map(([name, h]) => `<li class="row" data-key="${name}"><span>${name}</span><span>${h} h</span></li>`).join('');
+};
+draw();
+let shift = 0;
+document.getElementById('log').onclick = () => {
+  const name = ['Tobias', 'Ines', 'Marek', 'Priya'][shift++ % 4];
+  hours[name] += 6;
+  rankShift(board, draw);
+};
+</script>
+</body></html>

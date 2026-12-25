@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Status page · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="../../dataviz/viz-core.css">
+  <link rel="stylesheet" href="../../dataviz/uptime-strip/uptime-strip.css">
+  <link rel="stylesheet" href="status-page.css">
+  <style>
+    .demo { max-width: 48rem; margin: 0 auto; padding: var(--space-6) var(--space-4) var(--space-8); }
+    .demo > h1 { font-size: var(--text-2xl); }
+    .demo > p { color: var(--ink-2); max-width: 62ch; }
+    .demo aside { max-width: 24rem; margin-top: var(--space-8); }
+  </style>
+</head>
+<body>
+<main class="demo">
+<h1>Eastbank Libraries status</h1>
+<p>Loans, holds and the catalogue across six branches. The libraries, incidents and uptime figures here are sample data.</p>
+<section class="status-page" id="board" aria-label="Service status">
+  <p class="status-page__banner" data-state="degraded">1 service is degraded, 1 more affected</p>
+  <p class="status-page__updated">Updated <time datetime="2026-12-25T14:02Z">14:02 UTC</time></p>
+  <ul class="status-page__components" aria-label="Services">
+      <li class="status-page__component" id="web">
+        <div class="status-page__row"><h3 class="status-page__name">Catalogue website</h3><span class="status-page__state" data-state="ok">Operational</span></div>
+        <div class="status-page__uptime"></div>
+      </li>
+      <li class="status-page__component" id="search">
+        <div class="status-page__row"><h3 class="status-page__name">Search</h3><span class="status-page__state" data-state="ok">Operational</span></div>
+        <div class="status-page__uptime"></div>
+      </li>
+      <li class="status-page__component" id="holds">
+        <div class="status-page__row"><h3 class="status-page__name">Holds and renewals</h3><span class="status-page__state" data-state="degraded">Degraded</span></div>
+        <p class="status-page__until">Since <time datetime="2026-12-25T11:20Z">11:20 UTC</time>. Expected back by <time datetime="2026-12-25T16:00Z">16:00 UTC</time></p>
+        <details class="status-page__reason"><summary>Reason</summary><p>The overnight notice run is still sending, so placing a hold can take up to two minutes. Holds are not lost.</p></details>
+        <div class="status-page__uptime"></div>
+      </li>
+      <li class="status-page__component" id="self">
+        <div class="status-page__row"><h3 class="status-page__name">Self-checkout kiosks</h3><span class="status-page__state" data-state="ok">Operational</span></div>
+        <div class="status-page__uptime"></div>
+      </li>
+      <li class="status-page__component" id="ebooks">
+        <div class="status-page__row"><h3 class="status-page__name">E-book lending</h3><span class="status-page__state" data-state="maintenance">Maintenance</span></div>
+        <p class="status-page__until">Since <time datetime="2026-12-25T06:00Z">06:00 UTC</time>. Scheduled to end <time datetime="2026-12-26T06:00Z">26 Dec, 06:00 UTC</time></p>
+        <details class="status-page__reason"><summary>Reason</summary><p>The lending provider is moving accounts to new servers. Books already on your device stay readable.</p></details>
+        <div class="status-page__uptime"></div>
+      </li>
+      <li class="status-page__component" id="wifi">
+        <div class="status-page__row"><h3 class="status-page__name">Branch Wi-Fi</h3><span class="status-page__state" data-state="ok">Operational</span></div>
+        <div class="status-page__uptime"></div>
+      </li>
+  </ul>
+  <h2 class="status-page__heading">Past incidents</h2>
+  <ol class="status-page__days">
+    <li class="status-page__day">
+      <h3><time datetime="2026-12-25">25 December</time></h3>
+      <div>
+        <div class="status-page__incident">
+          <h4>Slow holds and renewals</h4>
+          <ol class="status-page__updates">
+          <li><span><b>Monitoring</b><time datetime="2026-12-25T13:40Z">13:40 UTC</time></span><p>About two thirds of the notice run has gone out and hold times are falling.</p></li>
+          <li><span><b>Identified</b><time datetime="2026-12-25T11:45Z">11:45 UTC</time></span><p>The overnight notice run is competing with holds for the same database.</p></li>
+          </ol>
+        </div>
+      </div>
+    </li>
+    <li class="status-page__day">
+      <h3><time datetime="2026-12-24">24 December</time></h3>
+      <div>
+        <p class="status-page__quiet">No incidents reported</p>
+      </div>
+    </li>
+    <li class="status-page__day">
+      <h3><time datetime="2026-12-23">23 December</time></h3>
+      <div>
+        <p class="status-page__quiet">No incidents reported</p>
+      </div>
+    </li>
+    <li class="status-page__day">
+      <h3><time datetime="2026-12-22">22 December</time></h3>
+      <div>
+        <div class="status-page__incident">
+          <h4>Self-checkout offline at two branches</h4>
+          <ol class="status-page__updates">
+          <li><span><b>Resolved</b><time datetime="2026-12-22T15:05Z">15:05 UTC</time></span><p>Both branches are issuing loans again. Loans taken on paper have been entered.</p></li>
+          <li><span><b>Identified</b><time datetime="2026-12-22T13:31Z">13:31 UTC</time></span><p>A network switch failed at the Harbour Road and Mill Lane branches. Staff are issuing loans at the desk.</p></li>
+          </ol>
+        </div>
+      </div>
+    </li>
+    <li class="status-page__day">
+      <h3><time datetime="2026-12-21">21 December</time></h3>
+      <div>
+        <p class="status-page__quiet">No incidents reported</p>
+      </div>
+    </li>
+  </ol>
+</section>
+<aside aria-label="Short form for a sidebar">
+<section class="status-page" id="home" aria-label="Home lab status">
+  <p class="status-page__banner" data-state="ok">All services are operational</p>
+  <p class="status-page__updated">Updated <time datetime="2026-12-25T09:15Z">09:15 UTC</time></p>
+  <ul class="status-page__components" aria-label="Home lab services">
+    <li class="status-page__component"><div class="status-page__row"><h3 class="status-page__name">Photo backup</h3><span class="status-page__state" data-state="ok">Operational</span></div></li>
+    <li class="status-page__component"><div class="status-page__row"><h3 class="status-page__name">Media server</h3><span class="status-page__state" data-state="ok">Operational</span></div></li>
+  </ul>
+</section>
+</aside>
+</main>
+<script src="../../dataviz/viz-core.js"></script>
+<script src="../../dataviz/uptime-strip/uptime-strip.js"></script>
+<script src="status-page.js"></script>
+<script>
+// sample data: 90 days ending 25 December 2026
+const day = (i) => new Date(Date.UTC(2026, 11, 25) - (89 - i) * 864e5).toISOString().slice(0, 10);
+const events = {
+  search: { 41: { status: 'degraded', downtime_min: 35, note: 'Index rebuild' } },
+  holds: { 12: { status: 'down', downtime_min: 74, note: 'Database restart' }, 89: { status: 'degraded', downtime_min: 40, note: 'Notice run' } },
+  self: { 86: { status: 'down', downtime_min: 94, note: 'Network switch at two branches' } },
+  ebooks: { 89: { status: 'degraded', downtime_min: 480, note: 'Provider maintenance' } },
+};
+for (const li of document.querySelectorAll('#board .status-page__component')) {
+  const name = li.querySelector('.status-page__name').textContent;
+  const days = Array.from({ length: 90 }, (_, i) => ({ date: day(i), status: 'ok', ...events[li.id]?.[i] }));
+  li.querySelector('.status-page__uptime').append(atelierViz.uptimeStrip([{ name, days }], { title: `${name} uptime, 90 days` }));
+}
+window.status_board = statusPage(document.getElementById('board'));
+statusPage(document.getElementById('home'));
+</script>
+</body>
+</html>

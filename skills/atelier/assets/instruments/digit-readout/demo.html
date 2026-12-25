@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Digit readout · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <script src="../../foundations/atelier.js"></script>
+  <script src="../instrument.js"></script>
+  <link rel="stylesheet" href="digit-readout.css">
+  <style>
+    body { padding: var(--space-6) var(--space-5) var(--space-8); }
+    main { max-width: 62rem; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-7); }
+    section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); justify-items: start; min-width: 0; }
+    h1, h2, p { margin: 0; }
+    h2 { font-size: var(--text-l); }
+    .row { display: flex; flex-wrap: wrap; gap: var(--space-5); align-items: flex-end; }
+    .wide { justify-self: stretch; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: var(--space-4); }
+    button.demo { font: var(--text-s) var(--font-mono); background: var(--surface); color: var(--ink); border: var(--border-w) solid var(--line-strong); border-radius: var(--radius-s); padding: var(--space-2) var(--space-3); }
+    
+  </style>
+</head>
+<body>
+<main>
+  <h1>Digit readout</h1>
+  <section>
+    <h2>Build room hero</h2>
+    <digit-readout id="clock" kind="nixie" digits="4" value="04:12" label="Release candidate build time" style="--digit-readout-size:5rem"></digit-readout>
+  </section>
+  <section>
+    <h2>Dense service row</h2>
+    <div class="row">
+      <digit-readout id="p95" digits="4" value="218" unit="ms" label="p95 latency"></digit-readout>
+      <digit-readout id="depth" digits="3" value="17" unit="jobs" label="Queue depth"></digit-readout>
+      <digit-readout digits="4" value="-80.4" unit="°C" label="Freezer A"></digit-readout>
+      <digit-readout digits="2" value="128" label="Dropped packets"></digit-readout>
+    </div>
+  </section>
+</main>
+<script src="digit-readout.js"></script>
+<script>
+let n = 0;
+const clock = document.getElementById('clock');
+setInterval(() => {
+  n++;
+  const s = 252 + n;
+  clock.value = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  document.getElementById('p95').value = 210 + (n * 37) % 90;
+  document.getElementById('depth').value = 17 - (n % 9);
+}, 1000);
+</script>
+</body>
+</html>

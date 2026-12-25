@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Diff view · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="diff-view.css">
+  <link rel="stylesheet" href="../demo.css">
+</head>
+<body>
+<main>
+  <h1>What changed, side by side when it fits</h1>
+  <p class="lede">Removals carry a minus and a strike, additions a plus and an underline, so the reading survives greyscale.</p>
+  <h2>Deploy config review</h2>
+  <div id="config"></div>
+  <h2>A correction, in a narrow sidebar</h2>
+  <div id="copy" style="max-width:28rem"></div>
+</main>
+<script src="diff-view.js"></script>
+<script>
+  const before = `service: api-gateway
+region: eu-west-1
+image: registry/api:4f2a91c
+replicas: 3
+resources:
+  cpu: 500m
+  memory: 512Mi
+healthcheck:
+  path: /healthz
+  interval_s: 10
+  timeout_s: 2
+env:
+  LOG_LEVEL: debug
+  RATE_LIMIT: 100
+  CACHE_TTL_S: 30
+rollout:
+  strategy: rolling
+  max_unavailable: 1`;
+  const after = before.replace('4f2a91c', 'b07de44').replace('replicas: 3', 'replicas: 5')
+    .replace('LOG_LEVEL: debug', 'LOG_LEVEL: info').replace('  max_unavailable: 1', '  max_unavailable: 0\n  max_surge: 2');
+  diffView(document.getElementById('config'), { name: 'deploy/api-gateway.yaml', before, after, labels: ['Running', 'Proposed'] });
+  diffView(document.getElementById('copy'), {
+    name: 'Harbor dredging, para 3',
+    before: 'The port authority said work will begin in March.\nDredging is expected to cost 4.1 million euros.\nResidents were not consulted.',
+    after: 'The port authority said work will begin in May.\nDredging is expected to cost 4.1 million euros.\nResidents were consulted in January.\nA correction note was added at 14:20.',
+    labels: ['Published', 'Corrected'],
+  });
+</script>
+</body>
+</html>

@@ -61,7 +61,7 @@ Copy `crt-screen.css` (and `themes/phosphor.css` for the green tube) and load th
 <link rel="stylesheet" href="themes/phosphor.css">
 <link rel="stylesheet" href="crt-screen.css">
 <section class="crt-screen crt-screen--sweep" data-theme="phosphor">
-  <pre>$ deployctl queue
+  <pre tabindex="0" aria-label="Deploy queue output">$ deployctl queue
 4182  billing-api  ok  live</pre>
 </section>
 ```
@@ -122,7 +122,7 @@ Copy `drafting-sheet.css` and load them after `tokens.css`.
 <link rel="stylesheet" href="drafting-sheet.css">
 <section class="drafting-sheet drafting-sheet--frame" data-theme="blueprint" style="padding:var(--space-6)">
   <h2>Sensor bracket, rev C</h2>
-  <dl class="drafting-sheet__title-block"><dt>Part</dt><dd>BR-0413</dd><dt>Scale</dt><dd>2:1</dd></dl>
+  <dl class="drafting-sheet__title-block"><dt>Part</dt><dd>BR-0413</dd><dt>Material</dt><dd>6061-T6, 3 mm</dd></dl>
 </section>
 ```
 

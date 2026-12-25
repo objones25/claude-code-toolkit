@@ -1,0 +1,8 @@
+scale-bar { display: block; min-width: 0; color: var(--scale-bar-color, var(--ink)); font: var(--text-xs)/1.4 var(--font-mono); font-variant-numeric: tabular-nums; }
+/* two segments, one filled and one hollow, both made of borders so forced colours keep them */
+.scale-bar__rule { display: flex; height: 8px; box-sizing: border-box; max-width: var(--scale-bar-max, 10rem); }
+.scale-bar__rule[hidden], .scale-bar__label[hidden] { display: none; }
+.scale-bar__rule > span { flex: 1; box-sizing: border-box; min-width: 0; }
+.scale-bar__rule > span:first-child { border-top: 8px solid; }
+.scale-bar__rule > span:last-child { border: 1px solid; }
+.scale-bar__label { display: block; margin-top: var(--space-1); white-space: nowrap; }

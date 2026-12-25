@@ -1,0 +1,22 @@
+.file-tree, .file-tree ul { list-style: none; margin: 0; padding: 0; }
+.file-tree { font: var(--weight-body) var(--text-s)/1.5 var(--font-mono); color: var(--ink); min-width: 0; }
+.file-tree ul { margin-left: var(--space-2); padding-left: var(--file-tree-indent, var(--space-3)); border-left: var(--border-w) solid var(--file-tree-guide, var(--line)); }
+.file-tree li { overflow-wrap: anywhere; }
+.file-tree__row { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); min-height: 1.75rem; padding: var(--space-1) var(--space-2); border-radius: var(--radius-s); }
+.file-tree__row::before { content: ''; flex: none; width: 1ch; }
+.file-tree [role="treeitem"] { cursor: pointer; }
+.file-tree [role="treeitem"]:hover { background: var(--surface-2); }
+.file-tree li[data-dir] > .file-tree__row::before { content: '▸' / ''; }
+.file-tree li > .file-tree__row[aria-expanded="true"]::before { content: '▾' / ''; }
+.file-tree li[data-dir] > .file-tree__row > .file-tree__name { font-weight: var(--weight-strong); }
+.file-tree li[data-dir] > .file-tree__row > .file-tree__name::after { content: '/' / ''; }
+.file-tree__row[aria-expanded="false"] + ul { display: none; }
+.file-tree__row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.file-tree .file-tree__row[aria-selected="true"] { background: var(--file-tree-selected, var(--accent-soft)); box-shadow: inset 3px 0 0 var(--ink); }
+.file-tree__mark, .file-tree__count { margin-left: auto; font-size: var(--text-xs); white-space: nowrap; color: var(--ink-2); }
+.file-tree__mark { padding: 0 var(--space-1); border: var(--border-w) solid var(--file-tree-mark, var(--line-strong)); border-radius: var(--radius-s); color: var(--ink); }
+.file-tree li[data-status="added"] > .file-tree__row > .file-tree__mark { --file-tree-mark: var(--good); }
+.file-tree li[data-status="modified"] > .file-tree__row > .file-tree__mark { --file-tree-mark: var(--warn); border-style: dashed; }
+.file-tree li[data-status="deleted"] > .file-tree__row > .file-tree__mark { --file-tree-mark: var(--bad); border-style: double; border-width: 3px; }
+.file-tree li[data-status="deleted"] > .file-tree__row > .file-tree__name { text-decoration: line-through; }
+@media (forced-colors: active) { .file-tree .file-tree__row[aria-selected="true"] { outline: 1px solid Highlight; outline-offset: -1px; } }

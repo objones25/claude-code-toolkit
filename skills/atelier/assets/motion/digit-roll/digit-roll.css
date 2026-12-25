@@ -1,6 +1,11 @@
-digit-roll { display: inline-block; white-space: nowrap; font-variant-numeric: tabular-nums; line-height: var(--digit-roll-cell, 1.25em); }
+digit-roll { display: inline-block; max-width: 100%; min-width: 0; white-space: nowrap; }
 .digit-roll__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.digit-roll__face { user-select: none; }
+/* set here, not on the host: a page's `font:` shorthand on <digit-roll> would reset both */
+.digit-roll__face {
+  display: inline-block; user-select: none; vertical-align: top;
+  font-size: calc(1em * var(--digit-roll-fit, 1));
+  font-variant-numeric: tabular-nums; line-height: var(--digit-roll-cell, 1.25em);
+}
 .digit-roll__mark { display: inline-block; white-space: pre; }
 /* clip-path, not overflow:hidden, so the column keeps its text baseline; the hidden "0" sizes it */
 .digit-roll__size { visibility: hidden; }

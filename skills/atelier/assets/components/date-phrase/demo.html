@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Date phrase · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="date-phrase.css">
+  <link rel="stylesheet" href="../demo.css">
+  <style>
+    .log { list-style: none; margin: 0; padding: 0; }
+    .log li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) var(--space-4); padding: var(--space-3) 0; border-top: var(--border-w) solid var(--line); }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Dates that read as distances</h1>
+  <p class="lede">Focus or hover a phrase for the exact date. The entries are sample data, dated back from when you opened the page.</p>
+  <!-- data-qa-overflow on each phrase: its tooltip floats outside the phrase by design -->
+  <div class="panel" data-specimen style="max-width:36rem">
+    <h2 style="margin-top:0">Allotment shed log</h2>
+    <ul class="log">
+      <li><span>Water butt refilled</span><date-phrase data-qa-overflow><time data-ago="240">just now</time></date-phrase></li>
+      <li><span>Frost cloth over the beans</span><date-phrase data-qa-overflow><time data-ago="18000">today</time></date-phrase></li>
+      <li><span>Seed order posted</span><date-phrase data-qa-overflow><time data-ago="280000">this week</time></date-phrase></li>
+      <li><span>Mower blade sharpened</span><date-phrase data-qa-overflow><time data-ago="3000000">last month</time></date-phrase></li>
+      <li><span>Gate lock changed</span><date-phrase data-qa-overflow><time data-ago="40000000">last year</time></date-phrase></li>
+    </ul>
+  </div>
+  <h2>In a sentence, and in French</h2>
+  <p>The next work day is <date-phrase data-qa-overflow><time data-ago="-1050000">soon</time></date-phrase>. Bring gloves.</p>
+  <p lang="fr">Dernier arrosage <date-phrase data-qa-overflow><time data-ago="90000">hier</time></date-phrase>.</p>
+</main>
+<script>
+  // sample data: seconds before now, turned into real datetimes before the element upgrades
+  for (const time of document.querySelectorAll('time[data-ago]')) {
+    const at = new Date(Date.now() - time.dataset.ago * 1000);
+    time.dateTime = at.toISOString();
+    time.textContent = at.toDateString();
+  }
+</script>
+<script src="date-phrase.js"></script>
+</body>
+</html>

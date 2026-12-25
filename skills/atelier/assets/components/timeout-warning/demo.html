@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Timeout warning · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="timeout-warning.css">
+  <link rel="stylesheet" href="../demo.css">
+  <style>textarea { box-sizing: border-box; width: 100%; background: var(--surface); color: var(--ink); border: var(--border-w) solid var(--line-strong); border-radius: var(--radius-s); padding: var(--space-3); }</style>
+</head>
+<body>
+<main>
+  <h1>A warning before the session ends</h1>
+  <p class="lede">The dialog counts in minutes, then in 20 second steps. Escape and the button both mean stay. The buttons here shorten the sample session so you don't have to wait half an hour.</p>
+  <div class="grid">
+    <section class="panel" data-specimen>
+      <h2 style="margin-top:0">Allotment application</h2>
+      <p><label for="why">What do you plan to grow?</label></p>
+      <p><textarea id="why" rows="3">Broad beans, chard and a few raspberry canes.</textarea></p>
+      <div class="row">
+        <button type="button" class="btn" data-left="100" data-target="apply">Warn me now</button>
+        <button type="button" class="btn" data-left="2" data-target="apply">Let it run out</button>
+      </div>
+      <timeout-warning id="apply" warn-s="120" left-s="1800" note="Your answers so far are saved on the server. Text you are still typing is not."></timeout-warning>
+    </section>
+    <section class="panel" data-theme="nocturne">
+      <h2 style="margin-top:0">Shared library kiosk</h2>
+      <p>Signs you out after ten idle minutes so the next reader can't see your loans.</p>
+      <div class="row"><button type="button" class="btn" data-left="45" data-target="kiosk">Warn me now</button></div>
+      <timeout-warning id="kiosk" warn-s="60" left-s="600" note="Books you have reserved stay reserved."></timeout-warning>
+    </section>
+  </div>
+  <p class="meta" id="log" role="status">No session events yet.</p>
+</main>
+<script src="timeout-warning.js"></script>
+<script>
+  for (const button of document.querySelectorAll('[data-left]')) button.onclick = () => document.getElementById(button.dataset.target).restart(Number(button.dataset.left));
+  const log = document.getElementById('log');
+  addEventListener('extend', (e) => { log.textContent = `${e.target.id}: session extended.`; });
+  addEventListener('expire', (e) => { log.textContent = `${e.target.id}: session expired.`; });
+</script>
+</body>
+</html>

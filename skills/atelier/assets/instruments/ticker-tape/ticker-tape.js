@@ -30,6 +30,7 @@
       const label = this.getAttribute('label') || 'Events';
       this.view = add('div', 'ticker-tape__view', this);
       this.view.tabIndex = 0;
+      this.view.dataset.qaClip = ''; // the belt runs past both edges by design
       this.view.setAttribute('role', 'group');
       this.view.setAttribute('aria-label', label);
       this.belt = add('div', 'ticker-tape__belt', this.view);

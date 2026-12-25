@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Quantile dots · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="../viz-core.css">
+  <link rel="stylesheet" href="../demo.css">
+  <link rel="stylesheet" href="quantile-dots.css">
+</head>
+<body>
+<main class="demo" style="max-width: 46rem">
+<h1>Quantile dots</h1>
+<p>Twenty dots, each an equally likely outcome. Move the threshold and count what lands past it. All figures are sample data.</p>
+<div class="panel" id="latency" data-specimen></div>
+<h2>When will the bus come?</h2>
+<div class="panel" id="bus" style="max-width: 30rem"></div>
+</main>
+<script src="../viz-core.js"></script>
+<script src="quantile-dots.js"></script>
+<script>
+// sample data only
+let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+const normal = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
+const skewed = (median, spread) => Array.from({ length: 2000 }, () => median * Math.exp(spread * normal()));
+document.getElementById('latency').append(atelierViz.quantileDots(skewed(240, 0.32), {
+  title: 'Checkout response time, next request', unit: 'ms', digits: 0, threshold: 300,
+  method: 'Quantiles of 2,000 requests sampled from the past seven days.',
+}));
+document.getElementById('bus').append(atelierViz.quantileDots(skewed(9, 0.4), {
+  title: 'Minutes until the N12', unit: 'min', digits: 0, threshold: 12,
+  method: 'Quantiles of arrival times for this stop and hour over the past 90 days.',
+}));
+</script>
+</body>
+</html>

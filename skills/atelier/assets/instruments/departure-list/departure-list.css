@@ -1,0 +1,29 @@
+departure-list { container: departure-list / inline-size; display: block; position: relative; min-width: 0; color: var(--ink); }
+departure-list table { width: 100%; border-collapse: collapse; font: var(--text-s)/1.4 var(--font-mono); font-variant-numeric: tabular-nums; }
+departure-list table[hidden], departure-list tr[hidden] { display: none; }
+departure-list caption { text-align: start; font: var(--weight-strong) var(--text-m)/1.4 var(--font-body); padding-bottom: var(--space-2); }
+departure-list :is(th, td) { text-align: start; vertical-align: baseline; padding: var(--space-2) var(--space-3) var(--space-2) 0; border-bottom: var(--border-w) solid var(--line); font-weight: var(--weight-body); }
+departure-list thead th { font-weight: var(--weight-strong); border-bottom-color: var(--line-strong); }
+departure-list tbody th { font-family: var(--font-body); font-size: var(--text-m); overflow-wrap: anywhere; }
+departure-list :is(time, [data-col="expected"], [data-col="due"]) { white-space: nowrap; }
+departure-list [data-col="due"], departure-list thead th:last-child { text-align: end; padding-inline-end: 0; }
+/* late, early and unknown differ by their words first; weight and underline back them up */
+departure-list tr[data-state="late"] [data-col="expected"] { font-weight: 700; text-decoration: underline 2px var(--departure-list-late, var(--warn)); text-underline-offset: 0.3em; }
+departure-list tr[data-state="unknown"] [data-col="expected"] { color: var(--ink-2); }
+.departure-list__none { margin: 0; padding: var(--space-3) 0; border-block: var(--border-w) solid var(--line); }
+
+/* narrow: each departure becomes two lines. The script has set table roles, so it is still read as a table. */
+@container departure-list (max-width: 36rem) {
+  departure-list:defined thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  departure-list:defined tbody, departure-list:defined caption { display: block; }
+  departure-list:defined tbody tr { display: grid; grid-template-columns: 6.75rem minmax(0, 1fr) auto; grid-template-areas: "time to due" "expected platform platform" ". status status"; gap: 0 var(--space-3); padding: var(--space-2) 0; border-bottom: var(--border-w) solid var(--line-strong); align-items: baseline; }
+  departure-list:defined tbody tr[hidden] { display: none; }
+  departure-list:defined tbody :is(th, td) { border: 0; padding: 0; min-width: 0; }
+  departure-list:defined tbody td:first-child { grid-area: time; }
+  departure-list:defined tbody th { grid-area: to; }
+  departure-list:defined [data-col="due"] { grid-area: due; }
+  departure-list:defined [data-col="expected"] { grid-area: expected; }
+  departure-list:defined [data-col="platform"] { grid-area: platform; }
+  departure-list:defined [data-col="platform"]::before { content: attr(data-label) " "; }
+  departure-list:defined [data-col="status"] { grid-area: status; }
+}

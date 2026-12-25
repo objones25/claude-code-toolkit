@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Ghost tile · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="ghost-tile.css">
+  <link rel="stylesheet" href="../demo.css">
+  <style>[data-set][aria-pressed="true"] { background: var(--accent-soft); font-weight: var(--weight-strong); }</style>
+</head>
+<body>
+<main>
+  <h1>Loading and empty, shaped like the real thing</h1>
+  <p class="lede">The skeleton and the example are the tile's own markup, ghosted. Change the content and they change with it.</p>
+  <fieldset style="border:0;padding:0;margin:0 0 var(--space-5)" class="row">
+    <legend class="meta">Show both tiles as</legend>
+    <button class="btn" data-set="loading">Loading</button>
+    <button class="btn" data-set="ready">Ready</button>
+    <button class="btn" data-set="empty">Empty</button>
+    <button class="btn" data-set="failed">Failed</button>
+  </fieldset>
+  <div class="grid">
+    <article class="ghost-tile" id="deploys" data-state="ready">
+      <div class="ghost-tile__content">
+        <h3><span data-ghost>Deploys this week</span></h3>
+        <p style="font:var(--weight-display) var(--text-2xl)/1 var(--font-display);font-variant-numeric:tabular-nums"><span data-ghost>23</span></p>
+        <ul style="list-style:none;margin:0;padding:0;display:grid;gap:var(--space-2)"><li style="display:flex;justify-content:space-between;gap:var(--space-4)"><span data-ghost>api-gateway</span><span data-ghost class="meta">11 live</span></li><li style="display:flex;justify-content:space-between;gap:var(--space-4)"><span data-ghost>billing-worker</span><span data-ghost class="meta">8 live</span></li><li style="display:flex;justify-content:space-between;gap:var(--space-4)"><span data-ghost>web</span><span data-ghost class="meta">4 live</span></li></ul>
+      </div>
+      <div class="ghost-tile__note" data-for="empty"><p><strong>No deploys yet</strong>Push to main and each build lands here with its duration. The faded figures above are an example.</p><button class="ghost-tile__action" type="button">Connect a repository</button></div>
+      <div class="ghost-tile__note" data-for="failed"><p><strong>Deploy history did not load</strong>The CI server timed out after 10 s.</p><button class="ghost-tile__action" type="button">Try again</button></div>
+    </article>
+    <article class="ghost-tile" id="probes" data-state="empty">
+      <div class="ghost-tile__content">
+        <h3><span data-ghost>Freezer temperature</span></h3>
+        <p style="font:var(--weight-display) var(--text-2xl)/1 var(--font-display);font-variant-numeric:tabular-nums"><span data-ghost>-79.6 °C</span></p>
+        <ul style="list-style:none;margin:0;padding:0;display:grid;gap:var(--space-2)"><li style="display:flex;justify-content:space-between;gap:var(--space-4)"><span data-ghost>probe 1</span><span data-ghost class="meta">-79.8</span></li><li style="display:flex;justify-content:space-between;gap:var(--space-4)"><span data-ghost>probe 2</span><span data-ghost class="meta">-79.4</span></li><li style="display:flex;justify-content:space-between;gap:var(--space-4)"><span data-ghost>probe 3</span><span data-ghost class="meta">-79.6</span></li></ul>
+      </div>
+      <div class="ghost-tile__note" data-for="empty"><p><strong>No probes paired</strong>Hold the button on a probe for 3 seconds and it appears here. The faded reading above is an example.</p><button class="ghost-tile__action" type="button">Pair a probe</button></div>
+      <div class="ghost-tile__note" data-for="failed"><p><strong>Probes are not answering</strong>The gateway last reported at 06:12. Check its power.</p><button class="ghost-tile__action" type="button">Try again</button></div>
+    </article>
+  </div>
+  <h2>Still loading</h2>
+  <div class="grid">
+    <article class="ghost-tile" id="third" data-state="loading">
+      <div class="ghost-tile__content">
+        <h3><span data-ghost>Stories awaiting copy edit</span></h3>
+        <p style="font:var(--weight-display) var(--text-2xl)/1 var(--font-display);font-variant-numeric:tabular-nums"><span data-ghost>6</span></p>
+        <ul style="list-style:none;margin:0;padding:0;display:grid;gap:var(--space-2)"><li style="display:flex;justify-content:space-between;gap:var(--space-4)"><span data-ghost>Harbor dredging</span><span data-ghost class="meta">22 min</span></li><li style="display:flex;justify-content:space-between;gap:var(--space-4)"><span data-ghost>Council budget</span><span data-ghost class="meta">1 h 5 min</span></li></ul>
+      </div>
+      <div class="ghost-tile__note" data-for="empty"><p><strong>Queue is clear</strong>Stories sent to the copy desk wait here.</p><button class="ghost-tile__action" type="button">Write a story</button></div>
+      <div class="ghost-tile__note" data-for="failed"><p><strong>Queue did not load</strong>The newsroom server returned an error.</p><button class="ghost-tile__action" type="button">Try again</button></div>
+    </article>
+  </div>
+</main>
+<script src="ghost-tile.js"></script>
+<script>
+  const tiles = ['deploys', 'probes'].map((id) => ghostTile(document.getElementById(id)));
+  ghostTile(document.getElementById('third'));
+  for (const b of document.querySelectorAll('[data-set]')) {
+    b.setAttribute('aria-pressed', 'false');
+    b.onclick = () => {
+      document.querySelectorAll('[data-set]').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+      tiles.forEach((t) => t.set(b.dataset.set));
+    };
+  }
+</script>
+</body>
+</html>

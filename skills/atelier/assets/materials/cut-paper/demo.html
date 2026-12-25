@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Cut paper · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="cut-paper.css">
+  <style>
+    main { max-width: 56rem; margin: 0 auto; padding: var(--space-7) var(--space-5) var(--space-8); display: grid; gap: var(--space-6); }
+    .card { background: var(--surface); border: var(--frame); border-radius: var(--radius-m); padding: var(--space-5); }
+    .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--space-6); }
+    .num { font: var(--text-s) var(--font-mono); font-variant-numeric: tabular-nums; }
+    .cut-paper__text { padding: var(--space-6); max-width: 26rem; }
+    .cut-paper h1 { font-size: var(--text-2xl); }
+  </style>
+</head>
+<body><main>
+  <header class="cut-paper" style="--cut-paper-height:22rem">
+    <span class="cut-paper__disc" aria-hidden="true"></span>
+    <span class="cut-paper__layer" style="--cut-paper-x:35%;--cut-paper-w:90%;--cut-paper-h:7.5rem;--cut-paper-tone:24%" aria-hidden="true"></span>
+    <span class="cut-paper__layer" style="--cut-paper-x:-20%;--cut-paper-w:80%;--cut-paper-h:5.5rem;--cut-paper-tone:48%" aria-hidden="true"></span>
+    <span class="cut-paper__layer" style="--cut-paper-x:30%;--cut-paper-w:100%;--cut-paper-h:3.5rem;--cut-paper-tone:74%" aria-hidden="true"></span>
+    <div class="cut-paper__text"><h1>Valley walks, winter programme</h1><p>Sundays at 10 from the old mill. Boots, not trainers.</p></div>
+  </header>
+  <div class="two">
+    <div class="cut-paper-stack"><section><h2>No walks booked yet</h2><p>Pick a Sunday and it will appear here with the leader's name.</p></section></div>
+    <div class="cut-paper-stack" style="--cut-paper-color:var(--viz-2)"><section><h2>Drafts</h2><p>Nothing saved. Route notes you start stay here until you publish them.</p></section></div>
+  </div>
+</main></body></html>

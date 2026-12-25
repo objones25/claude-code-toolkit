@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Kinetic line · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="kinetic-line.css">
+  <style>
+    main { max-width: 44rem; margin: 0 auto; padding: var(--space-7) var(--space-5) var(--space-8); }
+    main > p { color: var(--ink-2); }
+    .space { min-height: 45vh; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-5); border-block: var(--border-w) solid var(--line); padding-block: var(--space-4); }
+    dt { font-family: var(--font-mono); font-size: var(--text-s); color: var(--ink-3); }
+    dd { margin: 0; }
+  </style>
+</head>
+<body><main>
+  <h1>Year in review: the night desk</h1>
+  <p>Scroll. One sentence per page earns this; the rest stays still.</p>
+  <dl>
+    <dt>stories filed after midnight</dt><dd>1,206</dd>
+    <dt>corrections issued</dt><dd>14</dd>
+    <dt>median time to correct</dt><dd>22 minutes</dd>
+  </dl>
+  <div class="space"></div>
+  <p data-kinetic data-text="We published 1,206 stories while the city slept, and fixed every one of our 14 mistakes before breakfast.">We published 1,206 stories while the city slept, and fixed every one of our <strong>14 mistakes</strong> before breakfast.</p>
+  <div class="space"></div>
+  <h2>What changes in January</h2>
+  <p>A second editor joins the 02:00 to 06:00 shift, and the corrections log moves onto the front page footer.</p>
+  <div class="space"></div>
+</main>
+<script src="kinetic-line.js"></script>
+</body></html>

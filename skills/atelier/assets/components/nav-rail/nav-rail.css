@@ -28,7 +28,7 @@
 
 /* Inside app-shell the side column follows the rail. */
 .app-shell:has(.app-shell__side .nav-rail[data-collapsed]) { --app-shell-side: 4.5rem; }
-.app-shell:has(.app-shell__side .nav-rail[data-collapsed]) .app-shell__brand { overflow: hidden; padding-inline: var(--space-2); font-size: var(--text-xs); }
+.app-shell:has(.app-shell__side .nav-rail[data-collapsed]) .app-shell__brand { overflow: hidden; padding-inline: var(--space-1); font-size: var(--text-xs); }
 @container app-shell (max-width: 48rem) {
   .nav-rail { position: static; }
   .nav-rail .nav-rail__list { display: flex; flex-wrap: wrap; align-items: start; gap: var(--space-3); }

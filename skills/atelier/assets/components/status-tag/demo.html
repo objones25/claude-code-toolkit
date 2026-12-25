@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Status tag · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="status-tag.css">
+  <link rel="stylesheet" href="../demo.css">
+  <style>
+    table { width: 100%; border-collapse: collapse; font-size: var(--text-s); }
+    th, td { text-align: left; padding: var(--space-2) var(--space-3) var(--space-2) 0; border-bottom: var(--border-w) solid var(--line); vertical-align: top; }
+    th { border-bottom-color: var(--line-strong); }
+    td:first-child { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Plot applications, Harrow Lane allotments</h1>
+  <p class="lede">Each state has its own shape and word, so the list still reads in greyscale or forced colours. Sample data.</p>
+  <table data-specimen>
+    <thead><tr><th scope="col">Plot</th><th scope="col">Applicant</th><th scope="col">State</th></tr></thead>
+    <tbody>
+      <tr><td>14A</td><td>Ada Okafor</td><td><span class="status-tag" data-state="done">Offered</span></td></tr>
+      <tr><td>14B</td><td>Tomasz Wrona</td><td><span class="status-tag" data-state="active">Being inspected</span></td></tr>
+      <tr><td>17</td><td>Meera Iyer</td><td><span class="status-tag" data-state="waiting">On waiting list</span></td></tr>
+      <tr><td>21</td><td>Callum Reid</td><td><span class="status-tag" data-state="attention">Rent overdue</span></td></tr>
+      <tr><td>22</td><td>Lucía Ferrer</td><td><span class="status-tag" data-state="failed">Refused</span></td></tr>
+      <tr><td>30</td><td>Vacant</td><td><span class="status-tag" data-state="idle">Not let</span></td></tr>
+    </tbody>
+  </table>
+  <section class="panel" data-theme="nocturne" style="margin-top:var(--space-7)">
+    <h2 style="margin-top:0">Water supply, north path</h2>
+    <p><span class="status-tag" data-state="attention">Standpipe leaking</span></p>
+    <p class="meta">Reported 23 December. The other four standpipes have nothing to report, so they carry no tag.</p>
+  </section>
+</main>
+</body>
+</html>

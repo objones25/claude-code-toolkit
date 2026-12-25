@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Saved confirm · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="saved-confirm.css">
+  <style>
+    main { max-width: 62rem; margin: 0 auto; padding: var(--space-7) var(--space-5) var(--space-8); }
+    section { margin-top: var(--space-7); }
+    .lede { color: var(--ink-2); max-width: 38rem; }
+    .panel { background: var(--surface); border: var(--border-w) solid var(--line); border-radius: var(--radius-m); padding: var(--space-4) var(--space-5); }
+    .btn { background: var(--surface); border: var(--border-w) solid var(--line-strong); border-radius: var(--radius-s); padding: var(--space-1) var(--space-3); cursor: pointer; font-family: var(--font-mono); font-size: var(--text-s); }
+    .row { display: flex; gap: var(--space-4); justify-content: space-between; align-items: baseline; padding: var(--space-2) 0; border-bottom: var(--border-w) solid var(--line); }
+    .row > :last-child { color: var(--ink-3); font-family: var(--font-mono); font-size: var(--text-s); text-align: right; }
+    .mono { font-family: var(--font-mono); font-size: var(--text-s); }
+    .plain { list-style: none; margin: 0; padding: 0; }
+    ul.panel, ol.panel { padding-inline: var(--space-3); }
+  </style>
+</head>
+<body><main>
+  <h1>Clinic settings</h1>
+  <section class="panel">
+    <p><label for="clinic">Clinic name</label><br><input id="clinic" value="Harbour Road Practice" style="width:100%;padding:var(--space-2);background:var(--surface);border:var(--border-w) solid var(--line-strong);border-radius:var(--radius-s)"></p>
+    <p><label><input type="checkbox" id="sms" aria-label="Text reminders" checked> Send text reminders the day before</label></p>
+  </section>
+  <section class="panel">
+    <table style="width:100%;border-collapse:collapse;text-align:left">
+      <thead><tr><th scope="col">Room</th><th scope="col">Booked by</th></tr></thead>
+      <tbody>
+        <tr data-label="Room 1"><td>Room 1</td><td><select aria-label="Room 1 booking"><option>Dr Okafor</option><option>Nurse Lind</option><option>Free</option></select></td></tr>
+        <tr data-label="Room 2"><td>Room 2</td><td><select aria-label="Room 2 booking"><option>Nurse Lind</option><option>Dr Okafor</option><option>Free</option></select></td></tr>
+      </tbody>
+    </table>
+  </section>
+</main>
+<script src="saved-confirm.js"></script>
+<script>
+const save = (el) => new Promise((done) => setTimeout(done, 250)).then(() => savedConfirm(el));
+for (const el of document.querySelectorAll('input')) el.onchange = () => save(el);
+for (const el of document.querySelectorAll('select')) el.onchange = () => save(el.closest('tr'));
+</script>
+</body></html>

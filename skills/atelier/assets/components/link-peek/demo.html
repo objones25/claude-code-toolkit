@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Link peek · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="link-peek.css">
+  <link rel="stylesheet" href="../demo.css">
+</head>
+<body>
+<main>
+  <article style="max-width:62ch">
+    <h1>Why the booking page was down for 41 minutes</h1>
+    <p class="meta">Incident review, 12 December</p>
+    <p data-specimen>The <a data-peek href="#cause">expired certificate</a> was on the internal queue, not on the public site, which is why the outside checks stayed green. We rotated it following the <a data-peek="rotate" href="#actions">rotation runbook</a> and replayed the <a data-peek href="#lost">bookings held in the retry queue</a>.</p>
+    <p>Rest the pointer on a dotted link, or Tab to it, to read where it goes before you leave this paragraph. Escape puts the card away.</p>
+
+    <section id="cause">
+      <h2>The cause</h2>
+      <p>The message broker's certificate expired at 02:14 UTC. Workers refused the connection and new bookings queued on the web servers until their disks reached the alarm line.</p>
+    </section>
+    <section id="lost">
+      <h2>Bookings held for retry</h2>
+      <p>All 318 bookings made during the outage were written to the retry queue. 311 confirmed on replay and 7 guests were rebooked by phone.</p>
+    </section>
+    <section id="actions">
+      <h2>What changes</h2>
+      <p>Certificate expiry is now checked for every internal service, with a ticket opened 30 days ahead. See the <a data-peek="expiry" href="#cause">expiry check in the changelog</a>.</p>
+    </section>
+  </article>
+
+  <h2>Changelog</h2>
+  <section class="panel" data-theme="nocturne">
+    <p style="margin:0">13 December: added the <a data-peek="expiry" href="#cause">internal certificate expiry check</a>. The <a data-peek="rotate" href="#actions">rotation steps</a> now include the broker.</p>
+  </section>
+</main>
+<script src="link-peek.js"></script>
+<script>
+  linkPeek(document.querySelector('main'), {
+    registry: {
+      rotate: { title: 'Rotate an internal certificate', meta: 'Runbook, updated 12 December', text: 'Issue the new certificate, load it beside the old one, reload each consumer in turn, then revoke the old one. Takes about ten minutes with no downtime.' },
+      expiry: { title: 'Expiry check for internal services', meta: 'Changelog, 13 December', text: 'A nightly job reads the certificate from every internal endpoint and opens a ticket when fewer than 30 days remain.' },
+    },
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Scale bar · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="../demo.css">
+  <link rel="stylesheet" href="../viz-core.css">
+  <link rel="stylesheet" href="scale-bar.css">
+  <style>
+    figure { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+    figure svg, figure img { display: block; width: 100%; height: auto; }
+    figcaption { font-size: var(--text-s); color: var(--ink-2); }
+    .drawing { fill: none; stroke: var(--ink); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+    .drawing * { vector-effect: non-scaling-stroke; }
+    .water { stroke: var(--viz-2); stroke-dasharray: 6 4; }
+    .resize { max-width: 100%; }
+    input[type=range] { width: min(20rem, 100%); accent-color: var(--accent); }
+    label { display: block; font-size: var(--text-s); margin-bottom: var(--space-2); }
+  </style>
+</head>
+<body>
+<main class="demo">
+<h1>Scale bar</h1>
+<p>Narrow the drawing and the bar picks a new round length. A written ratio such as 1:100 would have become wrong.</p>
+<div class="panel">
+  <label for="width">Drawing width</label>
+  <input type="range" id="width" min="35" max="100" value="100">
+  <figure class="resize" id="weir" data-specimen>
+    <svg id="section" viewBox="0 0 800 260" role="img" aria-label="Cross-section of a weir: about 5.9 m long at its foot, holding back 1.6 m of water">
+      <g class="drawing">
+        <path d="M0 200H250L300 70H360L640 200H800"/>
+        <path d="M0 232H800"/>
+        <path class="water" d="M0 96H288M660 178H800"/>
+        <path d="M250 200V232M640 200V232"/>
+      </g>
+    </svg>
+    <scale-bar for="section" per-unit="0.015" unit="m"></scale-bar>
+    <figcaption>Ardle weir, section through the crest. Sample survey, 15 mm per drawing unit.</figcaption>
+  </figure>
+</div>
+<h2>Over an image</h2>
+<div class="panel" style="max-width: 30rem">
+  <figure>
+    <img id="scan" alt="Plan of the museum store: two shelving runs and a work table" width="600" height="360">
+    <scale-bar for="scan" per-unit="0.02" unit="m"></scale-bar>
+    <figcaption>Store room plan, 2 cm per image pixel. Sample survey.</figcaption>
+  </figure>
+</div>
+</main>
+<script src="scale-bar.js"></script>
+<script>
+document.getElementById('width').addEventListener('input', (e) => { document.getElementById('weir').style.width = `${e.target.value}%`; });
+// the sample plan is drawn here so it can take the theme's ink
+const scan = document.getElementById('scan');
+const drawPlan = () => {
+  const ink = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim();
+  scan.src = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="360" fill="none" stroke="${ink}" stroke-width="2"><path d="M4 4H596V356H360M300 356H4V4"/><path d="M40 40H560V90H40zM40 140H560V190H40zM200 260H400V320H200z"/><path d="M300 356V296A60 60 0 0 1 360 356"/></svg>`)}`;
+};
+drawPlan();
+atelier.onTheme(drawPlan);
+</script>
+</body>
+</html>

@@ -20,6 +20,22 @@
     });
   };
 
+  const LANE_PX = 6;
+  const LANES_MAX = 5;
+
+  /* a lane for each [from, to] wait, so waits that overlap or touch are not drawn as one */
+  v.stallLanes = (waits) => {
+    const ends = [];
+    const out = [];
+    for (const i of waits.map((_, i) => i).sort((a, b) => waits[a][0] - waits[b][0])) {
+      const [from, to] = waits[i];
+      const free = ends.findIndex((end) => end < from);
+      out[i] = free < 0 ? ends.length : free;
+      ends[out[i]] = to;
+    }
+    return out;
+  };
+
   v.mareyChart = (items, { stages, stallAfter, now, tick, unit = 'min', digits = 1, title, rowHeight = 56 } = {}) => {
     if (!stages?.length) throw new TypeError('mareyChart: `stages` must name the stages, in order');
     if (!items?.length || items.length > 200) throw new RangeError('mareyChart: 1 to 200 runs');
@@ -51,6 +67,15 @@
 
     // one label per boundary, on its longest stall: more would print over each other
     const labelled = stages.map((_, i) => Math.max(0, ...runs.map((r) => r.segments[i]?.wait ?? 0)));
+    const lane = new Map(), depth = [], hidden = [];
+    stages.forEach((_, i) => {
+      const stalls = runs.map((r) => r.segments[i]).filter((s) => s && stallAfter !== undefined && s.wait >= stallAfter);
+      const lanes = v.stallLanes(stalls.map((s) => [s.start - s.wait, s.start]));
+      stalls.forEach((s, k) => lane.set(s, lanes[k]));
+      depth[i] = Math.min(LANES_MAX, Math.max(0, ...lanes.map((l) => l + 1)));
+      const over = stalls.filter((s) => lane.get(s) >= LANES_MAX);
+      if (over.length) hidden.push({ i, count: over.length, until: Math.max(...over.map((s) => s.start)) });
+    });
 
     const table = [];
     const marks = runs.map((r) => {
@@ -69,9 +94,10 @@
       const lines = r.segments.map((s, i) => {
         const stalled = stallAfter !== undefined && s.wait >= stallAfter;
         if (stalled) {
-          v.svg('path', { class: 'marey__stall', d: v.path([[x(s.start - s.wait), y(i)], [x(s.start), y(i)]]) }, node);
+          const down = lane.get(s) * LANE_PX;
+          if (lane.get(s) < LANES_MAX) v.svg('path', { class: 'marey__stall', d: v.path([[x(s.start - s.wait), y(i) + down], [x(s.start), y(i) + down]]) }, node);
           if (s.wait === labelled[i]) {
-            v.svg('text', { class: 'marey__stalltext', x: `${x(s.start - s.wait / 2)}%`, y: y(i) + (i ? -6 : 14), 'text-anchor': 'middle' }, plot, `wait ${dur(s.wait)}`);
+            v.svg('text', { class: 'marey__stalltext', x: `${x(s.start - s.wait / 2)}%`, y: y(i) + (i ? -11 : 14 + (depth[0] - 1) * LANE_PX), 'text-anchor': 'middle' }, plot, `wait ${dur(s.wait)}`);
             labelled[i] = -1;
           }
         }
@@ -90,6 +116,8 @@
       const total = (end.end ?? now) - (r.queued ?? r.stages[0].start);
       return { node, text: `${r.name}: ${dur(total)} total\n${lines.join('\n')}` };
     });
+
+    for (const h of hidden) v.svg('text', { class: 'marey__stalltext', x: `${x(h.until)}%`, dx: 4, y: y(h.i) + (LANES_MAX - 1) * LANE_PX + 4 }, plot, `+${h.count}`);
 
     v.html('div', {}, body);
     const axis = v.html('div', { class: 'marey__axis viz__num' }, body);

@@ -1,6 +1,6 @@
 ---
 name: atelier
-description: Drop-in design library for HTML/CSS/JS pages, dashboards and apps. It has twelve themes on one token contract, a theme forge that passes WCAG contrast, and dozens of pieces covering motion, print materials (grain, riso, halftone, dither, CRT), generative canvas backgrounds, small SVG charts, live-state instruments (split-flap, dials, seven-segment, strip chart, receipt log) app components (command palette, toasts, data table, log tail, diff, anchored menus), page layouts (app shell, ops grid, long-read, docs, wall board) and type (specimens, fitted headlines, editorial details, aligned numerals). Use when a page or dashboard needs a color theme or palette, animations, effects, textures, a background, charts or components; when it looks generic or AI-made; or when the user names a piece or theme from this library.
+description: Drop-in design library for HTML/CSS/JS pages, dashboards and apps. It has twelve themes on one token contract, a theme forge that passes WCAG contrast, and dozens of pieces covering motion, print materials (grain, riso, halftone, dither, CRT), generative canvas backgrounds, small SVG charts, live-state instruments (split-flap, dials, seven-segment, strip chart, receipt log) app components (command palette, toasts, data table, log tail, diff, anchored menus), page layouts (app shell, ops grid, long-read, docs, wall board) and type (specimens, fitted headlines, editorial details, aligned numerals). Use when a page or dashboard needs a color theme or palette, animations, effects, textures, a background, charts or components; when it looks generic or AI-made; or when the user names a piece or theme from this library or asks to see it.
 ---
 
 # Atelier
@@ -69,13 +69,36 @@ Load only the reference for the kit you need. Each has the snippet, knobs, acces
 | Motion | [references/motion.md](references/motion.md) | change-wake, digit-roll, load-handoff, press-feel, press-registration, rank-shift, saved-confirm, spring-lab, stagger-in, theme-wipe, view-morph |
 | Materials | [references/materials.md](references/materials.md) | crt-screen, cut-paper, drafting-sheet, engraving-hatch, halftone-fill, hatch-patterns-svg, heading-overprint, letterpress-deboss, paper-grain, press-reveal, riso-overprint, tone-screen |
 | Fields | [references/fields.md](references/fields.md) | field-contour, field-dots, field-engrave, field-flow, field-rain, field-tide |
-| Dataviz | [references/dataviz.md](references/dataviz.md) | bullet-chart, calendar-heatmap, horizon-chart, interval-plot, kpi-tile, marey-chart, ridgeline, slope-chart, small-multiples, sparkline-table, uptime-strip, waffle-chart |
-| Instruments | [references/instruments.md](references/instruments.md) | annunciator, dial-gauge, digit-readout, flight-strip, level-meter, punch-card, receipt-log, split-flap, strip-chart, tally-counter, ticker-tape |
-| Components | [references/components.md](references/components.md) | anchor-menu, command-palette, data-table, diff-view, file-drop, form-check, ghost-tile, key-hint, log-tail, nav-rail, shortcut-sheet, toast-stack, undo-action, view-switch |
-| Layouts | [references/layouts.md](references/layouts.md) | app-shell, docs-page, long-read, ops-grid, settings-page, wall-board |
-| Type | [references/type.md](references/type.md) | data-numerals, editorial, fit-headline, kinetic-line, live-weight, type-specimen |
+| Dataviz | [references/dataviz.md](references/dataviz.md) | bullet-chart, calendar-heatmap, chart-notes, date-span, fan-chart, horizon-chart, inline-spark, interval-plot, kpi-tile, line-chart, marey-chart, quantile-dots, quota-meter, ridgeline, scale-bar, slope-chart, small-multiples, sparkline-table, uptime-strip, waffle-chart |
+| Instruments | [references/instruments.md](references/instruments.md) | annunciator, departure-list, dial-gauge, digit-readout, flight-strip, level-meter, punch-card, receipt-log, split-flap, strip-chart, tally-counter, ticker-tape |
+| Components | [references/components.md](references/components.md) | action-bar, anchor-menu, answer-review, cite-box, code-block, command-palette, compare-ab, compare-table, compare-wipe, data-table, date-phrase, diff-view, file-drop, file-tree, filter-bar, form-check, ghost-tile, history-chain, key-hint, link-peek, log-tail, nav-rail, paint-grid, param-list, range-filter, report-table, scrub-number, shortcut-sheet, status-tag, task-list, timeout-warning, toast-stack, tune-panel, undo-action, undo-history, view-switch |
+| Layouts | [references/layouts.md](references/layouts.md) | app-shell, changelog, docs-page, line-diagram, long-read, ops-grid, record, settings-page, status-page, step-figure, step-form, wall-board |
+| Type | [references/type.md](references/type.md) | data-numerals, editorial, figure-words, fit-headline, footnote-pop, kinetic-line, live-weight, type-specimen, type-tester |
 
 For charts, the `dataviz` skill decides the form, and atelier's dataviz pieces draw it in the theme.
+
+## Show the library
+
+When the user wants to see the designs, show them running. Run these from this skill's folder.
+
+**Local server**, to look and iterate on this machine:
+
+```bash
+node scripts/serve.mjs                        # whole gallery, opens the browser
+node scripts/serve.mjs --piece split-flap     # one demo; an unknown name lists them all
+node scripts/serve.mjs --theme riso           # start in a theme
+node scripts/serve.mjs --no-open              # only print the URL
+```
+
+Run it in the background, give the user the printed `http://127.0.0.1:<port>/...` URL, and stop it when they are done. It binds to 127.0.0.1 and serves only `assets/`.
+
+**Claude artifact**, to share or view inside Claude:
+
+```bash
+node scripts/bundle-gallery.mjs <scratch>/atelier-library.html
+```
+
+Publish that one file as a private artifact with the `claude-artifacts` tools: call `guide` first, then `publish_files` with `as: index.html`, titled "Atelier library". Fonts load from Google Fonts and fall back to system fonts offline.
 
 ## Rules for pieces you add or change
 

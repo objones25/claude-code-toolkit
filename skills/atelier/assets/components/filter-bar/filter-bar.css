@@ -1,0 +1,30 @@
+.filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font: var(--text-s)/1.4 var(--font-body); color: var(--ink); }
+.filter-bar__search, .filter-bar__chip, .filter-bar__remove {
+  box-sizing: border-box; height: var(--filter-bar-height, 2.25rem); font: inherit; color: var(--ink);
+  background: var(--surface); border: var(--border-w) solid var(--line-strong); border-radius: var(--radius-s);
+}
+.filter-bar__search { flex: 1 1 var(--filter-bar-search, 14rem); min-width: 0; max-width: 24rem; padding: 0 var(--space-3); }
+.filter-bar__search::placeholder { color: var(--ink-2); opacity: 1; }
+.filter-bar__facet { display: inline-flex; max-width: 100%; }
+.filter-bar__chip { cursor: pointer; padding: 0 var(--space-3); white-space: nowrap; border-color: var(--line); border-style: var(--filter-bar-idle-border, dashed); }
+.filter-bar__key { color: var(--ink-2); }
+.filter-bar__chip b { font-weight: var(--weight-body); }
+.filter-bar__facet[data-active] .filter-bar__chip { border: var(--border-w) solid var(--line-strong); border-inline-end: 0; border-start-end-radius: 0; border-end-end-radius: 0; background: var(--filter-bar-active, var(--accent-soft)); }
+.filter-bar__facet[data-active] .filter-bar__key { color: var(--ink); }
+.filter-bar__facet[data-active] b { font-weight: var(--weight-strong); }
+.filter-bar__remove { cursor: pointer; width: var(--filter-bar-height, 2.25rem); background: var(--filter-bar-active, var(--accent-soft)); border-start-start-radius: 0; border-end-start-radius: 0; }
+.filter-bar__remove[hidden], .filter-bar__reset[hidden] { display: none; }
+.filter-bar__reset { cursor: pointer; font: inherit; color: var(--ink); background: transparent; border: 0; padding: var(--space-2); text-decoration: underline; text-underline-offset: 0.2em; white-space: nowrap; }
+.filter-bar__count { margin-inline-start: auto; font: var(--text-xs)/1.4 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-2); white-space: nowrap; }
+.filter-bar__chip:hover, .filter-bar__remove:hover { background: var(--surface-2); color: var(--ink); }
+.filter-bar__menu {
+  position: fixed; inset: auto; margin: 0; min-width: 12rem; max-width: calc(100vw - 16px); overflow: auto; padding: var(--space-2);
+  background: var(--surface); color: var(--ink); font-family: var(--font-body);
+  border: var(--border-w) solid var(--line-strong); border-radius: var(--radius-m); box-shadow: var(--shadow-2);
+}
+.filter-bar__menu fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.filter-bar__menu legend { padding: var(--space-1) var(--space-2); color: var(--ink-2); font-size: var(--text-xs); }
+.filter-bar__option { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2); border-radius: var(--radius-s); cursor: pointer; }
+.filter-bar__option:hover { background: var(--surface-2); }
+.filter-bar__option input { margin: 0; accent-color: var(--accent); }
+.filter-bar :focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }

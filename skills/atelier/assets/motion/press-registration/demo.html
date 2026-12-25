@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Press registration · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="press-registration.css">
+  <style>
+    main { max-width: 62rem; margin: 0 auto; padding: var(--space-7) var(--space-5) var(--space-8); }
+    section { margin-top: var(--space-7); }
+    .lede { color: var(--ink-2); max-width: 38rem; }
+    .panel { background: var(--surface); border: var(--border-w) solid var(--line); border-radius: var(--radius-m); padding: var(--space-4) var(--space-5); }
+    .btn { background: var(--surface); border: var(--border-w) solid var(--line-strong); border-radius: var(--radius-s); padding: var(--space-1) var(--space-3); cursor: pointer; font-family: var(--font-mono); font-size: var(--text-s); }
+    .row { display: flex; gap: var(--space-4); justify-content: space-between; align-items: baseline; padding: var(--space-2) 0; border-bottom: var(--border-w) solid var(--line); }
+    .row > :last-child { color: var(--ink-3); font-family: var(--font-mono); font-size: var(--text-s); text-align: right; }
+    .mono { font-family: var(--font-mono); font-size: var(--text-s); }
+    .plain { list-style: none; margin: 0; padding: 0; }
+    ul.panel, ol.panel { padding-inline: var(--space-3); }
+  </style>
+</head>
+<body><main>
+  <h1 data-register style="font-size:var(--text-3xl)">Winter issue, off the press</h1>
+  <p><button class="btn" id="replay">Run the press again</button></p>
+  <section style="display:grid;gap:var(--space-6);grid-template-columns:repeat(auto-fit,minmax(14rem,1fr))">
+    <div class="panel" data-register="block"><h3>Sheets printed</h3><p data-register style="font:var(--weight-display) var(--text-2xl)/1.1 var(--font-display);--press-registration-delay:var(--dur-1)">4,120</p>of 5,000 ordered</div>
+    <div class="panel" data-register="block" style="--press-registration-delay:var(--dur-1)"><h3>Ink on press</h3>Fluorescent pink, then federal blue</div>
+    <div class="panel" data-register="block" style="--press-registration-delay:var(--dur-2)"><h3>Next job</h3>Ferry timetable poster, A2, 300 copies</div>
+  </section>
+  <section class="panel mono">
+    <div class="row"><span data-register>Signature 4 passed for fold</span><span>16:42</span></div>
+    <div class="row"><span data-register style="--press-registration-delay:var(--dur-1)">Cover stock changed to 270 gsm</span><span>16:58</span></div>
+  </section>
+</main>
+<script src="../spring-lab/spring-lab.js"></script>
+<script>
+const replay = () => {
+  for (const el of document.querySelectorAll('[data-register]')) {
+    const kind = el.getAttribute('data-register');
+    el.removeAttribute('data-register');
+    el.offsetWidth;
+    el.setAttribute('data-register', kind);
+  }
+};
+addEventListener('load', () => { springLab.apply(); replay(); });
+document.getElementById('replay').onclick = replay;
+</script>
+</body></html>

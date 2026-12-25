@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Command palette · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="command-palette.css">
+  <link rel="stylesheet" href="../demo.css">
+</head>
+<body>
+<main>
+  <h1>Every action, three keystrokes away</h1>
+  <p class="lede">Press <code>Ctrl K</code> or <code>⌘ K</code>. Try “rbp” for “Roll back production”, or “logs api”.</p>
+
+  <h2>Deploy console</h2>
+  <div class="panel row">
+    <button class="btn btn--main" id="open">Search commands</button>
+    <span class="meta" id="ran" role="status">Nothing run yet.</span>
+  </div>
+
+  <section data-theme="riso" id="desk" style="margin-top:var(--space-7);padding:var(--space-5);border-radius:var(--radius-m)">
+    <h2 style="margin-top:0">Newsroom desk, in its own riso section</h2>
+    <p class="lede">The palette takes the theme of the element it is mounted in.</p>
+    <button class="btn btn--main" id="open-desk">Find a story action</button>
+  </section>
+</main>
+<script src="command-palette.js"></script>
+<script>
+  const say = (title) => () => { document.getElementById('ran').textContent = `Ran: ${title}`; };
+  const cmd = (group, title, hint, keywords) => ({ group, title, hint, keywords, run: say(title) });
+  const deploy = [
+    cmd('Deploys', 'Roll back production', 'to 4f2a91c', 'revert undo'),
+    cmd('Deploys', 'Promote staging to production', '6 commits'),
+    cmd('Deploys', 'Pause the deploy queue', 'Shift P', 'freeze stop'),
+    cmd('Deploys', 'Rebuild without cache', '~4 min'),
+    cmd('Logs', 'Tail api-gateway logs', 'eu-west-1'),
+    cmd('Logs', 'Tail billing-worker logs', 'eu-west-1'),
+    cmd('Logs', 'Download last hour as NDJSON', '38 MB', 'export'),
+    cmd('Team', 'Page the on-call engineer', 'Mireille', 'alert incident'),
+    cmd('Team', 'Copy incident channel link', '', 'slack chat'),
+    cmd('View', 'Switch to compact rows', '', 'density'),
+  ];
+  const main = commandPalette({ commands: deploy });
+  const desk = commandPalette({
+    parent: document.getElementById('desk'), hotkey: null, placeholder: 'What happens to the story?',
+    commands: [
+      cmd('Publish', 'Schedule for the morning edition', '06:00'),
+      cmd('Publish', 'Publish now', 'web only'),
+      cmd('Publish', 'Add a correction note', '', 'fix error'),
+      cmd('Edit', 'Send to the copy desk', '2 waiting'),
+      cmd('Edit', 'Compare with last published version', '', 'diff'),
+    ],
+  });
+  document.getElementById('open').onclick = main.open;
+  document.getElementById('open-desk').onclick = desk.open;
+</script>
+</body>
+</html>

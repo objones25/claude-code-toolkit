@@ -95,6 +95,9 @@ Copy `digit-roll.js` and `digit-roll.css`.
 ### Knobs
 Attributes: `value`, `locale`, `format` (`Intl.NumberFormat` options as JSON). CSS: `--digit-roll-cell` (1.25em), `--digit-roll-dur` (`--dur-4`), `--digit-roll-ease` (`--ease-spring`), `--digit-roll-stagger`, `--digit-roll-color`. A non-numeric `value` throws.
 
+### Fit
+The number stays on one line and shrinks to the width of its container, so a long value never spills into the next card. It can only do that where the container's width does not depend on the number: a block, a fixed or `minmax(12rem, 1fr)` grid track, a flex item. In a `1fr` track or a table cell the column grows instead; give it `minmax(0, 1fr)` if it must not.
+
 ### Accessibility and motion
 Screen readers get the formatted number as text; the rolling digits are `aria-hidden`. It is not a live region, so add `aria-live` on a wrapper only if changes must be announced. Under reduced motion digits change at once.
 

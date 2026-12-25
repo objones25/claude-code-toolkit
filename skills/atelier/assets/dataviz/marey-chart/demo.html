@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Marey chart · atelier</title>
+  <script src="../../gallery/demo-chrome.js"></script>
+  <link rel="stylesheet" href="../viz-core.css">
+  <link rel="stylesheet" href="../demo.css">
+  <link rel="stylesheet" href="marey-chart.css">
+</head>
+<body>
+<main class="demo">
+<h1>Marey chart</h1>
+<p>A CI queue drawn as a train timetable. Parallel steep lines are a healthy pipeline. Where lines go flat, runs are waiting for something.</p>
+<div class="panel" id="ci"></div>
+<h2>Sample batches in a lab</h2>
+<div class="panel" id="lab" style="max-width: 36rem"></div>
+</main>
+<script src="../viz-core.js"></script>
+<script src="marey-chart.js"></script>
+<script>
+// sample data only, written by hand or from a seeded generator
+const $ = (id) => document.getElementById(id);
+const V = atelierViz;
+const clock = (m) => `${String(9 + Math.floor(m / 60)).padStart(2, '0')}:${String(Math.round(m % 60)).padStart(2, '0')}`;
+let seed = 11; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+const stages = ['checkout', 'build', 'unit tests', 'e2e tests', 'deploy'];
+const took = [1, 5, 4, 9, 2];
+let runnerFree = 0;
+const runs = Array.from({ length: 9 }, (_, n) => {
+  const queued = n * 5 + rnd() * 2;
+  let t = queued;
+  const done = took.map((d, i) => {
+    let start = t + rnd() * 0.6;
+    if (i === 3) { start = Math.max(start, runnerFree); }
+    const end = start + d * (0.8 + rnd() * 0.4) + (n === 2 && i === 3 ? 16 : 0);
+    if (i === 3) runnerFree = end;
+    t = end;
+    return { start, end };
+  });
+  return { name: `#${4180 + n}`, queued, stages: done };
+});
+runs[5].stages = runs[5].stages.slice(0, 3); runs[5].stages[2].status = 'failed';
+const now = 68;
+for (const r of runs) {
+  r.stages = r.stages.filter((s) => s.start < now);
+  const last = r.stages.at(-1);
+  if (last.end > now) last.end = null;
+}
+$('ci').append(V.mareyChart(runs, { stages, stallAfter: 8, now, tick: clock, title: 'Main branch, this morning' }));
+$('lab').append(V.mareyChart([
+  { name: 'Batch A', stages: [{ start: 0, end: 2 }, { start: 2.5, end: 6 }, { start: 6.5, end: 9 }] },
+  { name: 'Batch B', stages: [{ start: 1, end: 3 }, { start: 6, end: 10 }, { start: 10.5, end: 13 }] },
+  { name: 'Batch C', stages: [{ start: 2, end: 4 }, { start: 10, end: 13.5 }, { start: 14, end: 16 }] },
+], { stages: ['extract', 'amplify', 'sequence'], stallAfter: 3, unit: 'h', tick: (h) => `${Math.round(h)} h`, title: 'Sample batches, hours from intake' }));
+</script>
+</body>
+</html>

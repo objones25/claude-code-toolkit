@@ -1,5 +1,6 @@
 .toast-stack {
-  position: fixed; inset: auto var(--toast-stack-inset, var(--space-5)) var(--toast-stack-inset, var(--space-5)) auto;
+  position: fixed;
+  inset: auto var(--toast-stack-inset-inline, var(--toast-stack-inset, var(--space-5))) var(--toast-stack-inset-block, var(--toast-stack-inset, var(--space-5))) auto;
   width: min(var(--toast-stack-width, 23rem), calc(100vw - 2rem));
   margin: 0; padding: 0 8px 8px 0; border: 0; background: transparent; color: var(--ink);
   overflow: visible; font-family: var(--font-body);
