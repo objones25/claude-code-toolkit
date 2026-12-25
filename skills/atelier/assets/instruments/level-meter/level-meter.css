@@ -1,0 +1,25 @@
+.level-meter {
+  position: relative; display: block; min-width: 0; color: var(--ink); background: var(--surface); border: var(--frame); border-radius: var(--radius-m); padding: var(--space-3);
+  font: var(--text-s) var(--font-mono); font-variant-numeric: tabular-nums;
+}
+.level-meter__label { display: block; margin-bottom: var(--space-2); font-family: var(--font-body); color: var(--ink-2); }
+.level-meter__row { display: grid; grid-template-columns: minmax(1.5ch, max-content) minmax(0, 1fr) 10ch; align-items: center; gap: var(--space-2); margin-top: 3px; }
+.level-meter__text { text-align: end; white-space: nowrap; }
+.level-meter__track {
+  --lit: calc(var(--level-meter-at, 0) * 100%);
+  position: relative; height: var(--level-meter-height, 1rem); background: var(--surface-2); overflow: hidden;
+}
+/* the lit part is the same scale, clipped: ink, then dashes of warn, then solid bad */
+.level-meter__zones {
+  position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--lit)) 0 0);
+  background:
+    linear-gradient(to right, transparent calc(var(--level-meter-bad-at) * 100%), var(--bad) 0),
+    linear-gradient(to right, transparent calc(var(--level-meter-warn-at) * 100%), var(--surface-2) 0) no-repeat,
+    var(--level-meter-fill, var(--ink));
+}
+.level-meter__zones::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(to right, transparent 0 4px, var(--surface) 4px 6px); }
+.level-meter__zones::before {
+  content: ""; position: absolute; inset-block: 25%; left: calc(var(--level-meter-warn-at) * 100%); right: calc(100% - var(--level-meter-bad-at) * 100%); background: var(--warn);
+}
+.level-meter__peak { position: absolute; inset-block: 0; width: 3px; left: calc(var(--level-meter-peak-at, 0) * (100% - 3px)); background: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .level-meter__zones { transition: none; } /* the script shows the plain reading */ }

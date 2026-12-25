@@ -1,0 +1,14 @@
+.multiples { container-type: inline-size; }
+.multiples__scale { margin: 0 0 var(--space-3); }
+.multiples__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--multiples-panel, 11rem)), 1fr)); gap: var(--space-2); }
+.multiples__panel { border: var(--frame); border-radius: var(--radius-s); background: var(--viz-surface, var(--surface)); padding: var(--space-2); min-width: 0; }
+.multiples__head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); }
+.multiples .multiples__name { margin: 0; font: var(--weight-strong) var(--text-xs) var(--font-mono); letter-spacing: 0; overflow-wrap: anywhere; }
+.multiples__panel .viz__plot { cursor: crosshair; }
+.multiples__zero { stroke: var(--line); stroke-width: 1px; }
+.multiples__line, .multiples__mean { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.multiples__line { stroke: var(--multiples-stroke, var(--viz-1)); stroke-width: 2px; }
+.multiples__mean { stroke: var(--multiples-ghost, var(--ink-3)); stroke-width: 1px; stroke-dasharray: 3 3; }
+.multiples__end { fill: var(--multiples-stroke, var(--viz-1)); stroke: var(--viz-surface, var(--surface)); stroke-width: 2px; }
+/* phones fit two panels */
+@container (max-width: 26rem) { .multiples__grid { grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); } }

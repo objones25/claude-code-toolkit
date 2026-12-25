@@ -1,0 +1,17 @@
+/* Highlight pseudo-elements only paint color and decoration, which is all a wake needs.
+   The underline is the non-color cue and fades with the fill. prefers-reduced-motion: the js holds level 0. */
+.change-wake ::highlight(change-wake-0), .change-wake::highlight(change-wake-0) {
+  background-color: var(--change-wake-fill, var(--accent-soft));
+  text-decoration: underline 2px var(--change-wake-line, var(--accent));
+}
+.change-wake ::highlight(change-wake-1), .change-wake::highlight(change-wake-1) {
+  background-color: color-mix(in oklch, var(--change-wake-fill, var(--accent-soft)) 70%, transparent);
+  text-decoration: underline 2px var(--change-wake-line, var(--accent));
+}
+.change-wake ::highlight(change-wake-2), .change-wake::highlight(change-wake-2) {
+  background-color: color-mix(in oklch, var(--change-wake-fill, var(--accent-soft)) 40%, transparent);
+  text-decoration: underline 1px color-mix(in oklch, var(--change-wake-line, var(--accent)) 60%, transparent);
+}
+.change-wake ::highlight(change-wake-3), .change-wake::highlight(change-wake-3) {
+  text-decoration: underline 1px color-mix(in oklch, var(--change-wake-line, var(--accent)) 30%, transparent);
+}

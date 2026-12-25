@@ -1,0 +1,7 @@
+/* stop the default cross-fade so the circle has a hard edge; only while themeWipe() runs.
+   prefers-reduced-motion: the js never starts a transition. */
+:root[data-theme-wipe]::view-transition-old(root),
+:root[data-theme-wipe]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}

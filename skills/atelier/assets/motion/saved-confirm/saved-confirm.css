@@ -1,0 +1,21 @@
+.saved-confirm {
+  position: absolute; z-index: 2; pointer-events: none;
+  display: inline-flex; align-items: center; gap: var(--space-1);
+  padding: 0 var(--space-2); height: 1.5rem;
+  font: var(--weight-strong) var(--text-xs)/1 var(--font-mono); white-space: nowrap;
+  color: var(--saved-confirm-ink, var(--ink));
+  background: var(--saved-confirm-bg, var(--surface));
+  border: var(--border-w) solid var(--saved-confirm-color, var(--good));
+  border-radius: var(--radius-s);
+}
+td > .saved-confirm, th > .saved-confirm { position: static; margin-left: var(--space-2); vertical-align: middle; }
+.saved-confirm svg { display: block; width: 0.9rem; height: 0.9rem; fill: none; stroke: var(--saved-confirm-color, var(--good)); stroke-width: 2.5; }
+.saved-confirm__source { outline: var(--border-w) solid var(--saved-confirm-color, var(--good)); outline-offset: 1px; }
+.saved-confirm__live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .saved-confirm { animation: saved-confirm-settle var(--dur-2) var(--ease-spring) backwards; }
+  .saved-confirm path { stroke-dasharray: 1; animation: saved-confirm-draw var(--dur-2) var(--ease-out) var(--dur-1) backwards; }
+}
+@keyframes saved-confirm-settle { from { opacity: 0; scale: 1.2; } }
+@keyframes saved-confirm-draw { from { stroke-dashoffset: 1; } }

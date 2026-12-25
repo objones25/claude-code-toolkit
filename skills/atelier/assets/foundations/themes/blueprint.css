@@ -1,0 +1,19 @@
+/* blueprint: white linework on drafting blue, a yellow pencil for marks.
+   https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap */
+[data-theme="blueprint"] {
+  color-scheme: dark;
+  --bg: oklch(33% 0.10 258); --surface: oklch(36.5% 0.10 258); --surface-2: oklch(41% 0.10 256);
+  --ink: oklch(97% 0.012 240); --ink-2: oklch(88% 0.03 240); --ink-3: oklch(80% 0.045 245);
+  --line: oklch(52% 0.09 252); --line-strong: oklch(72% 0.07 245);
+  --accent: oklch(88% 0.16 98); --accent-ink: oklch(28% 0.09 258); --accent-soft: oklch(45% 0.08 200); --focus: oklch(88% 0.16 98);
+  --good: oklch(85% 0.14 160); --warn: oklch(88% 0.16 98); --bad: oklch(78% 0.15 30);
+  --viz-1: oklch(69% 0.14 98); --viz-2: oklch(69% 0.11 240); --viz-3: oklch(69% 0.14 165); --viz-4: oklch(69% 0.17 35); --viz-5: oklch(69% 0.18 300); --viz-6: oklch(66% 0.2 345);
+  --viz-seq-lo: oklch(42% 0.09 255); --viz-seq-hi: oklch(97% 0.03 200);
+  --font-body: "Space Grotesk", system-ui, sans-serif; --font-display: "Space Grotesk", system-ui, sans-serif; --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --weight-display: 500; --tracking-display: -0.01em;
+  --radius-s: 0px; --radius-m: 0px; --radius-l: 0px;
+  --shadow-1: 0 0 0 1px oklch(60% 0.08 250); --shadow-2: 0 0 0 1px oklch(75% 0.06 245);
+  --grain-opacity: 0.04;
+  --frame: 1px solid var(--line-strong); --heading-rule: 1px solid var(--line-strong); --heading-rule-gap: var(--space-2);
+  --backdrop: linear-gradient(color-mix(in oklch, var(--ink) 10%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in oklch, var(--ink) 10%, transparent) 1px, transparent 1px), linear-gradient(color-mix(in oklch, var(--ink) 5%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in oklch, var(--ink) 5%, transparent) 1px, transparent 1px); --backdrop-size: 96px 96px, 96px 96px, 24px 24px, 24px 24px;
+}

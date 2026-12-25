@@ -1,0 +1,54 @@
+/* long-read: an editorial report. A text measure, sidenotes in the margin, figures that break out, footnotes.
+   Children of .long-read__body default to the measure; __note goes in the margin, __wide and __full break out. */
+.long-read {
+  --long-read-measure: 34rem;
+  --long-read-note: 15rem;
+  --long-read-gap: var(--space-6);
+  container: long-read / inline-size;
+  background-color: var(--bg); background-image: var(--backdrop); background-size: var(--backdrop-size); color: var(--ink);
+  font: var(--weight-body) var(--text-m)/var(--leading) var(--font-body);
+  padding-block: var(--space-7) var(--space-8);
+}
+:where(.long-read, .long-read *) { box-sizing: border-box; }
+:where(.long-read h1, .long-read h2) { font-family: var(--font-display); font-weight: var(--weight-display); line-height: var(--leading-tight); letter-spacing: var(--tracking-display); text-wrap: balance; }
+:where(.long-read p) { margin: 0; text-wrap: pretty; }
+.long-read__head, .long-read__body, .long-read__foot {
+  display: grid; row-gap: var(--space-4); column-gap: 0;
+  grid-template-columns:
+    [full-start] minmax(var(--space-4), 1fr)
+    [text-start] minmax(0, var(--long-read-measure))
+    [text-end] minmax(var(--space-4), 1fr) [full-end];
+}
+.long-read__head > *, .long-read__body > *, .long-read__foot > * { grid-column: text; min-width: 0; }
+.long-read__head h1 { margin: 0; font-size: var(--text-3xl); }
+.long-read__standfirst { font-size: var(--text-l); color: var(--ink-2); }
+.long-read__byline { font: var(--text-s) var(--font-mono); color: var(--ink-3); border-block: var(--border-w) solid var(--line-strong); padding-block: var(--space-2); }
+.long-read__head { margin-bottom: var(--space-7); }
+.long-read__body h2 { margin: var(--space-5) 0 0; font-size: var(--text-xl); }
+.long-read__note { font-size: var(--text-s); line-height: 1.4; color: var(--ink-2); border-left: 3px solid var(--line-strong); padding-left: var(--space-3); margin: 0; align-self: start; }
+.long-read__body > figure { margin: var(--space-4) 0; }
+.long-read__body figcaption { font-size: var(--text-s); color: var(--ink-3); margin-top: var(--space-2); }
+.long-read__body > .long-read__wide, .long-read__body > .long-read__full { grid-column: full; padding-inline: var(--space-4); }
+.long-read__body > .long-read__full { background: var(--surface-2); padding-block: var(--space-6); border-block: var(--border-w) solid var(--line); }
+.long-read__foot ol { margin: var(--space-6) 0 0; padding: var(--space-4) 0 0 var(--space-5); border-top: var(--border-w) solid var(--line-strong); font-size: var(--text-s); color: var(--ink-2); }
+.long-read__foot li:target, .long-read__note:target { background: var(--accent-soft); color: var(--ink); }
+.long-read sup a { text-decoration: none; font-family: var(--font-mono); padding: 0 var(--space-1); }
+.long-read a { color: var(--accent); text-underline-offset: 0.18em; }
+.long-read a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* room for a margin: a fourth column to the right of the measure */
+@container long-read (min-width: 58rem) {
+  .long-read__head, .long-read__body, .long-read__foot {
+    grid-template-columns:
+      [full-start] minmax(var(--space-4), 1fr)
+      [wide-start text-start] minmax(0, var(--long-read-measure))
+      [text-end] var(--long-read-gap)
+      [note-start] var(--long-read-note)
+      [note-end wide-end] minmax(var(--space-4), 1fr) [full-end];
+  }
+  .long-read__head > h1 { grid-column: wide; }
+  .long-read__body > .long-read__note { grid-column: note; border-left: 0; border-top: var(--border-w) solid var(--line-strong); padding: var(--space-2) 0 0; }
+  .long-read__body > .long-read__wide { grid-column: wide; padding-inline: 0; }
+  .long-read__body > .long-read__full { padding-inline: max(var(--space-4), (100cqi - var(--long-read-measure) - var(--long-read-gap) - var(--long-read-note)) / 2); }
+}
+@media print { .long-read { padding: 0; } }

@@ -18,7 +18,8 @@
       {
         "matcher": "Edit|Write",
         "hooks": [
-          {"type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/ruff_on_edit.py"], "timeout": 60}
+          {"type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/ruff_on_edit.py"], "timeout": 60},
+          {"type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/theme_contrast.py"], "timeout": 30}
         ]
       }
     ],

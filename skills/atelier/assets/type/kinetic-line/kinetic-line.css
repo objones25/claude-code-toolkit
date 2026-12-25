@@ -1,0 +1,22 @@
+/* kinetic-line: words take ink one by one as the line scrolls up the screen. */
+.kinetic-line { font-family: var(--font-display); font-weight: var(--weight-display); font-size: var(--kinetic-line-size, var(--text-2xl)); line-height: var(--leading-tight); letter-spacing: var(--tracking-display); color: var(--ink); text-wrap: balance; }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .kinetic-line[data-kinetic-ready] { view-timeline: --kinetic-line block; }
+    .kinetic-line__word {
+      animation: kinetic-line-ink linear both;
+      animation-timeline: --kinetic-line;
+      /* --i is the word index, --n the count: the words share one stretch of the scroll range */
+      animation-range: cover calc(8% + var(--i) / var(--n) * 32%) cover calc(16% + var(--i) / var(--n) * 32%);
+    }
+    /* brutalist declares no motion at all */
+    [data-theme="brutalist"] .kinetic-line__word { animation: none; }
+  }
+}
+@keyframes kinetic-line-ink {
+  from { color: var(--kinetic-line-faint, var(--line-strong)); }
+  to { color: var(--ink); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kinetic-line__word { animation: none; }
+}

@@ -1,0 +1,43 @@
+/* ops-grid: a dashboard with a fixed reading order: KPI row, hero instrument, main chart, side log.
+   Regions: __head __kpis __hero __chart __log. data-density="compact" | "roomy" on the root. */
+.ops-grid {
+  --ops-grid-gap: var(--space-4);
+  --ops-grid-pad: var(--space-4);
+  --ops-grid-hero: 18rem;
+  --ops-grid-log: 23rem;
+  --ops-grid-kpi-min: 14rem;
+  container: ops-grid / inline-size;
+  min-height: 100dvh;
+  background-color: var(--bg); background-image: var(--backdrop); background-size: var(--backdrop-size); color: var(--ink);
+  font: var(--weight-body) var(--text-m)/var(--leading) var(--font-body);
+}
+.ops-grid[data-density="compact"] { --ops-grid-gap: var(--space-2); --ops-grid-pad: var(--space-2); --ops-grid-kpi-min: 11rem; }
+.ops-grid[data-density="roomy"] { --ops-grid-gap: var(--space-5); --ops-grid-pad: var(--space-5); }
+/* pieces declare their knobs on themselves, so set them on the piece */
+.ops-grid[data-density="compact"] .kpi { --kpi-value-size: var(--text-xl); }
+.ops-grid[data-density="compact"] .log-tail { --log-tail-height: 16rem; }
+.ops-grid[data-density="roomy"] .kpi { --kpi-value-size: var(--text-3xl); }
+:where(.ops-grid, .ops-grid *) { box-sizing: border-box; }
+:where(.ops-grid h1, .ops-grid h2) { margin: 0; font-family: var(--font-display); font-weight: var(--weight-display); line-height: var(--leading-tight); letter-spacing: var(--tracking-display); }
+:where(.ops-grid h2) { font-size: var(--text-s); font-weight: var(--weight-strong); margin-bottom: var(--space-3); }
+.ops-grid__areas {
+  display: grid; gap: var(--ops-grid-gap); padding: var(--ops-grid-gap);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "head" "kpis" "hero" "chart" "log";
+}
+.ops-grid__head { grid-area: head; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: var(--space-3); }
+.ops-grid__kpis { grid-area: kpis; display: grid; gap: var(--ops-grid-gap); grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--ops-grid-kpi-min)), 1fr)); }
+.ops-grid__kpis > *, .ops-grid__hero, .ops-grid__chart {
+  min-width: 0; padding: var(--ops-grid-pad);
+  background: var(--surface); border: var(--frame); border-radius: var(--radius-m); box-shadow: var(--shadow-1);
+}
+.ops-grid__hero { grid-area: hero; display: grid; align-content: center; justify-items: center; gap: var(--space-3); border-color: var(--line-strong); }
+.ops-grid__chart { grid-area: chart; }
+.ops-grid__log { grid-area: log; min-width: 0; }
+
+@container ops-grid (min-width: 44rem) {
+  .ops-grid__areas { grid-template-columns: var(--ops-grid-hero) minmax(0, 1fr); grid-template-areas: "head head" "kpis kpis" "hero log" "chart chart"; }
+}
+@container ops-grid (min-width: 76rem) {
+  .ops-grid__areas { grid-template-columns: var(--ops-grid-hero) minmax(0, 1fr) var(--ops-grid-log); grid-template-areas: "head head head" "kpis kpis kpis" "hero chart log"; }
+}

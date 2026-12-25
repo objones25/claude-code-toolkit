@@ -1,0 +1,29 @@
+/* engraving-hatch: ruled-line fills that tell series apart without color, and an engraved card shadow. */
+.engraving-hatch {
+  --_ink: var(--engraving-hatch-ink, var(--ink));
+  --_gap: var(--engraving-hatch-gap, 6px);
+  --_w: var(--engraving-hatch-weight, 1.25px);
+  --_a: repeating-linear-gradient(45deg, var(--_ink) 0 var(--_w), transparent var(--_w) var(--_gap));
+  --_b: repeating-linear-gradient(-45deg, var(--_ink) 0 var(--_w), transparent var(--_w) var(--_gap));
+  box-shadow: inset 0 0 0 var(--border-w) var(--_ink);
+}
+/* six patterns, ordered by how different they look next to each other */
+.engraving-hatch--1 { background-image: var(--_a); }
+.engraving-hatch--2 { background-image: repeating-linear-gradient(0deg, var(--_ink) 0 var(--_w), transparent var(--_w) var(--_gap)); }
+.engraving-hatch--3 { background-image: var(--_a), var(--_b); }
+.engraving-hatch--4 { background-image: repeating-linear-gradient(90deg, var(--_ink) 0 calc(var(--_w) * 2.4), transparent calc(var(--_w) * 2.4) var(--_gap)); }
+.engraving-hatch--5 { background-image: var(--_b); }
+.engraving-hatch--6 { background-color: var(--_ink); }
+
+/* shadow drawn with strokes instead of blur; put it on a card with an opaque background */
+.engraving-hatch-shadow { position: relative; }
+.engraving-hatch-shadow::before {
+  --_d: var(--engraving-hatch-depth, 10px);
+  content: "";
+  position: absolute;
+  inset: var(--_d) calc(-1 * var(--_d)) calc(-1 * var(--_d)) var(--_d);
+  pointer-events: none;
+  background: repeating-linear-gradient(-45deg, var(--engraving-hatch-ink, var(--ink)) 0 1px, transparent 1px 4px);
+  clip-path: polygon(100% 0, 100% 100%, 0 100%, 0 calc(100% - var(--_d)), calc(100% - var(--_d)) calc(100% - var(--_d)), calc(100% - var(--_d)) 0);
+}
+@media (forced-colors: active) { .engraving-hatch { forced-color-adjust: none; --_ink: CanvasText; } }

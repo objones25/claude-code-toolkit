@@ -1,0 +1,19 @@
+/* almanac: a 1970s corporate annual report. Cream stock, brown ink, orange, mustard and teal supergraphic bands, heavy grotesk numerals.
+   https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400..900&family=IBM+Plex+Mono:wght@400;500&display=swap */
+[data-theme="almanac"] {
+  color-scheme: light;
+  --bg: oklch(93% 0.035 85); --surface: oklch(96.5% 0.025 85); --surface-2: oklch(89% 0.045 80);
+  --ink: oklch(30% 0.05 45); --ink-2: oklch(37% 0.05 45); --ink-3: oklch(44% 0.05 45);
+  --line: oklch(82% 0.04 75); --line-strong: oklch(53% 0.06 50);
+  --accent: oklch(53% 0.16 42); --accent-ink: oklch(98% 0.01 85); --accent-soft: oklch(88% 0.06 60); --focus: oklch(53% 0.16 42);
+  --good: oklch(47% 0.08 190); --warn: oklch(55% 0.12 78); --bad: oklch(49% 0.17 30);
+  --viz-1: oklch(53% 0.16 42); --viz-2: oklch(50% 0.11 160); --viz-3: oklch(61% 0.12 95); --viz-4: oklch(44% 0.11 350); --viz-5: oklch(48% 0.11 245); --viz-6: oklch(62% 0.11 350);
+  --viz-seq-lo: oklch(88% 0.05 80); --viz-seq-hi: oklch(45% 0.15 40);
+  --font-body: "Libre Franklin", "Helvetica Neue", sans-serif; --font-display: "Libre Franklin", "Helvetica Neue", sans-serif; --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --weight-display: 800; --tracking-display: -0.03em; --leading-tight: 1.0;
+  --radius-s: 4px; --radius-m: 10px; --radius-l: 22px;
+  --shadow-1: none; --shadow-2: 0 0 0 3px oklch(53% 0.16 42);
+  --grain-opacity: 0.07;
+  --frame: 0 solid transparent; --heading-rule: 0.6rem solid var(--accent); --heading-rule-gap: var(--space-3);
+  --backdrop: none; --backdrop-size: auto;
+}

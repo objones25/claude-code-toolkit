@@ -1,0 +1,6 @@
+/* the travelling bars; only exist during a handoff. prefers-reduced-motion: the js creates none. */
+.load-handoff__bar {
+  position: absolute; left: 0; top: 0; pointer-events: none;
+  background: var(--load-handoff-bar, var(--line));
+  border-radius: var(--radius-s);
+}

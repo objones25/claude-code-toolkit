@@ -1,0 +1,44 @@
+/* wall-board: one screen for a TV across the room. No scroll in landscape; stacks and scrolls on narrow or portrait screens.
+   Regions: __head __main __side __strip. Sizes are viewport units, and the text tokens are raised inside the board
+   so the pieces placed in it grow too. */
+.wall-board {
+  --wall-board-gap: 2.2vmin;
+  --wall-board-side: 30%;
+  --text-xs: 2.1vmin;
+  --text-s: 2.5vmin;
+  --text-m: 3vmin;
+  --text-l: 3.6vmin;
+  display: grid; gap: var(--wall-board-gap); padding: var(--wall-board-gap);
+  height: 100dvh; overflow: hidden;
+  grid-template-columns: minmax(0, 1fr) var(--wall-board-side);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "head head" "main side" "strip side";
+  background-color: var(--bg); background-image: var(--backdrop); background-size: var(--backdrop-size); color: var(--ink);
+  font: var(--weight-body) var(--text-m)/var(--leading) var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+/* pieces declare their size knobs on themselves, so set them on the piece, not the board */
+.wall-board .split-flap { --split-flap-size: min(3.4vmin, 1.9vw); }
+.wall-board .digit-readout { --digit-readout-size: min(13vmin, 5.4vw); }
+:where(.wall-board, .wall-board *) { box-sizing: border-box; }
+:where(.wall-board h1, .wall-board h2) { margin: 0; font-family: var(--font-display); font-weight: var(--weight-display); line-height: var(--leading-tight); letter-spacing: var(--tracking-display); }
+:where(.wall-board h1) { font-size: 5vmin; }
+:where(.wall-board h2) { font-size: var(--text-m); margin-bottom: 1.2vmin; }
+.wall-board__head { grid-area: head; display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: var(--wall-board-gap); border-bottom: 0.4vmin solid var(--line-strong); padding-bottom: 1vmin; }
+.wall-board__clock { font: var(--weight-strong) 5vmin var(--font-mono); }
+.wall-board__main, .wall-board__side, .wall-board__strip { min-width: 0; min-height: 0; overflow: hidden; }
+.wall-board__main { grid-area: main; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; }
+.wall-board__side { grid-area: side; display: grid; grid-template-columns: minmax(0, 1fr); align-content: space-evenly; gap: var(--wall-board-gap); background: var(--surface); border: var(--frame); border-radius: var(--radius-m); padding: var(--wall-board-gap); }
+.wall-board__strip { grid-area: strip; background: var(--surface); border: var(--frame); border-radius: var(--radius-m); padding: var(--wall-board-gap); }
+
+@media (max-width: 60rem), (orientation: portrait) {
+  .wall-board {
+    --text-xs: 0.78rem; --text-s: 0.9rem; --text-m: 1.05rem; --text-l: 1.3rem;
+    height: auto; min-height: 100dvh; overflow: visible;
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: none;
+    grid-template-areas: "head" "main" "side" "strip";
+  }
+  .wall-board .split-flap { --split-flap-size: clamp(0.6rem, 2.3vw, 1.4rem); }
+  .wall-board .digit-readout { --digit-readout-size: 3.5rem; }
+  .wall-board h1, .wall-board__clock { font-size: var(--text-l); }
+}

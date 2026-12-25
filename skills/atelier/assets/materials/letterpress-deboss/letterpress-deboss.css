@@ -1,0 +1,43 @@
+/* letterpress-deboss: type, wells and keys pressed into the stock. Light comes from above. */
+.letterpress-deboss, .letterpress-deboss-well, .letterpress-deboss-key {
+  --_stock: var(--letterpress-deboss-stock, var(--bg));
+  --_lit: oklch(from var(--_stock) calc(l + 0.22) c h);
+  --_shade: oklch(from var(--_stock) calc(l * 0.62) c h);
+}
+
+/* headings, 1.5rem and up: dark wall at the top of each letter, lit lip at the bottom */
+.letterpress-deboss {
+  color: var(--letterpress-deboss-ink, var(--ink));
+  text-shadow:
+    0 calc(-1 * var(--letterpress-deboss-depth, 0.022em)) 0 var(--_shade),
+    0 var(--letterpress-deboss-depth, 0.022em) 0 var(--_lit);
+}
+/* no ink, only the impression. Low contrast by design: decoration only, never information */
+.letterpress-deboss--blind { color: var(--_stock); --letterpress-deboss-depth: 0.035em; }
+
+.letterpress-deboss-well {
+  background: var(--_stock);
+  border-radius: var(--radius-m);
+  box-shadow:
+    inset 0 2px 3px color-mix(in oklch, var(--_shade) 70%, transparent),
+    inset 0 0 0 var(--border-w) color-mix(in oklch, var(--_shade) 45%, transparent),
+    0 1px 0 var(--_lit);
+}
+
+.letterpress-deboss-key {
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-w) solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: var(--_stock);
+  color: var(--ink);
+  box-shadow: inset 0 1px 0 var(--_lit), 0 3px 0 var(--_shade);
+  cursor: pointer;
+  transition: translate var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
+}
+.letterpress-deboss-key:active, .letterpress-deboss-key[aria-pressed="true"] {
+  translate: 0 3px;
+  box-shadow: inset 0 2px 3px var(--_shade), 0 0 0 var(--_shade);
+}
+.letterpress-deboss-key:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .letterpress-deboss-key { transition: none; } }
+@media (forced-colors: active) { .letterpress-deboss { text-shadow: none; color: CanvasText; } }
