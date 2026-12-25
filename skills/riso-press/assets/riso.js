@@ -3,13 +3,13 @@
 //    58  colour spaces and deltaE
 //    94  option checks and ink model
 //   132  separation solver and lookup table
-//   315  plates and error report
-//   366  ink suggestion
-//   506  seeded noise
-//   594  screens
-//   660  press faults and printPixels
-//   815  loading images and printRiso
-//   870  worker queue and printRisoAsync
+//   319  plates and error report
+//   370  ink suggestion
+//   510  seeded noise
+//   598  screens
+//   664  press faults and printPixels
+//   824  loading images and printRiso
+//   879  worker queue and printRisoAsync
 // riso press: simulate a risograph print of any image. No dependencies, no build step.
 // printRiso() needs a DOM; everything it is built on (printPixels, separate, predict) is pure.
 
@@ -312,8 +312,11 @@ export function buildSeparation(options) {
   };
 }
 
-/** Coverage plate per ink (Float32Array, width*height), transparency composited on white. */
-function plates({ data, width, height }, options) {
+/**
+ * Coverage plate per ink (Float32Array, width*height), transparency composited on white.
+ * Only rows `from` up to `to` are separated; the rest stay blank.
+ */
+function plates({ data, width, height }, options, from, to) {
   const lut = buildSeparation(options);
   const out = lut.options.inks.map(() => new Float32Array(width * height));
   const row = (y) => {
@@ -323,9 +326,10 @@ function plates({ data, width, height }, options) {
       lut.lookupInto(out, p, data[i] * alpha + white, data[i + 1] * alpha + white, data[i + 2] * alpha + white);
     }
   };
-  for (let y = 0; y < height; y++) row(y);
+  for (let y = from; y < to; y++) row(y);
   // as a prepress operator would: drop stray flecks, close up near-solids
-  for (const plate of out) {
+  for (const whole of out) {
+    const plate = whole.subarray(from * width, to * width);
     for (let p = 0; p < plate.length; p++) {
       if (plate[p] < 0.06) plate[p] = Math.max(0, plate[p] * 2 - 0.06);
       else if (plate[p] > 0.94) plate[p] = Math.min(1, plate[p] * 2 - 0.94);
@@ -708,7 +712,12 @@ export function printPixels(image, options = {}, [part, parts] = [0, 1]) {
   const W = width + 2 * margin, H = height + 2 * margin;
   const top = Math.floor(H * part / parts), bottom = Math.floor(H * (part + 1) / parts);
   const data = new Uint8ClampedArray(W * (bottom - top) * 4);
-  const coverage = plates(image, { inks: s.inks, paper: s.paper, opacity: s.opacity, toneMap: s.toneMap });
+  // A band reads plate rows beyond its own: as far as a drum can be shifted and skewed, and as far
+  // as the edge-starving blur looks (three quarter-size cells either way).
+  const drift = s.misregistration_px + s.misregistration_deg * Math.PI / 180 * W / 2;
+  const reach = Math.ceil(Math.max(drift, 4 * 4)) + 4;
+  const rows = (y) => Math.max(0, Math.min(height, y - margin));
+  const coverage = plates(image, { inks: s.inks, paper: s.paper, opacity: s.opacity, toneMap: s.toneMap }, rows(top - reach), rows(bottom + reach));
   const rand = random(s.seed);
   const blue = s.screen === 'grain' ? blueTile(random(s.seed + 1)) : null;
 

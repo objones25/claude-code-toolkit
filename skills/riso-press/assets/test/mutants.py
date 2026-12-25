@@ -25,6 +25,7 @@ MUTANTS = {
     'no dot gain': ('riso.js', 'if (!master) a += s.dotGain * 4 * a * (1 - a);', '', NODE),
     'no pinholes': ('riso.js', 'if (miss > 0.86) density -= s.speckle * (miss - 0.86) * 5;', '', NODE),
     'no paper tooth': ('riso.js', 'const shade = 1 + s.texture * grain * 2;', 'const shade = 1;', NODE),
+    'bands separate too few rows at the seam': ('riso.js', 'const reach = Math.ceil(Math.max(drift, 4 * 4)) + 4;', 'const reach = Math.ceil(drift) + 4;', NODE),
     'suggested inks print dark first': ('riso.js', 'lightness(b) - lightness(a)', 'lightness(a) - lightness(b)', NODE),
     'ink choice ignores hue loss': ('riso.js', 'const HUE_WEIGHT = 0.15;', 'const HUE_WEIGHT = 0;', browser('suggested pair for citrus')),
     'a bad job wedges the worker queue': ('riso.js', '    running.reject(error);\n    running = null;\n    pump();', '    throw error;', browser('cannot receive')),

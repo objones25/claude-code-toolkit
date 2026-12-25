@@ -48,7 +48,7 @@ The two portraits are not shipped.
 | 3 inks, dots | 311 to 376 ms | 306 to 335 ms |
 | 4 inks, dots | 348 to 394 ms | 347 to 405 ms |
 
-`printRisoAsync` with a fresh worker, 4-ink first render: 276 to 393 ms over the timing runs; one full-suite run during a burst of other browser work gave 558 to 599 ms. It needs two free cores. `suggestInks` on the citrus sample: about 370 ms for 4 inks in the same conditions.
+`printRisoAsync` with a fresh worker, 4-ink first render, after each half of the sheet was given only its own rows to separate: 242 to 251 ms in four runs at load 6 to 12, 306 to 436 ms in one run at load 6, and 318 to 624 ms in one run during a burst of other browser work, which failed the test. It needs two free cores. `suggestInks` on the citrus sample: about 370 ms for 4 inks in the same conditions.
 
 ## Measured colour error
 
