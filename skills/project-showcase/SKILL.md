@@ -20,7 +20,7 @@ Each project is shown by one picture of it working, drawn from what it actually 
 
 - **One scrolling page, no project pages.** A section per project: text column (heading, two or three plain sentences, links) beside the picture. Old project addresses redirect to the section's `#id`.
 - **The picture is the mechanism, from recorded data.** Examples that worked:
-  - an RL agent: every frozen evaluation episode drawn as a line across the game map at once, a red tally as each reaches the milestone;
+  - an RL agent: every frozen evaluation episode as a dot crossing the game's map, turning red as it reaches the milestone, beside footage of one of them (the runs-on-a-map skill). An earlier version drew each episode as a line and read as a tangle;
   - training two runs of a model: a real batch from each run, padded versus packed, filling in row by row;
   - a query rewriter: for one query, where the relevant document ranks under each version of the query, sliding along a log axis;
   - a daily recommender: the live list itself, as a feed;
@@ -34,6 +34,7 @@ Each project is shown by one picture of it working, drawn from what it actually 
 ## How to run it
 
 1. Read each project's repo and find what it recorded: logs, evaluation outputs, traces, a demo's own data files. Write a script that extracts only what each picture needs into small JSON files, and rerun it when results change. Nothing is simulated.
-2. Build a mock first, as one HTML page or artifact with the real data, and show it before touching the site. Iterate on the mock until approved; then port it.
-3. When the user says "keep it simple", cut the extra encoding (confidence shading, extra model columns, extra callouts) rather than explaining it.
-4. Check every number in the copy against the extracted data before showing it.
+2. If the page already exists, open it in a browser before proposing a change. A proposal made from the code alone was rejected as making no sense.
+3. Build a mock first, as one HTML page or artifact with the real data, and show it before touching the site. Iterate on the mock until approved; then port it.
+4. When the user says "keep it simple", cut the extra encoding (confidence shading, extra model columns, extra callouts) rather than explaining it.
+5. Check every number in the copy against the extracted data before showing it.
