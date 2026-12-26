@@ -10,8 +10,9 @@ The drafts the user rejected were mostly accurate. They failed because they list
 ## 1. Get the facts and the reason
 
 - **Facts come from the source**: the repo, run notes, syllabus, paper or commit history. A course title is not enough to say what a course taught; ask for the syllabus or lecture list.
-- **Reasons come from the user.** A repo shows what happened, not why they built it or why they want a job. An invented motive was rejected as "slop and isn't really true". If they haven't said why, ask one short question before drafting, then keep their words, tidied but not upgraded.
+- **Reasons come from the user.** A repo shows what happened, not why they built it or why they want a job. An invented motive was rejected as "slop and isn't really true". Look first in what they have already written: earlier letters, application answers, saved notes and this chat. A site went live without reasons that were sitting in the user's own cover letters. If it isn't there, ask one short question before drafting, then keep their words, tidied but not upgraded.
 - **Ask what a loose word meant before proving it.** "It cost less" was backed up with GPU hours and percentages. The user meant that the first attempt was full of bugs and restarts and the second went smoothly, and wanted no costs shown.
+- **Claim the part they played.** Designed, coded, found and fixed are different claims, and commits don't settle which is true. Ask. A design worked out together is "co-designed", and a bug they reported is not one they fixed.
 - **Check what may be used.** Leave out unfinished work, and work their site or GitHub marks as archived. Ask before naming a client or describing unpublished work with coauthors, unless they have already said it's fine.
 
 ## 2. Use the shape that fits
@@ -21,6 +22,7 @@ The drafts the user rejected were mostly accurate. They failed because they list
 | A course | What it teaches, in a sentence or two. Then the final project and what it found, in one. Label it by subject, not by course code or a vague catalog title. |
 | A personal project | What they wanted or what annoyed them, then what they built and what it does for them now. |
 | A project they did again | Why they built the first one and how it went. What they had learned by the time they looked back at it. How the second went. |
+| Themselves (About, bio) | What they are always doing and why, shown by something they built and use now. Then what they want to do next, with one story that shows it. Study and past titles come last. |
 | A job | The problem someone had, what the user built or did about it, and who used it. Leave out duties everyone in that role has. |
 | Their part of a team project | "I" for their parts, "my team" for the rest, stated flatly. If the sources don't show which parts were theirs, ask. |
 | A skill list | Only tools the listed work used and the user would welcome questions on, grouped by the kind of work. |
@@ -37,6 +39,8 @@ For the project done again, listing hours, sizes and scores failed. The version 
 - Rejected, shortened: "I built the first version after watching [a course]. It worked but I felt like I could do much better. Months later I built the second in a couple of days. It took 29 GPU hours instead of 37."
 - Accepted: "I built my first model after watching [a course] to test my understanding of the material. I got it working after a lot of bugs and restarted runs. After a quarter of grad school and months of experimenting, I looked back at my first model and knew I could do much better. The second one was a smooth, simple process that turned out well on basically the first try."
 
+Give the context before the reason. A reader who doesn't know what the project was can't follow why it mattered ("None of what you said makes sense without knowing the context first"). One sentence on what it was is enough; a step-by-step recap was rejected as well.
+
 For one story, first finish the sentence "I'm telling them this because ___". The blank has to answer the question they asked. If two sentences of the story can swap places, it is still a list.
 
 ## 3. Cut these
@@ -47,6 +51,7 @@ For one story, first finish the sentence "I'm telling them this because ___". Th
 - A judgement with no subject. "I felt like I could do much better", right after a link to a course, read as doing better than the professor. Put what is being judged, and why, in the same sentence.
 - What the project cost, unless they ask for it.
 - Commas that hang an afterthought on the end of a sentence ("what is with the weirdly placed commas?") and runs of short clipped sentences. Join them into one sentence with "and", "because" or "so".
+- An approved story pasted or shrunk to fit a new question. Keep its facts and reason, and write it fresh for this reader.
 - Punchlines, short dramatic sentences, and a neat before-and-after built around a statistic.
 - A routine bug fix told as a triumph.
 - A sentence that exists only to hold a link. Link the name instead.
