@@ -11,6 +11,7 @@ The drafts the user rejected were mostly accurate. They failed because they list
 
 - **Facts come from the source**: the repo, run notes, syllabus, paper or commit history. A course title is not enough to say what a course taught; ask for the syllabus or lecture list.
 - **Reasons come from the user.** A repo shows what happened, not why they built it or why they want a job. An invented motive was rejected as "slop and isn't really true". If they haven't said why, ask one short question before drafting, then keep their words, tidied but not upgraded.
+- **Ask what a loose word meant before proving it.** "It cost less" was backed up with GPU hours and percentages. The user meant that the first attempt was full of bugs and restarts and the second went smoothly, and wanted no costs shown.
 - **Check what may be used.** Leave out unfinished work, and work their site or GitHub marks as archived. Ask before naming a client or describing unpublished work with coauthors, unless they have already said it's fine.
 
 ## 2. Use the shape that fits
@@ -19,6 +20,7 @@ The drafts the user rejected were mostly accurate. They failed because they list
 |---|---|
 | A course | What it teaches, in a sentence or two. Then the final project and what it found, in one. Label it by subject, not by course code or a vague catalog title. |
 | A personal project | What they wanted or what annoyed them, then what they built and what it does for them now. |
+| A project they did again | Why they built the first one and how it went. What they had learned by the time they looked back at it. How the second went. |
 | A job | The problem someone had, what the user built or did about it, and who used it. Leave out duties everyone in that role has. |
 | Their part of a team project | "I" for their parts, "my team" for the rest, stated flatly. If the sources don't show which parts were theirs, ask. |
 | A skill list | Only tools the listed work used and the user would welcome questions on, grouped by the kind of work. |
@@ -30,13 +32,21 @@ The course shape took five drafts to get right, because the early ones jumped fr
 - Rejected: "Compilers: with two classmates, built a register allocator and tested whether graph coloring beats linear scan."
 - Accepted: "Compilers: how source code becomes machine code, from parsing to optimization. My team of three built a register allocator and found that the simpler of two methods was nearly as good."
 
+For the project done again, listing hours, sizes and scores failed. The version that went live is mostly the user's own explanation, joined up:
+
+- Rejected, shortened: "I built the first version after watching [a course]. It worked but I felt like I could do much better. Months later I built the second in a couple of days. It took 29 GPU hours instead of 37."
+- Accepted: "I built my first model after watching [a course] to test my understanding of the material. I got it working after a lot of bugs and restarted runs. After a quarter of grad school and months of experimenting, I looked back at my first model and knew I could do much better. The second one was a smooth, simple process that turned out well on basically the first try."
+
 For one story, first finish the sentence "I'm telling them this because ___". The blank has to answer the question they asked. If two sentences of the story can swap places, it is still a list.
 
 ## 3. Cut these
 
 - "I also built...", "Also: ...", and several projects squeezed into one paragraph.
 - A row of tool names where a plain verb would do. Say what the thing does first; name a tool only where the reader needs it.
-- Claims about speed, growth, effort or share: "in days", "I keep getting better", "wrote most of it". The same goes for how they ranked against classmates or teammates. Say what they did and let the reader judge. A result of the work itself is fine if a stranger can understand it.
+- Claims about speed, growth, effort or share: "in days", "I keep getting better", "wrote most of it". The same goes for how they ranked against classmates or teammates. Say what they did and let the reader judge. Their own plain account of how the work went, like "a lot of bugs and restarted runs", is not such a claim. A result of the work itself is fine if a stranger can understand it.
+- A judgement with no subject. "I felt like I could do much better", right after a link to a course, read as doing better than the professor. Put what is being judged, and why, in the same sentence.
+- What the project cost, unless they ask for it.
+- Commas that hang an afterthought on the end of a sentence ("what is with the weirdly placed commas?") and runs of short clipped sentences. Join them into one sentence with "and", "because" or "so".
 - Punchlines, short dramatic sentences, and a neat before-and-after built around a statistic.
 - A routine bug fix told as a triumph.
 - A sentence that exists only to hold a link. Link the name instead.
@@ -47,7 +57,7 @@ To fit a page limit, cut content; don't shrink the type.
 
 ## 4. Show it, then listen
 
-Show the text in the chat before putting it in a file or form. Under it, list only what the user must confirm: any sentence that speaks for them, any number that is an estimate, and any result you left out.
+Show the text in the chat before putting it in a file, form or page mock-up. Inside a mock-up, a complaint about the design hides one about the words. Under the text, list only what the user must confirm: any sentence that speaks for them, any number that is an estimate, and any result you left out.
 
 When a draft is rejected, find which part of the shape is missing before rewording. After two rejections, stop drafting and ask how they would say it to a friend. One application answer failed four drafts and was accepted once it was built on that reply. If the project has a writing guide, add the rejected pattern to it.
 
