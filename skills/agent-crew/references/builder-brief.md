@@ -36,7 +36,7 @@ Put scratch files in <scratch folder>/<your name>/. Stop any server you started.
 ## Report, for each piece
 - files created
 - public interface
-- commands run and their results
+- commands run and their results; for a timing, the method, the machine load and the mean with a high percentile, because a number taken another way can't be compared (reading a canvas back every frame tripled one frame time)
 - what you found and fixed in the polish pass
 - screenshot paths
 - what is unfinished or skipped
