@@ -22,7 +22,7 @@ Turn on auto-update so merged skills arrive without a manual update. In `~/.clau
 }
 ```
 
-Claude Code then refreshes the plugin within ten minutes of your first message in a session; run `/reload-plugins` to load it in that session. Without auto-update, run `/plugin marketplace update objones25`.
+Claude Code then refreshes the plugin within ten minutes of your first message in a session; run `/reload-plugins` to load it in that session. Without auto-update, open `/plugin` > Marketplaces, select `objones25` and choose "Update marketplace".
 
 The hooks need `python3` (3.10 or later). For type errors after each edit, also install the `pyright-lsp` plugin.
 
