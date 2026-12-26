@@ -27,6 +27,12 @@ Change a policy in one place and delete it everywhere else. There is no `command
 - Rules are symlinked from `~/claude-code-toolkit`, so that clone stays on `main`. Work in a worktree; a branch checked out in the clone loads unmerged rules in every session.
 - Leave `version` out of `plugin.json`: without it, plugin updates track the commit, and no bump is needed.
 
+## Branches
+
+- Open every pull request against `main`, and never push to a branch whose pull request has merged: start a new one from `origin/main`. Commits have been stranded both ways.
+- GitHub deletes a branch when its pull request merges. Then clean up from the main clone: `git pull --ff-only --prune` (`-d` compares with local `main`), `git worktree remove <folder>`, `git branch -d <branch>`. If `-d` refuses, the branch has commits that `main` lacks, so show them to the user instead of using `-D`.
+- Leave `archive` alone. It keeps the repo as it was before the rebuild, and a GitHub ruleset blocks deleting or force-pushing it.
+
 ## Checks
 
 | After changing | Run from the repo root |

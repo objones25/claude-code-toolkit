@@ -41,6 +41,6 @@ From the worktree:
 - `claude plugin validate .`
 - After a hook change: `uv run --isolated --no-project --with pytest python -m pytest hooks/tests scripts/tests`
 
-Then commit, `git push -u origin skill/<name>`, and `gh pr create` with a body that says what the skill does and which session lesson it captures. Remove the worktree with `git -C ~/claude-code-toolkit worktree remove ~/claude-code-toolkit-<name>`; the branch stays on GitHub.
+Then commit, `git push -u origin skill/<name>`, and `gh pr create` with a body that says what the skill does and which session lesson it captures. Remove the worktree with `git -C ~/claude-code-toolkit worktree remove ~/claude-code-toolkit-<name>`; the branch stays on GitHub until the pull request merges.
 
 Give the user the pull request link. Once it is merged, sessions get the skill when the plugin updates: automatically if auto-update is on for the `objones25` marketplace, or after `/plugin marketplace update objones25`.
