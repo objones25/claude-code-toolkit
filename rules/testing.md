@@ -15,6 +15,7 @@
 - After writing or changing tests, run them with `pytest --durations=5 --durations-min=1` (or the project's equivalent) and report the slowest. Fix any test that is slow for a reason it doesn't check. Don't mark it `slow`, raise a timeout or deselect it instead.
 
 ## Writing tests
+- When a change alters the shape of data that outlives a release (a cached file, a saved record, an API reply), test the new code against the old data too. A clean environment never shows this failure.
 - Treat a flaky test as a bug, not something to retry.
 - Compute a costly read-only artifact once (a module- or session-scoped fixture), and give tests that mutate it their own copy. Never share mutable state across tests to save time.
 - Use property-based tests for code with clear invariants, such as parsers, serializers and numerical routines.
