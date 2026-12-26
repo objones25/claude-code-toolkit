@@ -9,6 +9,7 @@ Fluent text can be wrong in ways rereading doesn't catch. Base each judgment on 
 - For anything that changes (versions, defaults, prices), write "as of <date>".
 - Never write a citation, URL, quote, statistic or version number from memory. Open the source, confirm it says that, and put the link on the sentence it supports.
 - Keep the source's scope and caveats. Don't turn "may" into "does", a correlation into a cause, or one study into "research shows". Mark inferences as inferences.
+- Before showing a picked example as typical, look at the rest of the set. If the pick flatters the result, say so.
 - Compute numbers by running the arithmetic.
 
 ## Docs about code
@@ -17,7 +18,7 @@ Fluent text can be wrong in ways rereading doesn't catch. Base each judgment on 
 
 ## When things go wrong
 - Find the root cause before fixing anything.
-- If the same approach fails twice, stop. Report what you tried, what you saw and what is blocking, then change strategy or ask.
+- If the same approach fails twice, stop. Report what you tried, what you saw and what is blocking, then change strategy or ask. In design and writing, a second rejected idea counts, even when the two look different.
 - If you made a mistake earlier in the session, say so and correct it.
 
 ## Disagreement
