@@ -1,0 +1,54 @@
+---
+name: describe-my-work
+description: Writes the short text that describes a person's own work, such as a project, course, job, skill list or share of a team project, for a resume, CV, personal site, profile, About section, cover letter, email or application answer. Use when the user asks to write or fix a project description, resume bullet, course description, bio or "why us" answer, or says one reads like slop, sounds unnatural, is boring or is just listing things.
+---
+
+# Describe my work
+
+The drafts the user rejected were mostly accurate. They failed because they listed what was built and never said what it was or why anyone would want it. Write for a stranger who will read it once. If the project has its own writing guide, that guide wins.
+
+## 1. Get the facts and the reason
+
+- **Facts come from the source**: the repo, run notes, syllabus, paper or commit history. A course title is not enough to say what a course taught; ask for the syllabus or lecture list.
+- **Reasons come from the user.** A repo shows what happened, not why they built it or why they want a job. An invented motive was rejected as "slop and isn't really true". If they haven't said why, ask one short question before drafting, then keep their words, tidied but not upgraded.
+- **Check what may be used.** Leave out unfinished work, and work their site or GitHub marks as archived. Ask before naming a client or describing unpublished work with coauthors, unless they have already said it's fine.
+
+## 2. Use the shape that fits
+
+| Describing | Shape |
+|---|---|
+| A course | What it teaches, in a sentence or two. Then the final project and what it found, in one. Label it by subject, not by course code or a vague catalog title. |
+| A personal project | What they wanted or what annoyed them, then what they built and what it does for them now. |
+| A job | The problem someone had, what the user built or did about it, and who used it. Leave out duties everyone in that role has. |
+| Their part of a team project | "I" for their parts, "my team" for the rest, stated flatly. If the sources don't show which parts were theirs, ask. |
+| A skill list | Only tools the listed work used and the user would welcome questions on, grouped by the kind of work. |
+| "Do you have experience with X?" | One plain sentence. |
+| "Why us?", a cover letter or an email | One point in the user's own words, one story that shows it, one plain line about the reader. |
+
+The course shape took five drafts to get right, because the early ones jumped from the course name to the project. A made-up example:
+
+- Rejected: "Compilers: with two classmates, built a register allocator and tested whether graph coloring beats linear scan."
+- Accepted: "Compilers: how source code becomes machine code, from parsing to optimization. My team of three built a register allocator and found that the simpler of two methods was nearly as good."
+
+For one story, first finish the sentence "I'm telling them this because ___". The blank has to answer the question they asked. If two sentences of the story can swap places, it is still a list.
+
+## 3. Cut these
+
+- "I also built...", "Also: ...", and several projects squeezed into one paragraph.
+- A row of tool names where a plain verb would do. Say what the thing does first; name a tool only where the reader needs it.
+- Claims about speed, growth, effort or share: "in days", "I keep getting better", "wrote most of it". The same goes for how they ranked against classmates or teammates. Say what they did and let the reader judge. A result of the work itself is fine if a stranger can understand it.
+- Punchlines, short dramatic sentences, and a neat before-and-after built around a statistic.
+- A routine bug fix told as a triumph.
+- A sentence that exists only to hold a link. Link the name instead.
+- Two unrelated pieces of work merged into one bullet to save space. Drop the weaker one.
+- Terms only an insider knows. Explain them in a few words or leave them out.
+
+To fit a page limit, cut content; don't shrink the type.
+
+## 4. Show it, then listen
+
+Show the text in the chat before putting it in a file or form. Under it, list only what the user must confirm: any sentence that speaks for them, any number that is an estimate, and any result you left out.
+
+When a draft is rejected, find which part of the shape is missing before rewording. After two rejections, stop drafting and ask how they would say it to a friend. One application answer failed four drafts and was accepted once it was built on that reply. If the project has a writing guide, add the rejected pattern to it.
+
+For a page that shows projects through pictures, use the project-showcase skill for the page and this one for its sentences.
