@@ -7,6 +7,13 @@ description: Writes the short text that describes a person's own work, such as a
 
 The drafts the user rejected were mostly accurate. They failed because they listed what was built and never said what it was or why anyone would want it. Write for a stranger who will read it once. If the project has its own writing guide, that guide wins.
 
+**Never move sentences from one place to another.** Earlier applications, chats, notes and other pages are for facts and reasons, not text. Before drafting, say what this passage is telling its reader and how each fact moves that along. Write it fresh for that, and leave out any fact that has no job there. Before showing it:
+
+- Search the application, chat or page each fact came from, and the rest of the site or document, for the same sentence or the same story. Rewording doesn't count as fresh. If the reader can already find it nearby, name the project and move on.
+- Each sentence follows from the one before. If a sentence could be lifted out without leaving a gap, it was dropped in.
+
+An About page once joined a line from a cover letter, a client story from an application and half an answer about a hard class. Every sentence was true, and the user still asked "Did you pull this from a description from an application?" The next draft retold a project from the home page in fewer words, and that was "slop" too.
+
 ## 1. Get the facts and the reason
 
 - **Facts come from the source**: the repo, run notes, syllabus, paper or commit history. A course title is not enough to say what a course taught; ask for the syllabus or lecture list.
@@ -22,7 +29,7 @@ The drafts the user rejected were mostly accurate. They failed because they list
 | A course | What it teaches, in a sentence or two. Then the final project and what it found, in one. Label it by subject, not by course code or a vague catalog title. |
 | A personal project | What they wanted or what annoyed them, then what they built and what it does for them now. |
 | A project they did again | Why they built the first one and how it went. What they had learned by the time they looked back at it. How the second went. |
-| Themselves (About, bio) | What they are always doing and why, shown by something they built and use now. Then what they want to do next, with one story that shows it. Study and past titles come last. |
+| Themselves (About, bio) | What they are always doing, shown by one thing that happened with something they use now. What they want to do next has to follow from that. Study comes last, and past jobs stay on the resume. Look in the commit history for what they changed after they started using it, and why. |
 | A job | The problem someone had, what the user built or did about it, and who used it. Leave out duties everyone in that role has. |
 | Their part of a team project | "I" for their parts, "my team" for the rest, stated flatly. If the sources don't show which parts were theirs, ask. |
 | A skill list | Only tools the listed work used and the user would welcome questions on, grouped by the kind of work. |
@@ -51,7 +58,6 @@ For one story, first finish the sentence "I'm telling them this because ___". Th
 - A judgement with no subject. "I felt like I could do much better", right after a link to a course, read as doing better than the professor. Put what is being judged, and why, in the same sentence.
 - What the project cost, unless they ask for it.
 - Commas that hang an afterthought on the end of a sentence ("what is with the weirdly placed commas?") and runs of short clipped sentences. Join them into one sentence with "and", "because" or "so".
-- An approved story pasted or shrunk to fit a new question. Keep its facts and reason, and write it fresh for this reader.
 - Punchlines, short dramatic sentences, and a neat before-and-after built around a statistic.
 - A routine bug fix told as a triumph.
 - A sentence that exists only to hold a link. Link the name instead.
