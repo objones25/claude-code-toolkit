@@ -27,7 +27,7 @@ If existing or shared code needs a change, don't make it. Put the exact change (
 
 ## Before you report
 1. Write tests for the logic first and watch them fail for the expected reason.
-2. Run <test command for the affected files> and <project check command>. Fix what they flag in your pieces. A failure in a file you don't own goes in the report. <If the full suite takes over 5 minutes: don't run it; the integrator does.>
+2. Run <test command for the affected files> and <project check command>. Fix what they flag in your pieces. A failure in a file you don't own goes in the report. <If the check opens browsers or many workers: the flag that limits it to 2, because other agents share this computer.> <If the full suite takes over 5 minutes: don't run it; the integrator does.>
 3. Run <the exact check the work will be accepted by: the validator, or what the reviewer will rerun and which folders they can open>, and fix what it reports. A check left out of this brief comes back as a fix round from every builder.
 4. Exercise each piece as a user would (click, type, resize), then check again. Loading it without errors is not enough, because layout and interaction bugs show only after input.
 5. Polish pass: <how: screenshots at the sizes and themes to look at, or the review command>.

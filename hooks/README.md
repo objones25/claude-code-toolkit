@@ -1,6 +1,6 @@
 # Hooks
 
-The hooks of the `objones` plugin. Each one either blocks an action with a reason Claude can act on, or does a chore itself. None of them asks you to approve anything. They need Python 3.10 or later and only the standard library, and they let the action through if they fail.
+The hooks of the `objones` plugin. Each one blocks an action with a reason Claude can act on, does a chore itself, or tells Claude something it would miss. None of them asks you to approve anything. They need Python 3.10 or later and only the standard library, and they let the action through if they fail.
 
 | Hook | Event, matcher | What it does |
 | --- | --- | --- |
@@ -8,6 +8,7 @@ The hooks of the `objones` plugin. Each one either blocks an action with a reaso
 | [path_guard.py](path_guard.py) | PreToolUse, `Bash\|Read` | Blocks a read or a shell command that names a path that isn't there (below) |
 | [config_guard.py](config_guard.py) | PreToolUse, `Edit\|Write` | Blocks changes to an existing ruff, pyright or mypy configuration |
 | [ruff_on_edit.py](ruff_on_edit.py) | PostToolUse, `Edit\|Write` | Formats and fixes an edited Python file with ruff and reports what is left. Only in projects that configure ruff |
+| [load_warning.py](load_warning.py) | PostToolUse and PostToolUseFailure, `Bash` | When the 1-minute load average is over twice the number of cores, tells Claude to hold off browser runs, test suites and builds, and shows you the load |
 | [notify_idle.py](notify_idle.py) | Notification, `idle_prompt` | Shows a desktop notification when Claude is waiting for you |
 | [compact_context.py](compact_context.py) | SessionStart, `compact` | Gives Claude the branch, uncommitted files and recent commits after compaction |
 
