@@ -21,6 +21,10 @@ Reference implementation: the user's private repo `objones25/marginalia`, files 
 | A hidden start shows its window anyway | macOS can repeat the open event during startup, which looks like a click in the Dock. Ignore it for the first 10 seconds. |
 | Two copies run, and pay for the same work twice | Take an `fcntl.flock` on a file in the data folder and exit if it is held. |
 | Some sites fail with certificate errors that Safari doesn't have | The site sends an incomplete chain. Use `truststore`, so the system checks it. Don't turn verification off. |
+| The window stays blank when it opens behind another | WebKit reports a covered window as `document.hidden`. Always do the first read, and refresh on `visibilitychange`. |
+| A window test hangs | `evaluate_js` uses eval, which the page's content security policy blocks. Relax the policy in the test only. |
+| The first click on a button does nothing | In an inactive window it only activates the window. Allow for that when testing. |
+| Worker processes stay after quitting | They must quit when the app does, even if it closes mid-task or crashes. Test that case. |
 | The icon has white corners | Quick Look fills transparency. Render the SVG with AppKit. |
 
 The login item is a LaunchAgent that runs `open -g -j -a <app> --args --hidden`. Adding it needs the user's yes.
