@@ -7,7 +7,7 @@ description: Hunts bugs that the tests miss, using independent reviewers who mus
 
 A passing suite shows what its author thought to check. In one session, about 40 new components all passed their own tests and a browser harness; independent reviewers then found 46 real bugs and 6 security issues in scripts, and all 46 bugs reproduced for the fixer.
 
-This is for a body of code. For one pass over a diff, use a code review skill. For a security review alone, use `security-audit`.
+This is for a body of code. For one pass over a diff, use a code review skill. For a security review alone, use `security-audit`, and to measure whether the tests would notice a bug, `test-the-tests`.
 
 ## Rules
 
