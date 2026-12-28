@@ -20,6 +20,7 @@ An About page once joined a line from a cover letter, a client story from an app
 - **Reasons come from the user.** A repo shows what happened, not why they built it or why they want a job. An invented motive was rejected as "slop and isn't really true". Look first in what they have already written: earlier letters, application answers, saved notes and this chat. A site went live without reasons that were sitting in the user's own cover letters. If it isn't there, ask one short question before drafting, then keep their words, tidied but not upgraded.
 - **Ask what a loose word meant before proving it.** "It cost less" was backed up with GPU hours and percentages. The user meant that the first attempt was full of bugs and restarts and the second went smoothly, and wanted no costs shown.
 - **Claim the part they played.** Designed, coded, found and fixed are different claims, and commits don't settle which is true. Ask. A design worked out together is "co-designed", and a bug they reported is not one they fixed.
+- **For a job, list the responsibilities before writing any bullet.** Go through the user's work folders as well as the saved notes, and add the duties the role normally has. Then ask, in one message, about every duty the notes don't mention and every piece of work with no known use or result: who used it, how many, how much time it saved. Notes hold whatever came up before, which is rarely the whole job. One round of four questions settled a job that two rounds of rewording had not.
 - **Check what may be used.** Leave out unfinished work, and work their site or GitHub marks as archived. Ask before naming a client or describing unpublished work with coauthors, unless they have already said it's fine.
 
 ## 2. Use the shape that fits
@@ -30,7 +31,8 @@ An About page once joined a line from a cover letter, a client story from an app
 | A personal project | What they wanted or what annoyed them, then what they built and what it does for them now. |
 | A project they did again | Why they built the first one and how it went. What they had learned by the time they looked back at it. How the second went. |
 | Themselves (About, bio) | What they are always doing, shown by one thing that happened with something they use now. What they want to do next has to follow from that. Study comes last, and past jobs stay on the resume. Look in the commit history for what they changed after they started using it, and why. |
-| A job, on a resume or in an answer | The problem someone had, what the user built or did about it, and who used it. Leave out duties everyone in that role has. |
+| A job, on a resume | One bullet per responsibility: what they did, then what it made possible, shown by an example or a number. Include the standard duties of the role, made specific: for a teaching assistant, how many students, what they grade, office hours. |
+| A job, in an application answer | One story: the problem someone had, what the user built or did about it, and who used it. |
 | A job, on LinkedIn or another profile | The company, the job, then the responsibilities. Say what the product did, specifically enough that it couldn't be another company. Then the role, then what they were responsible for, as a list if there are several things. |
 | Their part of a team project | "I" for their parts, "my team" for the rest, stated flatly. If the sources don't show which parts were theirs, ask. |
 | A skill list | Only tools the listed work used and the user would welcome questions on, grouped by the kind of work. |
@@ -43,6 +45,12 @@ The course shape took five drafts to get right, because the early ones jumped fr
 - Accepted: "Compilers: how source code becomes machine code, from parsing to optimization. My team of three built a register allocator and found that the simpler of two methods was nearly as good."
 
 The profile shape for a job took three drafts. The first was a run of true facts from the notes ("AI slop regurgitating facts"). The second gave the company one vague line and told a single client story, and the user said it "could literally apply to any company" and gave "a random example". One story can carry an application answer, but someone reading a profile wants to know what the job was. The accepted one opened on what the product did for a customer, then the role, then six responsibilities.
+
+The resume shape replaced one that told a story and left out ordinary duties. "[A retailer] had someone looking up prices by hand... I built an app..." came back as "a story story not a job responsibility". Rewording it kept the same gaps, and the user had to spell out what a job bullet is for: what you did and the impact it made. What replaced it, on the resume the user then published:
+
+- Rejected: "Choose the problems and break each one into steps so students reach the answer themselves" ("absolute nonsense without additional context").
+- Published: "Teach about 100 of the course's 200 students, grade exams, and hold 3 hours of office hours and Math Lab a week."
+- A single bug hunt is an example inside a bullet about the ongoing work: "Tested the workflow engine and traced failures to their cause, such as...".
 
 For the project done again, listing hours, sizes and scores failed. The version that went live is mostly the user's own explanation, joined up:
 
