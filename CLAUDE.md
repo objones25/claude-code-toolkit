@@ -5,6 +5,7 @@ The `objones` Claude Code plugin: personal skills, hooks and rules, added one at
 ```
 .claude-plugin/          plugin.json and marketplace.json (marketplace objones25, plugin objones)
 skills/<name>/           SKILL.md, plus scripts/, references/, assets/ as needed
+agents/                  subagent types, started as objones:<name>
 hooks/                   hook scripts, hooks.json, tests/
 rules/                   always-on or path-scoped standards, installed by scripts/install_rules.py
 ```
@@ -18,6 +19,7 @@ Ask which layer a fix belongs in before writing it.
 | CLAUDE.md | a newcomer needs it on day one, whatever the task: mostly gotchas, never what the files already show | every session |
 | Rule | a short policy on one topic | every session, or only on files matching its `paths:` |
 | Skill | know-how for one kind of task that Claude gets wrong without it | when the task starts |
+| Agent | a kind of delegated work needs its own tool list | when a session starts that agent |
 | Hook | it must hold every time, or it is a chore Claude should not have to remember | on its event, every time |
 
 Change a policy in one place and delete it everywhere else. There is no `commands/` folder: anything run by hand is a skill with `disable-model-invocation: true`. Before adding or changing a skill, hook or rule, check it against [skills/skillify/checklist.md](skills/skillify/checklist.md); `/skillify` and `/refine-skill` do this for you.
