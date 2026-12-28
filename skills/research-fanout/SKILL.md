@@ -12,7 +12,7 @@ Each researcher gets one territory, reads real pages and writes one file. The co
 - **Split by where to look, not by what to find.** "Museum collection sites" and "government design systems" send two researchers to different pages. "Good tables" and "good filters" send both to the same ones.
 - **Tell each researcher what the others cover**, so it can leave those alone.
 - **List the earlier research and what already exists**, and have each researcher skim both first. Without that, they propose things you have.
-- **Give each its own output file, scratch folder and local server port.** Parallel agents writing the same files collided. Only the coordinator edits anything shared.
+- **Give each its own output file, scratch folder and local server port.** Parallel agents writing the same files collided. Don't name it `report.md`, which Claude Code stops subagents from writing. Only the coordinator edits anything shared.
 
 A territory prompt is two or three sentences: the sources to start from, the question to answer about them, and what belongs to someone else.
 

@@ -13,3 +13,7 @@
 - Check the size with `wc -c` before printing or reading files you haven't seen. When they come to more than 20,000 characters, find the part with `grep -n`, then read that range. A range can be too long as well: 860 lines of one report were 88,000 characters. Read it all only when the task needs every part, such as a plan to carry out or a guide to apply.
 - Send test, lint and build output to a file, then look inside it: `cmd > "$log" 2>&1; echo "exit $?"; tail -n 5 "$log"; grep -nE -m 20 'FAILED|Error' "$log"`. When a long command fails, Claude Code drops the middle of its output and keeps no copy.
 - `head` limits lines, not characters. For JSONL, minified or scraped text, add `| cut -c1-200`.
+
+## Subagents
+
+- Ask for a reply under 4,000 characters: the verdict, the worst findings with file and line, what wasn't checked, and the path of a file with the full evidence. Name that file for its contents, because Claude Code stops a subagent from writing `report.md`.
