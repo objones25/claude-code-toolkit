@@ -1,6 +1,6 @@
 # claude-code-toolkit
 
-The `objones` Claude Code plugin: personal skills, hooks and rules, added one at a time from real work. Remote `main` is the single source of truth; every change lands through a pull request (`main` is protected and `bash_guard` blocks commits and pushes to it). One pull request per skill.
+The `objones` Claude Code plugin: personal skills, hooks and rules, added one at a time from real work. Remote `main` is the single source of truth; every change lands through a pull request (`main` is protected and `bash_guard` blocks commits and pushes to it). One pull request per skill, except that a `/skillify` run over several sessions opens one for all its lessons.
 
 ```
 .claude-plugin/          plugin.json and marketplace.json (marketplace objones25, plugin objones)
