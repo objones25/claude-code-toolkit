@@ -5,6 +5,7 @@ The hooks of the `objones` plugin. Each one either blocks an action with a reaso
 | Hook | Event, matcher | What it does |
 | --- | --- | --- |
 | [bash_guard.py](bash_guard.py) | PreToolUse, `Bash` | Blocks risky git and shell commands (below) |
+| [path_guard.py](path_guard.py) | PreToolUse, `Bash\|Read` | Blocks a read or a shell command that names a path that isn't there (below) |
 | [config_guard.py](config_guard.py) | PreToolUse, `Edit\|Write` | Blocks changes to an existing ruff, pyright or mypy configuration |
 | [ruff_on_edit.py](ruff_on_edit.py) | PostToolUse, `Edit\|Write` | Formats and fixes an edited Python file with ruff and reports what is left. Only in projects that configure ruff |
 | [notify_idle.py](notify_idle.py) | Notification, `idle_prompt` | Shows a desktop notification when Claude is waiting for you |
@@ -32,6 +33,17 @@ It looks inside quotes, `$(...)`, `bash -c`, `eval` and heredocs, and follows `c
 - `git commit <paths>`: only staged files and `-a` are checked
 
 Permission deny rules in `~/.claude/settings.json` cover Claude's own Read tool.
+
+## path_guard
+
+Denied: a Read of a missing file, and a shell command that gives one to `cat`, `head`, `tail`, `wc`, `sed`, `grep` or `cd`. The reason lists what the nearest existing folder holds, closest name first, so Claude can correct the path without another `ls`. A blocked command doesn't run at all, so Claude has to send all of it again.
+
+These pass, because the text alone doesn't show a mistake:
+
+- a command written to cope with a missing file: `||`, `if`, `test`, `2>/dev/null`
+- anything after a command that might have created the file, such as a script or `mkdir`
+- paths with a variable or a glob, and files opened inside a script
+- `ls` and `stat`, which are how to check whether a path exists
 
 ## Tests
 
