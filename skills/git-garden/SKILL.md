@@ -1,6 +1,6 @@
 ---
 name: git-garden
-description: Draws a git repository's history as a hand-inked botanical plate, where every file is a plant, every top-level folder a bed, and a slider replays the commits. Use when the user wants to visualize their git history, show how a repo grew, see a picture of their codebase over time, make a repo poster, or get something beautiful out of git log.
+description: Draws git history as a picture, a hand-inked garden where files are plants, folders are beds and a slider replays the commits. Use to visualize a repo's history, show how a codebase grew, or make a repo poster.
 ---
 
 # Git garden

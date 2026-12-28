@@ -1,6 +1,6 @@
 ---
 name: prove-then-fix
-description: Finds real bugs in code whose tests already pass, by giving separate parts to independent reviewers who must prove every finding with a runnable repro, then fixing each one reproduce-first with a failing test. Use when the user wants an independent or adversarial review, a bug hunt, a second pass before shipping a batch of new work, or asks what the tests are missing and to fix what turns up.
+description: Hunts bugs that the tests miss, using independent reviewers who must prove each finding with a runnable repro, then fixes each one test-first. Use for an adversarial review, a bug hunt, or a second pass before shipping a batch of work.
 ---
 
 # Prove, then fix

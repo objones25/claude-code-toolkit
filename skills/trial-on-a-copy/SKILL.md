@@ -1,6 +1,6 @@
 ---
 name: trial-on-a-copy
-description: Tries a change to an AI feature with real models on a private copy of the real data, reads the results and fixes what they show before the change is merged. Use when a prompt, model, threshold or agent step was changed and the tests only use stand-in answers, before a job rewrites or deletes stored data, or when the user asks whether an agent's output is any good.
+description: Tests an AI change on real data, using real models and a private copy, and fixes what the results show before merging. Use when a prompt, model, threshold or agent step changed and the tests only use stand-in answers, before a job rewrites stored data, or when the user asks whether an agent's output is any good.
 ---
 
 # Trial on a copy

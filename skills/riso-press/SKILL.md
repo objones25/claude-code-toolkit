@@ -1,6 +1,6 @@
 ---
 name: riso-press
-description: Turns a picture, a poster or a live HTML or SVG element into a convincing risograph print in 2 to 4 spot inks, with halftone dots or grain, overprint and press faults. Use when the user wants something to look like a risograph print, asks for a riso effect, a two-colour or duotone print look, a halftone, or to print an image in spot inks, or wants a gig poster or zine style treatment of a page.
+description: Makes a risograph (riso) print of a picture, poster or live HTML or SVG element, in 2 to 4 spot inks with halftone dots or grain and press faults. Use for a riso effect, a duotone or two-colour print look, a halftone, or a gig poster or zine style.
 ---
 
 # Riso press

@@ -1,6 +1,6 @@
 ---
 name: compositor
-description: Sets web text the way a book is set, with Knuth-Plass line breaking, TeX hyphenation, hanging punctuation, fewer rivers, ragged-right for standfirsts and clean copy and find-in-page. Use when the user wants better justified text, to fix rivers in their text, book-quality typography, hyphenation, hanging punctuation, Knuth-Plass, or to make an article set like a book.
+description: Justifies web text like a book, with Knuth-Plass line breaking, hyphenation and hanging punctuation. Use when the user wants better justified text, fewer rivers, book-quality typography, or an article set like a book.
 ---
 
 # Compositor

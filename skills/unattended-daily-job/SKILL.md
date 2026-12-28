@@ -1,6 +1,6 @@
 ---
 name: unattended-daily-job
-description: Puts a script or agent on a small Linux server to run every day without anyone watching, with locks, time limits, backups and an alert when it fails. Use when moving a job off the laptop, writing a crontab or deploy script for one, choosing a server for it, or finding out why a scheduled job ran at the wrong time, ran twice or didn't run.
+description: Runs a script daily on a server without anyone watching, with locks, time limits, backups and an alert on failure. Use when moving a script or agent off the laptop, writing a crontab or deploy script, choosing a small Linux server, or finding out why a scheduled job ran at the wrong time, twice or not at all.
 ---
 
 # Unattended daily job

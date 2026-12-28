@@ -1,6 +1,6 @@
 ---
 name: trace-theater
-description: Records a real run of a JavaScript function and plays it back as a textbook figure that can be scrubbed step by step, with arrays, grids, sets, maps, linked lists, trees and graphs. Use when the user wants to visualize an algorithm, step through what a function does, animate a sort, show how data changes as code runs, explain an algorithm visually, or let readers paste their own code and watch it.
+description: Animates an algorithm step by step from a real run of a JavaScript function, drawing arrays, grids, maps, linked lists, trees and graphs. Use to visualize or explain an algorithm, step through what a function does, animate a sort, or let readers paste their own code and watch it.
 ---
 
 # Trace theater

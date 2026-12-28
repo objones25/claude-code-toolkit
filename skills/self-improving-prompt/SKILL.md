@@ -1,6 +1,6 @@
 ---
 name: self-improving-prompt
-description: Builds a loop in which an agent measures its own output, proposes changes to its instructions and keeps only those that prove better on items it hasn't seen. Use when the user wants an agent to learn, self-reflect or improve itself, or asks whether an existing learning loop is really learning.
+description: "Makes an agent improve itself: it measures its own output, proposes changes to its instructions and keeps only those that prove better on unseen items. Use when the user wants an agent to learn or self-reflect, or asks whether a learning loop is really learning."
 ---
 
 # Self-improving prompt

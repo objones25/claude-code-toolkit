@@ -1,6 +1,6 @@
 ---
 name: one-person-app
-description: Builds a tiny phone app for one particular person with Expo and gets it running on their phone, designed around what that person cannot do. Use when the user wants a simple app for their child, toddler, parent, grandparent or partner, such as a talking picture app, a chore chart or a medication reminder, or asks how to keep such an app on the phone when the computer is off.
+description: Builds a phone app for one person, such as a toddler, parent, grandparent or partner, with Expo, designed around what they can't do, and gets it onto their phone. Use for a talking picture app, chore chart or medication reminder, or to keep such an app working when the computer is off.
 ---
 
 # App for one person

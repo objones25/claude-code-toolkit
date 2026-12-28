@@ -1,6 +1,6 @@
 ---
 name: runs-on-a-map
-description: Shows many recorded runs of a game agent, robot or simulation as dots crossing a map drawn from the environment's own layout data. Covers finding which frame each recorded position is in, checking it, drawing the terrain as a theme-following mask, and playing the runs back. Use when the user wants to visualize agent trajectories, episodes, rollouts or playthroughs on a game map or floor plan, or says a trajectory plot is a tangle, unclear, or looks like a graph.
+description: Plots agent runs on a game map or floor plan as moving dots, over terrain drawn from the environment's own layout data. Use to visualize trajectories, episodes, rollouts or playthroughs of a game agent, robot or simulation, or when a trajectory plot is a tangle, unclear or looks like a graph.
 ---
 
 # Runs on a map

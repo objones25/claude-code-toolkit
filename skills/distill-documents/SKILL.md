@@ -1,6 +1,6 @@
 ---
 name: distill-documents
-description: Turns a pile of documents (notes, papers, lecture PDFs, transcripts) into short insights that are checked against their source, merged when they repeat, and linked. Use when building or fixing an app or pipeline that extracts insights, claims or key ideas with a model, when extracted notes repeat each other or say things the source doesn't, or when an agent should find new ideas by combining them.
+description: Extracts insights from documents (notes, papers, lecture PDFs, transcripts), checked against their source, merged when they repeat, and linked. Use when building or fixing an app or pipeline that does this, when extracted notes repeat or say things the source doesn't, or when an agent should combine them into new ideas.
 ---
 
 # Distill documents into insights

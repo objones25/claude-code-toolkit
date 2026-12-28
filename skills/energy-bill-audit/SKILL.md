@@ -1,6 +1,6 @@
 ---
 name: energy-bill-audit
-description: Audits energy bills and other recurring bills. Checks every line and fee, explains them in plain words, compares the provider's plans, says when to run appliances and heating, and estimates the yearly saving. Use when the user attaches electricity, gas, water, phone or internet bills, asks why a bill is high or what a charge means, or asks whether a time-of-use, flat or other plan would be cheaper.
+description: "Explains why a bill is high: checks every line and fee, compares the provider's plans, says when to run appliances and heating, and estimates the yearly saving. Use for electricity, gas, water, phone or internet bills, what a charge means, or whether a time-of-use or flat plan is cheaper."
 ---
 
 # Energy bill audit

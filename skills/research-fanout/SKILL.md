@@ -1,6 +1,6 @@
 ---
 name: research-fanout
-description: Sends several researcher subagents across the web in parallel, one territory each, and gets back ranked proposals with a source URL for every claim. Use when the user wants to research many sites or sources at once, dispatch researchers, find ideas or inspiration for what to build next, do competitor research or a market scan, survey APIs, libraries or tools, or run a literature scan.
+description: Dispatches researchers in parallel across the web, one territory each, and merges their ranked proposals with a source URL for every claim. Use when the user says to dispatch or send researchers, wants many sites searched at once, ideas or inspiration for what to build, competitor or market research, a survey of tools, or a literature scan.
 ---
 
 # Research fan-out
@@ -12,7 +12,7 @@ Each researcher gets one territory, reads real pages and writes one file. The co
 - **Split by where to look, not by what to find.** "Museum collection sites" and "government design systems" send two researchers to different pages. "Good tables" and "good filters" send both to the same ones.
 - **Tell each researcher what the others cover**, so it can leave those alone.
 - **List the earlier research and what already exists**, and have each researcher skim both first. Without that, they propose things you have.
-- **Give each its own output file, scratch folder and local server port.** Parallel agents writing the same files collided. Only the coordinator edits anything shared.
+- **Give each its own output file, scratch folder and local server port.** Parallel agents writing the same files collided. Don't name it `report.md`, which Claude Code stops subagents from writing. Only the coordinator edits anything shared.
 
 A territory prompt is two or three sentences: the sources to start from, the question to answer about them, and what belongs to someone else.
 

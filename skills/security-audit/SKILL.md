@@ -1,6 +1,6 @@
 ---
 name: security-audit
-description: Security guidance and vulnerability review for codebases, APIs, services, CLI tools, libraries, and daemons. Use for security questions, focused reviews, vulnerability research, security audits, pen tests, or the security review of one change (a diff, branch, merge request, or pull request, in a session or in CI). Run a full audit only for explicit codebase audit or pen-test requests, full/comprehensive/end-to-end reviews, or requested report artifacts.
+description: "Reviews code for vulnerabilities: codebases, APIs, services, CLI tools, libraries and daemons. Use for security questions, focused reviews, vulnerability research, or the security review of one change (a diff, branch or pull request, in a session or in CI). Run a full audit only for explicit codebase audit or pen-test requests, full or end-to-end reviews, or requested report artifacts."
 ---
 
 # Security Audit

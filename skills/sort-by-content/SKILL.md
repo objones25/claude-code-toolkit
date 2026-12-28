@@ -1,6 +1,6 @@
 ---
 name: sort-by-content
-description: Sorts a large collection (notes, insights, documents, tickets, bookmarks) into named topics and areas by meaning, using embeddings for the grouping and a cheap decision model such as Jev for the judgements. Use when building or fixing automatic categories, topics, tags or folders, or when the user asks why an item is in the wrong category.
+description: Sorts notes into topics by meaning, or insights, documents, tickets and bookmarks, using embeddings to group and a cheap decision model to judge. Use when building or fixing automatic categories, tags or folders, or when the user asks why an item is in the wrong category.
 ---
 
 # Sort by content

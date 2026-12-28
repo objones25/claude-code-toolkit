@@ -1,6 +1,6 @@
 ---
 name: compare-models
-description: Picks the model and threshold for one step of a pipeline (screening, scoring, classifying, reviewing) by replaying a labeled set through several models and comparing quality, cost and speed. Use when the user asks which model to use for a step, whether a cheaper model is good enough, how to set a cut-off, or to build an eval or a labeled set.
+description: Picks which model to use for one pipeline step, and its cut-off, by replaying a labeled set and comparing quality, cost and speed. Use when the user asks whether a cheaper model is good enough, how to set a threshold, or to build an eval or labeled set.
 ---
 
 # Compare models on a labeled set

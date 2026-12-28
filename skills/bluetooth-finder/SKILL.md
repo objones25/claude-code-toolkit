@@ -1,6 +1,6 @@
 ---
 name: bluetooth-finder
-description: Finds the user's own lost phone, earbuds, tracker or laptop nearby with a terminal Bluetooth signal meter that beeps faster as they get closer. Use when the user has lost or misplaced their own Bluetooth device somewhere close, Find My is unavailable, or they ask for a Bluetooth finder or signal strength meter.
+description: Finds a lost phone or earbuds nearby with a Bluetooth signal meter that beeps faster as the user gets closer. Use when the user has misplaced their own Bluetooth device, Find My is unavailable, or they ask for a Bluetooth finder or signal strength meter.
 ---
 
 # Bluetooth finder

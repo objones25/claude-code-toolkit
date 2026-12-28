@@ -1,6 +1,6 @@
 ---
 name: capped-gpu-runs
-description: Designs and runs the launcher for paid cloud GPU training (RunPod pods) under a hard spending cap, so no launch can overspend, hang, or start without the user. Use when planning or building scripts that start paid GPU or CPU pods for training, data prep or evaluation, setting a project budget, or when a capped launch is refused.
+description: Caps spending on cloud GPU runs (RunPod pods), so no launch can overspend, hang or start without the user. Use when planning or scripting paid pods for training, data prep or evaluation, setting a project budget, or when a capped launch is refused.
 ---
 
 # Capped GPU runs

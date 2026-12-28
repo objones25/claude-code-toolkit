@@ -1,0 +1,23 @@
+# Tool use
+
+## Commands you type
+
+- Use absolute paths, and confirm with `ls` that a path exists before you read it or build a longer command on it, unless a result in this session already showed it.
+- The Bash tool runs zsh here, which stops at a pattern that matches nothing. Quote any argument with `*`, `?`, `[` or `]` that isn't meant to match files, and use `find` when a pattern may match nothing.
+- macOS has BSD tools: write `sed -i '' 's/a/b/' file` and `date -v-1d`. GNU forms such as `sed -i 's/a/b/'`, `sed --in-place` and `date -d` fail.
+- The system `python3` has no third-party packages. Use the project's environment (`uv run`), or `uv run --no-project --with <package> python` for a one-off script.
+- For anything that runs over a minute, say what is running, how long it should take and what will show it finished. Run it in the background, wait for its notification instead of using `sleep`, and report when it ends or stalls.
+
+## Output size
+
+- Check the size with `wc -c` before printing or reading files you haven't seen. When they come to more than 20,000 characters, find the part with `grep -n`, then read that range. A range can be too long as well: 860 lines of one report were 88,000 characters. Read it all only when the task needs every part, such as a plan to carry out or a guide to apply.
+- Send test, lint and build output to a file, then look inside it: `cmd > "$log" 2>&1; echo "exit $?"; tail -n 5 "$log"; grep -nE -m 20 'FAILED|Error' "$log"`. When a long command fails, Claude Code drops the middle of its output and keeps no copy.
+- `head` limits lines, not characters. For JSONL, minified or scraped text, add `| cut -c1-200`.
+
+## Subagents
+
+- Ask for a reply under 4,000 characters: the verdict, the worst findings with file and line, what wasn't checked, and the path of a file with the full evidence. Name that file for its contents, because Claude Code stops a subagent from writing `report.md`.
+
+## Runpod MCP tools
+
+- Claude Code cuts the end of this server's instructions. Before the first call in a session, run `read-guide` with id `runpod-mcp`. Follow `pagination.nextCursor` until `hasNextPage` is false before saying something doesn't exist. When a call is rejected for the shape of its arguments, read `describe-tool` instead of trying variants.
