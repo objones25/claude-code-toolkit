@@ -30,7 +30,8 @@ An About page once joined a line from a cover letter, a client story from an app
 | A personal project | What they wanted or what annoyed them, then what they built and what it does for them now. |
 | A project they did again | Why they built the first one and how it went. What they had learned by the time they looked back at it. How the second went. |
 | Themselves (About, bio) | What they are always doing, shown by one thing that happened with something they use now. What they want to do next has to follow from that. Study comes last, and past jobs stay on the resume. Look in the commit history for what they changed after they started using it, and why. |
-| A job | The problem someone had, what the user built or did about it, and who used it. Leave out duties everyone in that role has. |
+| A job, on a resume or in an answer | The problem someone had, what the user built or did about it, and who used it. Leave out duties everyone in that role has. |
+| A job, on LinkedIn or another profile | The company, the job, then the responsibilities. Say what the product did, specifically enough that it couldn't be another company. Then the role, then what they were responsible for, as a list if there are several things. |
 | Their part of a team project | "I" for their parts, "my team" for the rest, stated flatly. If the sources don't show which parts were theirs, ask. |
 | A skill list | Only tools the listed work used and the user would welcome questions on, grouped by the kind of work. |
 | "Do you have experience with X?" | One plain sentence. |
@@ -40,6 +41,8 @@ The course shape took five drafts to get right, because the early ones jumped fr
 
 - Rejected: "Compilers: with two classmates, built a register allocator and tested whether graph coloring beats linear scan."
 - Accepted: "Compilers: how source code becomes machine code, from parsing to optimization. My team of three built a register allocator and found that the simpler of two methods was nearly as good."
+
+The profile shape for a job took three drafts. The first was a run of true facts from the notes ("AI slop regurgitating facts"). The second gave the company one vague line and told a single client story, and the user said it "could literally apply to any company" and gave "a random example". One story can carry an application answer, but someone reading a profile wants to know what the job was. The accepted one opened on what the product did for a customer, then the role, then six responsibilities.
 
 For the project done again, listing hours, sizes and scores failed. The version that went live is mostly the user's own explanation, joined up:
 
