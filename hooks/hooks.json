@@ -8,6 +8,12 @@
         ]
       },
       {
+        "matcher": "Bash|Read",
+        "hooks": [
+          {"type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/path_guard.py"], "timeout": 10}
+        ]
+      },
+      {
         "matcher": "Edit|Write",
         "hooks": [
           {"type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/config_guard.py"], "timeout": 10}
