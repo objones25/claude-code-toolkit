@@ -52,6 +52,7 @@ Both `/skillify` and `/refine-skill` check their work against [skills/skillify/c
 ## What is in it
 
 - **Skills** in [skills/](skills/), one folder per job.
+- **Agents** in [agents/](agents/). `lean-worker` does delegated work with shell, file and web tools only, which costs less than a general-purpose agent.
 - **Hooks** block risky git and shell commands, keep model weights and secrets out of commits, stop edits that loosen linter settings, format Python with ruff where the project uses it, notify you when Claude is waiting, and restore git state after compaction. See [hooks/README.md](hooks/README.md).
 - **Rules** set standards for code style, Python, security, shell scripts, tests, verification and writing. See [rules/](rules/).
 
