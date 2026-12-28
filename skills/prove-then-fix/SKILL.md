@@ -22,7 +22,8 @@ This is for a body of code. For one pass over a diff, use a code review skill. F
 - [ ] 2. **Review.** Fill in [references/reviewer-brief.md](references/reviewer-brief.md) once per scope and start the reviewers in parallel, each with its own scratch folder and port. The brief lists the bug classes that passing tests tend to miss.
 - [ ] 3. **Merge** the reports into findings files: one numbered item per defect, duplicates joined, with file and line, the repro's path and output, and the suggested fix. Keep "suspected" items marked as such. Keep repro scripts somewhere the fixer can read.
 - [ ] 4. **Fix.** Give [references/fixer-brief.md](references/fixer-brief.md) and a findings file to a fixer.
-- [ ] 5. **Verify** yourself: run the whole suite and any harness, and read the diff of the test files. If an existing assertion got weaker, send that item back to step 4. Then report what was fixed, what didn't reproduce and every conflict.
+- [ ] 5. **Verify** yourself: run the whole suite and any harness, and read the diff of the test files. If an existing assertion got weaker, send that item back to step 4.
+- [ ] 6. **Recheck.** Send the fixes back to the reviewer, and repeat until a round finds nothing serious. Fixes have brought in serious new bugs while every test passed. Then report what was fixed, what didn't reproduce and every conflict.
 
 ## One fixer or several
 

@@ -19,6 +19,10 @@ Five lines, from the content itself:
 
 When building two or more pages in one session, write a direction for each and check they differ in palette, type and moment.
 
+If the user names a design library, use its pieces. Taking only its colours and hand-building the rest was called generic.
+
+If the user calls the page generic a second time, stop adjusting it. Build about three working mockups with different directions, different enough to be different products, open them and let the user pick. After three rounds of "generic", this produced the style the user asked to keep.
+
 ## 2. Build quiet around the moment
 
 - One neutral ramp tinted toward the world, three text roles (primary, secondary, muted), one accent used for the moment, the active state and little else. If the separate atelier plugin is installed, its forge builds this ramp from a seed and repairs contrast; its themes are bases to retune, never the direction itself.
