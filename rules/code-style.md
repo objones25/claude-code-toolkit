@@ -8,6 +8,7 @@ A project's own conventions win over these defaults.
 - Keep business logic apart from I/O, so it can be tested without mocks.
 - Check assumptions at public boundaries and on external input. A broken invariant fails loudly; an operating error (bad input, network, missing file) raises a specific exception, not a sentinel such as `None`, `-1` or an error string.
 - Never catch an error just to carry on with a default, an empty result or nothing at all. Silent fallbacks turn bugs into wrong answers.
+- Don't keep a hand-written list of something the program can read, such as installed plugins or existing rules. It is wrong as soon as the real thing changes.
 - Put a limit on every loop, retry, queue and recursion that could run away.
 - Put units and qualifiers last in names: `timeout_ms`, `latency_ms_max`.
 - Comments say why. If code needs a comment to say what it does, rename or simplify it.
