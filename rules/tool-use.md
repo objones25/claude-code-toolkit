@@ -9,6 +9,10 @@
 - For anything that runs over a minute, say what is running, how long it should take and what will show it finished. Run it in the background, wait for its notification instead of using `sleep`, and report when it ends or stalls.
 - When a long job fails part-way, make it resume from where it stopped before you relaunch it. Don't start it again from the beginning to see whether it works.
 
+## Files that need the user's approval
+
+- Before building in a project, read `permissions.ask` in its `.claude/settings.json`: each edit to those paths stops until the user answers. Write and test the file in the scratchpad, put it in place with one edit through the normal tool, and say beforehand that an approval is coming. A script created there and then edited several more times once left a session waiting over 20 minutes. Never write there through the shell to skip the prompt.
+
 ## Output size
 
 - Check the size with `wc -c` before printing or reading files you haven't seen. When they come to more than 20,000 characters, find the part with `grep -n`, then read that range. A range can be too long as well: 860 lines of one report were 88,000 characters. Read it all only when the task needs every part, such as a plan to carry out or a guide to apply.
