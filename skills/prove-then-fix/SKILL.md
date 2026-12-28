@@ -20,10 +20,10 @@ This is for a body of code. For one pass over a diff, use a code review skill. F
 
 - [ ] 1. **Split** the code into 2 to 4 scopes that can each be read in full, along module lines. More reviewers than that means more overlap to merge.
 - [ ] 2. **Review.** Fill in [references/reviewer-brief.md](references/reviewer-brief.md) once per scope and start the reviewers in parallel, each with its own scratch folder and port. The brief lists the bug classes that passing tests tend to miss.
-- [ ] 3. **Merge** the reports into findings files: one numbered item per defect, duplicates joined, with file and line, the repro's path and output, and the suggested fix. Keep "suspected" items marked as such. Keep repro scripts somewhere the fixer can read.
-- [ ] 4. **Fix.** Give [references/fixer-brief.md](references/fixer-brief.md) and a findings file to a fixer.
+- [ ] 3. **Merge** the reports into findings files: one numbered item per defect, duplicates joined, with file and line, the repro's path and output, and the suggested fix. Keep "suspected" items marked as such. Keep repro scripts somewhere the fixer can read. Before you put a finding off, run the code path it names: one deferred as "stale text" was a crash on every new run.
+- [ ] 4. **Fix.** Give [references/fixer-brief.md](references/fixer-brief.md) and a findings file to a fixer. Whether that is the builder or a new agent depends on cost: see step 4 of `agent-crew`.
 - [ ] 5. **Verify** yourself: run the whole suite and any harness, and read the diff of the test files. If an existing assertion got weaker, send that item back to step 4.
-- [ ] 6. **Recheck.** Send the fixes back to the reviewer, and repeat until a round finds nothing serious. Fixes have brought in serious new bugs while every test passed. Then report what was fixed, what didn't reproduce and every conflict.
+- [ ] 6. **Recheck.** Send the fixes back to the reviewer, or to a new one by the same cost rule, and repeat until a round finds nothing serious. Fixes have brought in serious new bugs while every test passed. Then report what was fixed, what didn't reproduce and every conflict.
 
 ## One fixer or several
 

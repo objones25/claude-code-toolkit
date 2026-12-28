@@ -11,6 +11,8 @@ Fluent text can be wrong in ways rereading doesn't catch. Base each judgment on 
 - Keep the source's scope and caveats. Don't turn "may" into "does", a correlation into a cause, or one study into "research shows". Mark inferences as inferences.
 - Before showing a picked example as typical, look at the rest of the set. If the pick flatters the result, say so.
 - Compute numbers by running the arithmetic.
+- Before publishing a comparison, check that it compares like with like: group sizes, budgets and who survived an earlier selection. A method's share of total cost says little when it had more runs. Compare per run, or drop the number.
+- Check a pull request's state (`gh pr view <n> --json state,mergedAt`) right before you describe it or push to its branch. The user may have merged it since you last looked.
 
 ## Docs about code
 - Check every command, flag, path and example against the code, or run it. Don't document planned behavior as current.
