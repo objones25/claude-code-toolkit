@@ -17,3 +17,7 @@
 ## Subagents
 
 - Ask for a reply under 4,000 characters: the verdict, the worst findings with file and line, what wasn't checked, and the path of a file with the full evidence. Name that file for its contents, because Claude Code stops a subagent from writing `report.md`.
+
+## Runpod MCP tools
+
+- Claude Code cuts the end of this server's instructions. Before the first call in a session, run `read-guide` with id `runpod-mcp`. Follow `pagination.nextCursor` until `hasNextPage` is false before saying something doesn't exist. When a call is rejected for the shape of its arguments, read `describe-tool` instead of trying variants.
