@@ -1,6 +1,6 @@
 ---
 name: recover-card-photos
-description: Recovers photos from a corrupt, unreadable or accidentally formatted SD card or USB stick with ddrescue, PhotoRec and TestDisk, without writing to the card, and sorts them into folders by capture date. Use when a card says it is corrupt or unreadable, the computer offers to format or initialize it, or photos or videos on a camera card have been deleted or lost.
+description: Recovers photos from an SD card or USB stick that is corrupt, unreadable or formatted, without writing to it, and sorts them by capture date. Use when the computer offers to format a card, or photos or videos on it were deleted or lost.
 ---
 
 # Recover photos from a card

@@ -1,6 +1,6 @@
 ---
 name: transcript-page
-description: Turns a video or talk transcript (timed caption JSON, or pasted text with chapters) into a readable HTML page with chapters, timestamped paragraphs and corrected captions. Use when the user asks to make a transcript, captions or a YouTube video into a page, artifact or readable document.
+description: Turns a transcript into a page with chapters, timestamps and corrected captions. Use when the user wants a video or talk transcript, captions or a YouTube video as a readable page, artifact or document.
 ---
 
 # Transcript page

@@ -1,6 +1,6 @@
 ---
 name: revive-dead-gadget
-description: Gets a device working again after its maker shut down the cloud servers it depended on, by finding out what it asks the network for and answering that locally. Use when the user says a company stopped supporting their device, a gadget or smart home device stopped working after a server or app shutdown, or asks to find code that can revive it, self-host its backend or point it at a local server.
+description: Revives a gadget whose maker shut down its servers, by finding what it asks the network for and answering locally. Use when a company stopped supporting a device, a smart home device died after a server or app shutdown, or the user wants to self-host its backend.
 ---
 
 # Revive a dead gadget

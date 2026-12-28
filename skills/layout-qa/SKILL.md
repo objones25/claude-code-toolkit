@@ -1,6 +1,6 @@
 ---
 name: layout-qa
-description: Runs a browser check over every page of a web project in each theme, at desktop and phone widths, with reduced motion and forced colours, after clicking and typing, and writes a markdown report of overflow, clipped or overlapping text, wrapped buttons, split units, font fallback, console errors and accessibility violations. Use after building or changing UI, before calling a page done, or when the user says it looked fine but broke when clicked, something overflows or gets cut off, or it breaks on mobile or in dark mode.
+description: Checks web pages for broken layout in every theme, at desktop and phone widths, after clicking and typing, and reports overflow, clipped or overlapping text, console errors and accessibility violations. Use after building or changing UI, before calling a page done, or when something gets cut off or breaks when clicked, on mobile or in dark mode.
 ---
 
 # Layout QA

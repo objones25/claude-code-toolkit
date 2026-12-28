@@ -1,6 +1,6 @@
 ---
 name: cloudflare-workers
-description: Builds and checks Cloudflare Workers, including a worker that a server publishes data to so a static site can show it. Use when writing, changing, reviewing or deploying a Worker, when wrangler dev or a deploy fails to start, or when the user asks how a site can show data from a private server.
+description: Checks Cloudflare Workers in the real runtime, and builds ones that let a static site show a private server's data. Use when writing, changing, reviewing or deploying a Worker, or when wrangler dev or a deploy fails to start.
 ---
 
 # Cloudflare Workers

@@ -1,6 +1,6 @@
 ---
 name: research-fanout
-description: Sends several researcher subagents across the web in parallel, one territory each, and gets back ranked proposals with a source URL for every claim. Use when the user wants to research many sites or sources at once, dispatch researchers, find ideas or inspiration for what to build next, do competitor research or a market scan, survey APIs, libraries or tools, or run a literature scan.
+description: Dispatches researchers in parallel across the web, one territory each, and merges their ranked proposals with a source URL for every claim. Use when the user says to dispatch or send researchers, wants many sites searched at once, ideas or inspiration for what to build, competitor or market research, a survey of tools, or a literature scan.
 ---
 
 # Research fan-out

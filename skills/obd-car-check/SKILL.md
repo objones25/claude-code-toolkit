@@ -1,6 +1,6 @@
 ---
 name: obd-car-check
-description: Reads a car through an ELM327-style OBD-II adapter (USB or Bluetooth) without changing anything, explains fault codes in plain English with urgency and likely fixes, and checks repair prices. Use when the user has a check engine light, wants a mechanic's quote sanity-checked, wants to inspect a used car before buying, or mentions OBD, OBD2, fault or trouble codes, or a code scanner.
+description: Reads check engine light codes through an OBD-II (ELM327) adapter without changing anything, explains them with urgency and likely fixes, and checks repair prices. Use for a check engine light, a mechanic's quote, a used car inspection, or fault codes and code scanners.
 ---
 
 # OBD car check

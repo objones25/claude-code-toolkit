@@ -1,6 +1,6 @@
 ---
 name: agent-crew
-description: Runs many builder subagents in parallel on one codebase and integrates their work without edit collisions or unchecked "done" claims. Use when the user asks to fan out, parallelize or use a team of agents to build several features, components, pages or fixes in the same repository, or when parallel agents are overwriting each other's work.
+description: Fans out agents to build in one repo, each owning its own files, then checks and integrates their work. Use when the user wants a team of parallel agents for several features, components, pages or fixes, or when agents overwrite each other's work.
 ---
 
 # Agent crew

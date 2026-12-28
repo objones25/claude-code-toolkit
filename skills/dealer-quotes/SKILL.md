@@ -1,6 +1,6 @@
 ---
 name: dealer-quotes
-description: Gets competing out-the-door price quotes by email, by finding sellers that have the exact item in stock and a named manager at each, then drafting the request and follow-ups. Use when buying a car and asking dealers for their best price, comparing dealer quotes, or making several sellers compete on any large purchase with a comparable total price.
+description: Gets car dealers to compete on out-the-door price by email, from a named manager at each dealer with the exact car in stock. Use when buying a car, comparing dealer quotes, or making sellers compete on any large purchase.
 ---
 
 # Competing quotes by email

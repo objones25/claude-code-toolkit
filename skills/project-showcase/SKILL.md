@@ -1,6 +1,6 @@
 ---
 name: project-showcase
-description: Presents a person's projects on a portfolio or showcase page, each through one animation of its own recorded data with plain captions, on one scrolling page. Use when building or redesigning a portfolio, a projects section, a personal site or a showcase of past work, or when the user says the project pages are boring, generic or look like a template.
+description: Designs a portfolio of projects on one scrolling page, each shown by an animation of its own recorded data. Use when building or redesigning a portfolio, projects section or personal site, or when the user says its project pages are boring, generic or look like a template.
 ---
 
 # Project showcase

@@ -1,6 +1,6 @@
 ---
 name: email-feedback-form
-description: Sends a regular email of items (picks, papers, jobs, tasks) with one Google Form that marks all of them, reads the answers back, and learns from them. Use when building a digest or recommendation email that needs feedback, creating Google Forms or sending Gmail from code, or deciding what a person's answers should change.
+description: Emails a digest with one feedback form (Google Forms) for all its items, reads the answers back and learns from them. Use for a digest or recommendation email that needs feedback, creating Google Forms or sending Gmail from code, or deciding what the answers should change.
 ---
 
 # Email with one feedback form

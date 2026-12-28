@@ -1,6 +1,6 @@
 ---
 name: wifi-tuning
-description: Finds why Wi-Fi is slow from a Mac, using speed tests and signal, band and channel readings, then changes router settings one at a time with the user's approval. Use when the user says their Wi-Fi or internet is slow, wants a faster connection, or asks which Wi-Fi channel, band or router setting to use.
+description: Fixes slow Wi-Fi from a Mac, using speed tests and signal, band and channel readings, then router changes one at a time with approval. Use when Wi-Fi or internet is slow, or the user asks which channel, band or router setting to use.
 ---
 
 # Wi-Fi tuning from a Mac

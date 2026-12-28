@@ -1,6 +1,6 @@
 ---
 name: paid-model-pipeline
-description: Builds pipelines that make many paid model calls so that every dollar is recorded, spending stops at a limit, one bad item never loses the run, and a rerun doesn't pay twice. Use when writing or reviewing a batch, agent or scheduled job that calls models through OpenRouter or another paid API, when a run stops on a 402 or a rejected answer, or when recorded cost doesn't match the bill.
+description: "Limits the cost of paid model calls in batch, agent or scheduled jobs: records every dollar, stops at a limit, survives a bad item and never pays twice on a rerun. Use when writing or reviewing a job that calls OpenRouter or another paid API, when a run stops on a 402 or a rejected answer, or when recorded cost doesn't match the bill."
 ---
 
 # Paid model pipelines

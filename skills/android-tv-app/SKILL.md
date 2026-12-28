@@ -1,6 +1,6 @@
 ---
 name: android-tv-app
-description: Builds a small personal app for a Google TV or Android TV and installs it over Wi-Fi with adb, with remote-control navigation and a way to uninstall it. Use when the user wants their own app on their TV, such as a kids channel that only plays videos a parent picked, wants to sideload an app onto a TV, or can't connect adb to a TV or find an installed app on its home screen.
+description: Puts your own app on a Google TV or Android TV over Wi-Fi with adb, with remote-control navigation and a way to uninstall it. Use for a personal TV app such as a kids channel with parent-picked videos, for sideloading, or when adb won't connect or an installed app is missing from the home screen.
 ---
 
 # Personal app on a Google TV
