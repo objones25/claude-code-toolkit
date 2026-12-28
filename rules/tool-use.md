@@ -7,3 +7,9 @@
 - macOS has BSD tools: write `sed -i '' 's/a/b/' file` and `date -v-1d`. GNU forms such as `sed -i 's/a/b/'`, `sed --in-place` and `date -d` fail.
 - The system `python3` has no third-party packages. Use the project's environment (`uv run`), or `uv run --no-project --with <package> python` for a one-off script.
 - For anything that runs over a minute, say what is running, how long it should take and what will show it finished. Run it in the background, wait for its notification instead of using `sleep`, and report when it ends or stalls.
+
+## Output size
+
+- Check the size with `wc -c` before printing or reading files you haven't seen. When they come to more than 20,000 characters, find the part with `grep -n`, then read that range. A range can be too long as well: 860 lines of one report were 88,000 characters. Read it all only when the task needs every part, such as a plan to carry out or a guide to apply.
+- Send test, lint and build output to a file, then look inside it: `cmd > "$log" 2>&1; echo "exit $?"; tail -n 5 "$log"; grep -nE -m 20 'FAILED|Error' "$log"`. When a long command fails, Claude Code drops the middle of its output and keeps no copy.
+- `head` limits lines, not characters. For JSONL, minified or scraped text, add `| cut -c1-200`.
