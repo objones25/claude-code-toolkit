@@ -30,16 +30,18 @@ import kinds
 import label as labeller
 import ledger
 
-__all__ = ["BAR_CELLS", "card", "crates", "load", "refresh", "render", "week", "write_page"]
+__all__ = ["MAST_X", "SAIL_ROWS", "card", "crates", "load", "refresh", "render", "week", "write_page"]
 
 WEEKS_BACK = 8
 USUAL_WEEKS_MIN = 3
 CRATES_MAX = 48
 LIST_MAX = 5
-BAR_CELLS = 24
+SAIL_ROWS = 6
+_SAIL_W = 5
+_CARD_W = 70
+MAST_X = tuple(6 + 9 * i for i in range(7))
 LABEL_TURNS_MAX = 30  # per refresh; a busy day catches up over a few sessions
 _WEEK_S = 7 * 86400
-_EIGHTHS = " ▏▎▍▌▋▊▉"
 _UNITS = (1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000)
 _SLOT = "/*PLATE*/"
 _PARTS_OF_DAY = ((5, "night"), (12, "morning"), (17, "afternoon"), (22, "evening"), (24, "night"))
@@ -157,22 +159,40 @@ def _when(ts: float) -> str:
 
 
 def card(found: dict, *, color: bool) -> str:
-    """The week in a few terminal lines. It reads without colour: the usual is a mark, today is a word."""
-    tick = "\x1b[31m┃\x1b[39m" if color else "┃"
-    lines = [found["headline"]]
-    for d in found["days"]:
-        if d["state"] == "ahead":
-            continue
-        cells = min(d["share"], 1.0) * BAR_CELLS
-        bar = list(("█" * int(cells) + _EIGHTHS[int(cells % 1 * 8)].strip()).ljust(BAR_CELLS, "·"))
+    """The week as a small ship: a sail per day hoisted to its share, a notch at the usual, crates in the hull.
+
+    It reads without colour: the notch is its own character and today flies a pennant.
+    """
+    red, bold = (("\x1b[31m", "\x1b[39m"), ("\x1b[1m", "\x1b[22m")) if color else (("", ""), ("", ""))
+    # One list of cells per row, so a coloured cell still takes one column.
+    names, top, boom, amounts = ([" "] * _CARD_W for _ in range(4))
+    sails = [[" "] * _CARD_W for _ in range(SAIL_ROWS)]
+
+    def put(row: list[str], x: int, text: str) -> None:
+        row[x:x + len(text)] = text
+
+    for d, x in zip(found["days"], MAST_X, strict=True):
+        put(names, x - 1, d["label"])
+        if d["state"] == "today":
+            names[x - 1], names[x + 1] = bold[0] + names[x - 1], names[x + 1] + bold[1]
+            top[x + 1] = "▶"
+        for row in (top, boom, *sails):
+            row[x] = "│"
+        eighths = int(min(d["share"], 1.0) * SAIL_ROWS * 8) if d["state"] != "ahead" else 0
+        for level in range(SAIL_ROWS):
+            cloth = "█" if eighths >= (level + 1) * 8 else " ▁▂▃▄▅▆▇"[max(eighths - level * 8, 0)]
+            put(sails[level], x + 1, cloth * _SAIL_W)
         if d["usual"] is not None:
-            bar[min(int(d["usual"] * BAR_CELLS), BAR_CELLS - 1)] = tick
-        name = f"\x1b[1m{d['label']}\x1b[22m" if color and d["state"] == "today" else d["label"]
-        usual = "" if d["usual_usd"] is None else f"  usual ${d['usual_usd']:,.0f}"
-        lines.append(f"{name} {''.join(bar)}  ${d['usd']:,.0f}{usual}{'  today' if d['state'] == 'today' else ''}")
-    ahead = [d["label"] for d in found["days"] if d["state"] == "ahead"]
-    if ahead:
-        lines.append((", ".join(ahead[:-1]) + " and " + ahead[-1] if len(ahead) > 1 else ahead[0]) + " still to come")
+            sails[min(int(d["usual"] * SAIL_ROWS), SAIL_ROWS - 1)][x] = f"{red[0]}┥{red[1]}"
+        if d["state"] != "ahead":
+            put(amounts, x - 2, f"${d['usd']:,.0f}")
+    deck = list(" ◥" + "━" * (_CARD_W - 4) + "◤ ")
+    for x in MAST_X:
+        deck[x] = "┷"
+    crates = " ".join("▪" * h["main"] + "▫" * h["sub"] for h in found["holds"])
+    hold = f"  ◥ {crates.ljust(_CARD_W - 8)} ◤"
+    rows = [names, top, *reversed(sails), boom, deck]
+    lines = [found["headline"], *("".join(r).rstrip() for r in rows), hold, "".join(amounts).rstrip()]
     if found["holds"]:
         lines.append(" · ".join(f"{h['label']} ${h['main_usd'] + h['sub_usd']:,.0f}" for h in found["holds"]))
     sides = {s["key"]: s["usd"] for s in found["sides"]}
