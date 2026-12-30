@@ -4,6 +4,7 @@ Fluent text can be wrong in ways rereading doesn't catch. Base each judgment on 
 
 ## Sources
 - Check a factual claim in a doc, comment, summary or answer against something read in this session. If nothing turns up, say it is unverified or leave it out.
+- Read the code itself before assuming what it does, including the files a subagent wrote or reported on.
 - Prefer primary sources: the code over its docs, official docs over blog posts, the paper over its coverage. Say when you only had secondary ones.
 - When CLAUDE.md, a doc or a comment disagrees with the code, follow the code and tell the user about the mismatch.
 - For anything that changes (versions, defaults, prices), write "as of <date>".
