@@ -19,8 +19,8 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/label.py" run --turns-max 100   # costs a l
 ```
 
 ```bash
-python3 "${CLAUDE_SKILL_DIR}/scripts/plate.py" week          # this week as JSON: days against the usual, cargo by kind, top lists
-python3 "${CLAUDE_SKILL_DIR}/scripts/plate.py" page --open   # the same week drawn on the schooner Thomas W. Lawson, in the browser
+python3 "${CLAUDE_SKILL_DIR}/scripts/plate.py" week          # the last seven days as JSON: days against the usual, cargo by kind, top lists
+python3 "${CLAUDE_SKILL_DIR}/scripts/plate.py" page --open   # the same days drawn on the schooner Thomas W. Lawson, in the browser
 ```
 
 Asked for the plate with no question, run `page --open` and say the headline.
@@ -35,7 +35,7 @@ The plan's weekly limit reaches Claude Code only through the status line. To dra
 "statusLine": {"type": "command", "command": "python3 <this skill's folder>/scripts/statusline.py"}
 ```
 
-The week runs Sunday to Saturday in local time. A day's "usual" is the median of that weekday over earlier whole weeks, and is left out until there are three.
+The week is the seven local days that end today. A day's "usual" is the median of that weekday over the earlier weeks, and is left out until there are three.
 
 When reporting numbers from it, say these with them:
 

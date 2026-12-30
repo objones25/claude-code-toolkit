@@ -9,7 +9,7 @@ import ledger
 import plate
 from test_ledger import reply, tool, typed, write
 
-NOW = datetime(2026, 12, 23, 15, 0)  # a Wednesday afternoon, local time; its week began on Sunday the 20th
+NOW = datetime(2026, 12, 23, 15, 0)  # a Wednesday afternoon, local time; its seven days began on Thursday the 17th
 
 
 def at(when: datetime) -> str:
@@ -34,20 +34,20 @@ def monday(weeks_ago: int, hour: int = 10) -> datetime:
     return datetime(2026, 12, 21, hour) - timedelta(weeks=weeks_ago)
 
 
-# Three whole earlier weeks, each starting with a Sunday reply so the ledger covers the week: Mondays of 1, 2 and 4 replies.
-HISTORY = [datetime(2026, 12, 20, 9) - timedelta(weeks=w) for w in (1, 2, 3)] + \
+# Three whole earlier weeks, each starting with a Thursday reply so the ledger covers the week: Mondays of 1, 2 and 4 replies.
+HISTORY = [datetime(2026, 12, 17, 9) - timedelta(weeks=w) for w in (1, 2, 3)] + \
     [monday(1)] + [monday(2)] * 2 + [monday(3)] * 4
 THIS_WEEK = [datetime(2026, 12, 20, 12), monday(0), monday(0, 11), datetime(2026, 12, 23, 9)]
 
 
-def test_the_week_runs_sunday_to_saturday_in_local_time(tmp_path):
+def test_the_week_is_the_seven_local_days_that_end_today(tmp_path):
     con, one = build(tmp_path, HISTORY + THIS_WEEK + [datetime(2026, 12, 23, 16)])  # the last is after `now`
     found = plate.week(con, now=NOW.timestamp())
     days = found["days"]
-    assert [d["label"] for d in days] == ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-    assert [d["date"] for d in days][::6] == ["2026-12-20", "2026-12-26"]
-    assert [d["state"] for d in days] == ["past", "past", "past", "today", "ahead", "ahead", "ahead"]
-    assert [round(d["usd"] / one) for d in days] == [1, 2, 0, 1, 0, 0, 0]
+    assert [d["label"] for d in days] == ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"]
+    assert [d["date"] for d in days][::6] == ["2026-12-17", "2026-12-23"]
+    assert [d["state"] for d in days] == ["past"] * 6 + ["today"]
+    assert [round(d["usd"] / one) for d in days] == [0, 0, 0, 1, 2, 0, 1]
     assert found["total_usd"] == pytest.approx(4 * one)
 
 
@@ -55,11 +55,11 @@ def test_a_day_is_measured_against_the_heaviest_day_and_its_usual_weekday(tmp_pa
     con, one = build(tmp_path, HISTORY + THIS_WEEK)
     found = plate.week(con, now=NOW.timestamp())
     assert found["scale_usd"] == pytest.approx(4 * one)  # the Monday three weeks ago
-    mon, sun = found["days"][1], found["days"][0]
+    mon, thu = found["days"][4], found["days"][0]
     assert (mon["share"], mon["usual"]) == (pytest.approx(0.5), pytest.approx(0.5))  # usual Monday: median of 1, 2, 4
-    assert sun["usual_usd"] == pytest.approx(one)
+    assert thu["usual_usd"] == pytest.approx(one)
     assert found["weeks_of_history"] == 3
-    # Earlier weeks up to Wednesday 15:00: 2, 3 and 5 replies.
+    # The same seven days one, two and three weeks earlier, up to 15:00: 2, 3 and 5 replies.
     assert found["usual_by_now_usd"] == pytest.approx(3 * one)
 
 
@@ -189,8 +189,8 @@ def test_refresh_writes_the_card_the_week_and_the_page_and_skips_when_another_is
     write(root / "p" / "s1.jsonl", reply("m1", ts=at(monday(0))))
     labelled = []
     assert plate.refresh(home, root, now=NOW.timestamp(), label=lambda con: labelled.append(1)) is True
-    assert (home / "card.txt").read_text().startswith("Wednesday afternoon: $0 so far this week")
-    assert json.loads((home / "week.json").read_text())["days"][1]["usd"] > 0
+    assert (home / "card.txt").read_text().startswith("Wednesday afternoon: $0 in the last 7 days")
+    assert json.loads((home / "week.json").read_text())["days"][4]["usd"] > 0
     assert "/*PLATE*/" not in (home / "page" / "index.html").read_text()
     assert labelled == [1]
     import fcntl

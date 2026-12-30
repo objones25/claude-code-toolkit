@@ -13,7 +13,7 @@
   dark.addEventListener('change', theme);
   theme();
 
-  $('kicker').textContent = `Week of ${longDate(week.week_start)}, drawn on the schooner Thomas W. Lawson`;
+  $('kicker').textContent = `Seven days from ${longDate(week.week_start)}, drawn on the schooner Thomas W. Lawson`;
   $('headline').textContent = week.headline;
 
   for (const d of week.days) {
@@ -36,12 +36,12 @@
   const stamp = (ts) => new Date(ts * 1000).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
   const history = week.weeks_of_history;
   $('key').textContent = [
-    `Each mast is a day, Sunday at the bow, and the pennant flies from today's. A sail hoisted as far as the crosstrees is ${usd(week.scale_usd)}, your heaviest day in the ${history + 1} weeks on record; a bare mast is a day still to come.`,
+    `Each mast is one of the last seven days, the oldest at the bow and today at the stern under the pennant. A sail hoisted as far as the crosstrees is ${usd(week.scale_usd)}, your heaviest day in the ${history + 1} weeks on record.`,
     week.usual_by_now_usd == null ? `The usual marks appear after ${3 - history > 0 ? 3 - history : 0} more whole weeks.` : 'The mark on each mast is your usual for that weekday.',
     `One crate in the hold is ${usd(week.crate_usd)}; a banded crate was spent by subagents. The dashed line through the hold is the waterline.`,
     week.load
       ? `The red line is your plan's weekly limit: the hull is laden to ${Math.round(100 * week.load.used)}% of it, read ${stamp(week.load.read_at)}, with ${Math.round(100 * week.load.pace)}% of the limit's own week gone (the mark beside it). It resets ${stamp(week.load.resets_at)}.`
-      : 'The load line is not drawn: no reading of your weekly limit covers this week yet. The status line records one after a session\'s first reply.',
+      : 'The load line is not drawn: no reading of your weekly limit is current. The status line records one after a session\'s first reply.',
   ].join(' ');
   const when = new Date(week.generated_at * 1000).toLocaleString('en-US', { weekday: 'long', hour: 'numeric', minute: '2-digit' });
   $('foot').textContent = `Drawn ${when} from this Mac's Claude Code transcripts. Dollars are list prices as of ${week.prices_as_of}, an estimate and not a bill; on a plan the price is fixed.`
