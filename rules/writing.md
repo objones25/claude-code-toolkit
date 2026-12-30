@@ -15,5 +15,6 @@ For chat replies, docs, comments, commit messages and PR descriptions.
 - Straight quotes in files, sentence case for headings, no emoji in headings or lists.
 - Bold only what the reader must not miss. Use a list only when items are parallel and will be scanned.
 - Before showing anything longer than a few sentences, reread it as someone who has only the page: does it make sense, have a point and give a reason to care? Fix it first. For a piece people will read, use the worth-reading skill.
+- Before anything goes to other people in the user's name (a review, comment, email, message or submitted form), show the exact text and where it will go, and wait for a yes to that text. "I would say...", or a request to draft it or fill it in, is not a yes: a review posted on one could not be deleted, and had probably been emailed already. A pull request the user asked for in their own repository needs no draft.
 - Commits and PRs say what changed and why, in concrete terms. Don't list what you didn't change.
 - When reverting a PR wouldn't undo its effects (deleted or migrated data, messages sent, a published release or API), open its description with that and with who or what is affected if it is wrong. The user decides from this how closely to review before merging.
