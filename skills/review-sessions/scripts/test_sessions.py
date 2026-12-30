@@ -61,6 +61,42 @@ def test_each_kind_of_time_is_counted_apart(tmp_path):
     assert seconds(path) == {"claude": 20, "tool": 60, "user": 300}
 
 
+@pytest.mark.parametrize("last_row", [
+    {"isCompactSummary": True, "message": {"role": "user", "content": "This session is being continued."}},
+    {"message": {"role": "user", "content": [{"type": "text", "text": "[Request interrupted by user]"}]}},
+])
+def test_time_away_after_a_turn_with_no_end_record_is_the_users(tmp_path, last_row):
+    log = Log(A).typed(0, "go").says(10, "Working.").row(20, "user", **last_row)
+    assert seconds(log.typed(36020, "next").says(36030, "Done.").save(tmp_path)) == {"claude": 30, "user": 36000}
+
+
+def test_a_hidden_note_does_not_take_the_wait_before_the_row_it_comes_with(tmp_path):
+    note = {"isMeta": True, "message": {"role": "user", "content": "<local-command-caveat>The command below was run"}}
+    path = (Log(A).typed(0, "go").says(10, "Done.").ends(10).row(910, "user", **note).typed(910, "/code-review high")
+            .row(1110, "user", **note).notice(1110).says(1115, "It found one bug.").ends(1115).save(tmp_path))
+    assert seconds(path) == {"claude": 15, "user": 900, "background": 200}
+
+
+def test_a_report_with_the_hidden_flag_still_ends_a_background_wait(tmp_path):
+    log = Log(A).typed(0, "go").says(10, "Started.").ends(10).notice(610)
+    log.rows[-1]["isMeta"] = True
+    assert seconds(log.says(615, "It is done.").save(tmp_path)) == {"claude": 15, "background": 600}
+
+
+def test_a_scheduled_wake_up_is_neither_claude_nor_the_user(tmp_path):
+    path = (Log(A).typed(0, "watch it").says(10, "Watching.").ends(10)
+            .row(3010, "user", message={"role": "user", "content": "<command-name>/steward</command-name>"})
+            .says(3015, "Nothing new.").save(tmp_path))
+    assert seconds(path) == {"claude": 15, "background": 3000}
+
+
+def test_a_call_that_was_killed_does_not_claim_the_time_after_it(tmp_path):
+    path = (Log(A).typed(0, "go").calls(5, "t1").typed(4005, "again").says(4010, "Trying again.").ends(4010)
+            .typed(8010, "more").says(8015, "Done.").save(tmp_path))
+    assert seconds(path) == {"claude": 15, "user": 8000}
+    assert sessions.read(path).unfinished == [2]
+
+
 def test_overlapping_turn_records_add_nothing(tmp_path):
     """Claude Code's turn_duration can reach back over earlier turns. 152 sessions added up to 368 hours instead of 108."""
     path = (Log(A).typed(0, "one").says(20, "First.").ends(20, ms=20_000)
@@ -106,7 +142,9 @@ def test_any_sequence_of_stretches_is_read_back(tmp_path):
             elif kind == "tool":
                 log.calls(at, f"t{i}").returns(at := at + s, f"t{i}")
             elif kind == "user":
-                log.ends(at).typed(at := at + s, "more")
+                if rng.random() < 0.5:  # an interrupt or an API error leaves no end record
+                    log.ends(at)
+                log.typed(at := at + s, "more")
             else:
                 log.ends(at).notice(at := at + s)
         assert seconds(log.save(tmp_path, f"p{n}")) == {k: v for k, v in want.items() if v}
@@ -124,9 +162,41 @@ def test_a_resumed_copy_names_its_original_and_counts_only_its_own_part(tmp_path
     old, new = resumed(tmp_path)
     assert [(c.session, c.shared, c.of, c.last_line) for c in sessions.copies(new)] == [(A, 5, 7 + 1, 5)]
     assert sessions.copies(old) == []
-    found = sessions.read(new, sessions.copied_ids(new))
+    found = sessions.read(new, sessions.copied_ids(sessions.copies(new)))
     assert {k: round(v) for k, v in found.seconds.items() if v} == {"claude": 40}
     assert [m.line for m in found.messages] == [6] and found.calls == []
+
+
+def test_a_copy_and_its_original_each_show_their_own_cost(tmp_path, capsys, monkeypatch):
+    """The ledger files a reply under whichever transcript it read first, here the copy, whose name sorts first."""
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
+
+    def reply(at, key, output):
+        log.row(at, "assistant", message={
+            "role": "assistant", "id": key, "model": "claude-opus-5-6", "content": [{"type": "text", "text": "Done."}],
+            "usage": {"input_tokens": 0, "output_tokens": output, "cache_read_input_tokens": 0,
+                      "cache_creation": {"ephemeral_5m_input_tokens": 0, "ephemeral_1h_input_tokens": 0}}})
+
+    old, new = Log(B).typed(0, "build it"), Log(A)
+    log = old
+    reply(10, "m1", 100_000)  # $20 per million output tokens: $2.00
+    new.rows = [{**r, "sessionId": A} for r in old.rows]
+    log = new.typed(500, "try again")
+    reply(510, "m2", 50_000)  # $1.00
+    both = [log.save(tmp_path / "projects") for log in (old, new)]
+    for path in both:
+        path.write_text(path.read_text().replace('": ', '":'))  # as Claude Code writes them, which the ledger expects
+        agent = path.with_suffix("") / "subagents" / "agent-x1.jsonl"  # the copy holds the subagent's transcript too
+        agent.parent.mkdir(parents=True)
+        log = Log(path.stem)
+        reply(20, "m3", 25_000)  # $0.50
+        agent.write_text(json.dumps(log.rows[0], separators=(",", ":")) + "\n")
+        agent.with_name("agent-x1.meta.json").write_text('{"agentType": "Explore", "description": "Look"}')
+    found = []
+    for path in both:
+        sessions.main(["outline", str(path)])
+        found.append([w for w in capsys.readouterr().out.split() if w.startswith("$")])
+    assert found == [["$2.00", "$0.50", "$0.50"], ["$1.00"]]
 
 
 def test_an_unrelated_session_is_not_a_copy(tmp_path):
@@ -218,6 +288,14 @@ def test_show_prints_calls_and_results_cut_to_length(tmp_path, capsys):
     assert sessions.main(["show", str(path), "2-3", "--chars", "40"]) == 0
     out = capsys.readouterr().out
     assert "make all" in out and "x" * 40 in out and "x" * 41 not in out and "go" not in out
+
+
+def test_a_quote_copied_from_show_is_accepted(tmp_path, capsys):
+    path = Log(A).typed(0, "go").calls(10, "t1", command='echo "hi"').save(tmp_path)
+    sessions.main(["show", str(path), "2-2"])
+    shown = capsys.readouterr().out.split("Bash ")[1].strip()
+    assert '\\"hi\\"' in shown
+    assert sessions.wrong({"transcript": str(path), "lines": [2, 2], "quote": shown, "seconds": 0}) is None
 
 
 def test_a_missing_transcript_is_an_error(tmp_path):

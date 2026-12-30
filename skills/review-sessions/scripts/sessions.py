@@ -59,6 +59,7 @@ class Session:
     turns: list[tuple[Message, dict[str, float]]] = field(default_factory=list)
     messages: list[Message] = field(default_factory=list)
     calls: list[Call] = field(default_factory=list)
+    replies: set[str] = field(default_factory=set)
     unfinished: list[int] = field(default_factory=list)
     damaged: list[int] = field(default_factory=list)
 
@@ -69,6 +70,7 @@ class Copy:
     shared: int
     of: int
     last_line: int
+    ids: frozenset[str] = field(repr=False)
 
 
 @dataclass
@@ -142,25 +144,34 @@ def read(path: Path, skip: frozenset[str] = frozenset()) -> Session:
             s.messages.append(Message(n, at, said))
         elif reply := answered(row):
             s.messages.append(Message(n, at, reply))
-        if kind == "system" and row.get("subtype") == "turn_duration":
-            turn_over = True  # its durationMs is not used: some reach back and count earlier turns again
-        elif kind not in ("user", "assistant"):
+        # A turn_duration row marks a time, but its durationMs is not used: some count earlier turns again.
+        if kind not in ("user", "assistant") and row.get("subtype") != "turn_duration":
             continue
+        if row.get("isMeta") and not row.get("origin") and all(b.get("type") == "text" for b in blocks(row)):
+            continue  # a hidden note, written with the row after it, which says whose the wait was
         # Rows stored again after a compaction keep their old time, which must not turn the clock back.
         gap, last = max(0.0, at - last) if last is not None else 0.0, max(at, last or at)
         origin = (row.get("origin") or {}).get("kind")
-        if open_calls:
+        if said is not None:
+            # What the user types while Claude works is an attachment, so at a typed row Claude had stopped, even when
+            # an interrupt, an error or a compaction left no end record. A call still open here was killed.
+            who = "user"
+            s.unfinished += [line for line, _, _ in open_calls.values()]
+            open_calls.clear()
+        elif open_calls:
             who = "user" if any(b["name"] in ASKS_USER for _, _, b in open_calls.values()) else "tool"
-        elif kind == "user" and origin not in (None, "human"):
+        elif kind == "user" and (origin not in (None, "human") or turn_over):  # a report, or a scheduled wake-up
             who = "background"
         else:
-            who = "user" if turn_over and said is not None else "claude"
+            who = "claude"
+        turn_over = kind == "system"
         s.seconds[who] += gap
         if s.turns:
             s.turns[-1][1][who] += gap
         if kind == "system":
             continue
-        turn_over = False
+        if kind == "assistant" and row["message"].get("id"):
+            s.replies.add(row["message"]["id"])
         if said is not None:
             s.turns.append((s.messages[-1], dict.fromkeys(s.seconds, 0.0)))
         for b in blocks(row):
@@ -172,7 +183,8 @@ def read(path: Path, skip: frozenset[str] = frozenset()) -> Session:
                 what = given.get("description") or given.get("command") or json.dumps(given, ensure_ascii=False)
                 s.calls.append(Call(line, n, call["name"], str(what), at - began,
                                     text_of(b.get("content")) if b.get("is_error") else ""))
-    s.ended, s.unfinished = last or 0.0, [line for line, _, _ in open_calls.values()]
+    s.ended = last or 0.0
+    s.unfinished += [line for line, _, _ in open_calls.values()]
     return s
 
 
@@ -186,21 +198,18 @@ def _began(path: Path, shared: set[str]) -> tuple[str, str]:
     return stamped[0][0], next((t for t, u in stamped if u and u not in shared), "")
 
 
-def _shared(path: Path) -> Iterator[tuple[Path, set[str], dict[str, int]]]:
+def copies(path: Path) -> list[Copy]:
     """Earlier transcripts of the project whose rows this one repeats. A resumed session starts with such a copy, and
     its rows carry the new session's id, so only the uuids and the times show it."""
-    mine = {r["uuid"]: n for n, r in rows(path) if r.get("uuid")}
+    mine, found = {r["uuid"]: n for n, r in rows(path) if r.get("uuid")}, []
     for other in sorted(path.parent.glob("*.jsonl")):
         if other != path and (both := mine.keys() & _ids(other)) and _began(other, both) < _began(path, both):
-            yield other, both, mine
+            found.append(Copy(other.stem, len(both), len(mine), max(mine[u] for u in both), frozenset(both)))
+    return found
 
 
-def copies(path: Path) -> list[Copy]:
-    return [Copy(o.stem, len(both), len(mine), max(mine[u] for u in both)) for o, both, mine in _shared(path)]
-
-
-def copied_ids(path: Path) -> frozenset[str]:
-    return frozenset().union(*(both for _, both, _ in _shared(path)))
+def copied_ids(copied: list[Copy]) -> frozenset[str]:
+    return frozenset().union(*(c.ids for c in copied))
 
 
 def reviews(path: Path, root: Path) -> list[Review]:
@@ -228,18 +237,28 @@ def reviews(path: Path, root: Path) -> list[Review]:
     return found
 
 
-def costs(session: str) -> list[str]:
+def _agents(path: Path) -> set[str]:
+    return {f.stem.removeprefix("agent-") for f in (path.with_suffix("") / "subagents").glob("agent-*.jsonl")}
+
+
+def costs(path: Path, replies: set[str], copied: list[Copy]) -> list[str]:
+    """What this transcript's own replies and subagents cost. The ledger files a reply that stands in two transcripts
+    under one of them, so its session column can't tell a resumed copy from the original."""
+    agents = _agents(path).difference(*(_agents(path.with_name(f"{c.session}.jsonl")) for c in copied))
+    own = {"replies": json.dumps(sorted(replies)), "agents": json.dumps(sorted(agents))}
     con = ledger.connect(ledger.ledger_path())
     ledger.update(con, ledger.ledger_path().parent.parent / "projects")
     lines = []
     for r in con.execute("select agent = '' as main, model, count(distinct agent) as agents, sum(usd) as usd, sum(usd is null) as unpriced,"
                          " max(input + cache_read + write_5m + write_1h) as context"
-                         " from replies where session = ? group by main, model order by main desc, usd desc", (session,)):
+                         " from replies where (agent = '' and id in (select value from json_each(:replies)))"
+                         " or agent in (select value from json_each(:agents))"
+                         " group by main, model order by main desc, usd desc", own):
         who = "main conversation" if r["main"] else f"{r['agents']} subagents"
         lines.append(f"  ${r['usd'] or 0:.2f} {who} on {r['model']}, largest context {r['context'] // 1000}k tokens"
                      + (f", {r['unpriced']} replies without a known price" if r["unpriced"] else ""))
     for r in con.execute("select a.type, a.description, sum(r.usd) as usd, (max(r.ts) - min(r.ts)) / 60 as minutes, r.agent from replies r"
-                         " join agents a on a.id = r.agent where r.session = ? group by r.agent order by usd desc limit 8", (session,)):
+                         " join agents a on a.id = r.agent where r.agent in (select value from json_each(:agents)) group by r.agent order by usd desc limit 8", own):
         lines.append(f"    ${r['usd'] or 0:.2f} {r['minutes']:.1f} min {r['type']}: {one_line(r['description'], 80)} (agent-{r['agent']}.jsonl)")
     return lines
 
@@ -250,7 +269,7 @@ def times(seconds: dict[str, float]) -> str:
 
 def outline(path: Path, root: Path) -> None:
     copied = copies(path)
-    s = read(path, copied_ids(path))
+    s = read(path, copied_ids(copied))
     print(f"\n# {path.stem}  ({s.lines} lines, read {datetime.now().strftime('%H:%M')})")
     for c in copied:
         print(f"! copy of {c.session[:8]}: {c.shared} of {c.of} records are shared, up to line {c.last_line}. They are left out below.")
@@ -262,7 +281,7 @@ def outline(path: Path, root: Path) -> None:
     if s.damaged:
         print(f"! {len(s.damaged)} lines can't be parsed: {s.damaged[:10]}")
     print("Minutes: " + times(s.seconds))
-    print("Cost at API prices:", *costs(path.stem), sep="\n")
+    print("Cost at API prices:", *costs(path, s.replies, copied), sep="\n")
     print("Messages (line, minutes until the next one):")
     spent = {m.line: t for m, t in s.turns}
     for m in s.messages:
@@ -310,7 +329,8 @@ def wrong(finding: dict) -> str | None:
     cited = {n: r for n, r in rows(Path(finding["transcript"])) if first <= n <= last}
     if first not in cited or last not in cited:
         return f"the transcript has no line {first} or no line {last}"
-    if not finding["quote"] or not any(finding["quote"] in t for r in cited.values() for t in strings(r)):
+    if not finding["quote"] or not any(
+            finding["quote"] in t for r in cited.values() for t in (*strings(r), json.dumps(r, ensure_ascii=False))):  # `show` prints JSON
         return "the quote is not on these lines"
     if not (cited[first].get("timestamp") and cited[last].get("timestamp")):
         return "the first or last line has no time: cite the message or call beside it"
