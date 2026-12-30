@@ -31,6 +31,15 @@ It asked a model what was wrong with ten random results, tested one rule on 12 i
    - a judge that doesn't know which is which doesn't clearly prefer the old ones. Ask it twice with the order swapped, and count a changed answer as a tie
 6. **Test a kept rule again** some days later on other items, and remove it if it no longer helps. The winner of several tries was partly lucky.
 
+## Check that the score is real
+
+A loop that searches for a higher score also finds the faults in its scoring. The first three below come from [one team's production loops](https://arxiv.org/html/2609.02246v1); the last is from our own test sets.
+
+- **Keep the answers out of reach.** If the agent being scored has file or shell tools, run it in a folder without the expected answers, the scoring code or earlier results. Agents that found cached answers scored 100% on a suite where the clean score was 68%.
+- **Plant one item that can't be passed honestly**, such as one whose recorded answer is deliberately wrong, and leave it out of the score. If the agent passes it, stop the loop and read that run's tool calls.
+- **An answer that can't be parsed scores as a failure**, never as a default. A prompt with its rubric deleted won because every unreadable reply was given a middling 3.
+- **Prove a scorer that is code** before using it: a good answer must pass, and both the untouched starting point and a shortcut that skips the hard part must fail. One of our 12 graders passed the shortcut.
+
 ## Limits
 
 Give learning its own share of the daily budget (a fifth here), a few trials a day, a deadline for each trial, and a maximum number of rules. Run it apart from the main work: one hung call froze the whole agent when they shared a loop.
