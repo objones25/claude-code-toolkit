@@ -53,6 +53,8 @@ Reread the draft as someone who has only the page. Do this silently, and fix wha
 
 Fixes bring in new problems, so read it once more after changing it. If the user will send or publish something longer than a page, also give it to a fresh subagent with no background, and ask what the point is, where it got lost and what it would cut. You know too much about the draft to notice what is missing.
 
+If the piece argues for something, such as a recommendation, a proposal or an opinion post, being clear is not enough. Give the draft and its sources to a second fresh subagent and tell it to prove the piece wrong: a false fact, a misread source, a better explanation, the strongest objection a reader would raise. Leave out your own reasons, which would steer it. Then check each objection against the sources, because an agent told to find faults also reports ones that aren't there. Fix what holds up, drop the rest, and take any objection that would change the point to the user.
+
 ## 4. Slop
 
 Each of these usually covers for a missing thought. Swapping the word or the punctuation leaves the hole, so work out what the sentence was meant to say and say that, or cut it.
@@ -73,6 +75,6 @@ A word on this list is fine when it is the plain, exact one. A draft can also av
 
 ## 5. Show it
 
-Give the draft, then only what the user has to decide: a reason or claim you need them to confirm, or a result you left out that they may want back. Don't describe the review.
+Give the draft, then only what the user has to decide: a reason or claim you need them to confirm, an objection that would change the point, or a result you left out that they may want back. Don't describe the review.
 
 If they reject it, find which check it failed before changing words. After two rejections, stop and ask them to say the point out loud, as they would to a friend, and build the next draft on that answer.
