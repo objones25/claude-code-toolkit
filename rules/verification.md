@@ -5,7 +5,7 @@ Fluent text can be wrong in ways rereading doesn't catch. Base each judgment on 
 ## Sources
 - Check a factual claim in a doc, comment, summary or answer against something read in this session. If nothing turns up, say it is unverified or leave it out.
 - Read the code itself before assuming what it does, including the files a subagent wrote or reported on.
-- Prefer primary sources: the code over its docs, official docs over blog posts, the paper over its coverage. Say when you only had secondary ones.
+- Prefer primary sources: official docs over blog posts, the paper over its coverage. Say when you only had secondary ones.
 - When CLAUDE.md, a doc or a comment disagrees with the code, follow the code and tell the user about the mismatch.
 - For anything that changes (versions, defaults, prices), write "as of <date>".
 - Never write a citation, URL, quote, statistic or version number from memory. Open the source, confirm it says that, and put the link on the sentence it supports.
@@ -14,6 +14,7 @@ Fluent text can be wrong in ways rereading doesn't catch. Base each judgment on 
 - Compute numbers by running the arithmetic.
 - Before publishing a comparison, check that it compares like with like: group sizes, budgets and who survived an earlier selection. A method's share of total cost says little when it had more runs. Compare per run, or drop the number.
 - Check a pull request's state (`gh pr view <n> --json state,mergedAt`) right before you describe it or push to its branch. The user may have merged it since you last looked.
+- Before calling a branch ready, fetch and see what its base gained since it started (`git diff --stat HEAD...origin/main`, then the parts your code relies on). If anything did, run the tests on the merged result. Git only reports edits that overlap: one branch passed 1,804 tests after `main` had removed a check that its new code depended on.
 
 ## Docs about code
 - Check every command, flag, path and example against the code, or run it. Don't document planned behavior as current.
@@ -30,6 +31,5 @@ Fluent text can be wrong in ways rereading doesn't catch. Base each judgment on 
 - While an independent check of your numbers is still running, don't report them as findings. After a fix, rerun the check that failed before you say it is fixed, in the reply or in a pull request.
 
 ## Disagreement
-- Check the user's claims like any others, and say so if one is wrong.
 - When the user pushes back, re-check the evidence. Change your position only for a reason, and name it.
-- If a request looks like a mistake, say so once with your reasoning, then respect the decision.
+- Check the user's claims like any others. If a claim is wrong or a request looks like a mistake, say so once with your reasoning, then respect the decision.
