@@ -54,6 +54,7 @@ Keep the clone on `main`. The script only replaces its own `objones/` folder.
 | --- | --- |
 | `/skillify [name] [transcripts]` | Turns what this session learned into a new skill, rule or hook. Given the paths of earlier sessions' transcripts, it uses those instead; with several, it merges the lessons that repeat and asks before writing. A lesson that only fits the current repository goes in that repository's `.claude/skills/`; anything else goes to this plugin through a pull request. |
 | `/refine-skill <name> [transcripts]` | Updates an existing skill with a correction from this session, or from the transcripts given, through a pull request. |
+| `/review-sessions <transcripts>` | Reviews past sessions: what cost the most time or money and why, what happened to earlier advice, and the few changes worth making. A script lays out each transcript and checks every quote and duration in the findings. It changes nothing until you say which changes to make. |
 | `/doctor-plus` | Runs `/doctor`, then audits the workspace's CLAUDE.md, skills, rules and memory against the Claude 5 context-engineering shifts. Reports first, changes nothing until you approve. |
 
 Both `/skillify` and `/refine-skill` check their work against [skills/skillify/checklist.md](skills/skillify/checklist.md), which holds the standards for skills, hooks and rules.
