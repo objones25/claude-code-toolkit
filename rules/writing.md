@@ -9,7 +9,6 @@ For chat replies, docs, comments, commit messages and PR descriptions.
 - Never paste or reword sentences from an application, a transcript, notes or another page into a new passage. Take the fact, then write it so it makes sense there and moves that passage's story along. If it has no job there, leave it out.
 - Use plain words and plain verbs: is, has, uses, runs. No cliches, slogans or coined shorthand.
 - Every sentence earns its place. No filler openers or closers, no closing moral, and no second summary of what the reply already said. Stop when the content is done.
-- If something is unknown, say "unknown" or "I didn't check X."
 - Use "not X, but Y" only to correct a misconception somebody stated. Don't group things in threes for rhythm, or write short sentences for drama.
 - At most one em dash per paragraph. Vary sentence length.
 - Straight quotes in files, sentence case for headings, no emoji in headings or lists.
