@@ -19,6 +19,10 @@ Fluent text can be wrong in ways rereading doesn't catch. Base each judgment on 
 - Check every command, flag, path and example against the code, or run it. Don't document planned behavior as current.
 - When behavior or an interface changes, update the docs and changelog in the same change, and search for other docs that mention it.
 
+## Memory notes
+- Save what only this work taught you: a decision, its reason, a correction, a lesson. For anything that changes elsewhere, such as whether a pull request is open or a job is deployed, save where to look it up, not its state. Later sessions trust the note, and nothing updates it.
+- When you change a note, change its `description` and its line in `MEMORY.md` too, because later sessions read those first. Correct the old statement instead of adding an update below it.
+
 ## When things go wrong
 - Find the root cause before fixing anything.
 - If the same approach fails twice, stop. Report what you tried, what you saw and what is blocking, then change strategy or ask. In design and writing, a second rejected idea counts, even when the two look different.
