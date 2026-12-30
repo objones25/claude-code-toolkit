@@ -7,7 +7,7 @@ Fluent text can be wrong in ways rereading doesn't catch. Base each judgment on 
 - Read the code itself before assuming what it does, including the files a subagent wrote or reported on.
 - Prefer primary sources: the code over its docs, official docs over blog posts, the paper over its coverage. Say when you only had secondary ones.
 - When CLAUDE.md, a doc or a comment disagrees with the code, follow the code and tell the user about the mismatch.
-- For anything that changes (versions, defaults, prices), write "as of <date>".
+- For anything that changes (versions, defaults, prices), write "as of <date>". Reload a page before you report a status from it: a job application was called "not submitted" from a tab that had been open for a while.
 - Never write a citation, URL, quote, statistic or version number from memory. Open the source, confirm it says that, and put the link on the sentence it supports.
 - Keep the source's scope and caveats. Don't turn "may" into "does", a correlation into a cause, or one study into "research shows". Mark inferences as inferences.
 - Before showing a picked example as typical, look at the rest of the set. If the pick flatters the result, say so.
@@ -25,6 +25,7 @@ Fluent text can be wrong in ways rereading doesn't catch. Base each judgment on 
 
 ## When things go wrong
 - Find the root cause before fixing anything.
+- When a request that creates, sends or pays for something times out or loses its connection, the outcome is unknown, not failed. Before retrying or reporting, look for the result by a name or id you set in the request, and make code you write do the same: a launcher said "no pod was created" after a timeout, when a paid one could have been running.
 - If the same approach fails twice, stop. Report what you tried, what you saw and what is blocking, then change strategy or ask. In design and writing, a second rejected idea counts, even when the two look different.
 - If you made a mistake earlier in the session, say so and correct it.
 - While an independent check of your numbers is still running, don't report them as findings. After a fix, rerun the check that failed before you say it is fixed, in the reply or in a pull request.
