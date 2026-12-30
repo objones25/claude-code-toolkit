@@ -27,7 +27,7 @@ Asked for the plate with no question, run `page --open` and say the headline.
 
 ## What keeps it current
 
-Nobody runs these by hand. A SessionStart and SessionEnd hook (`scripts/card_hook.py`) draws the card from the ledger, then starts `plate.py refresh` detached. The first session of a day gets the whole ship, later ones three lines. The refresh reads only the new transcript lines, labels up to 30 new turns, and stores `week.json` and the page, so a session start never waits on the transcripts and its card counts up to the last refresh. It opens the page on the first session of each day. One refresh runs at a time, and `refresh.log` holds the last one's errors.
+Nobody runs these by hand. A SessionStart and SessionEnd hook (`scripts/card_hook.py`) draws the card from the ledger, then starts `plate.py refresh` detached. The refresh reads only the new transcript lines, labels up to 30 new turns, and stores `week.json` and the page, so a session start never waits on the transcripts and its card counts up to the last refresh. It opens the page on the first session of each day. One refresh runs at a time, and `refresh.log` holds the last one's errors.
 
 The plan's weekly limit reaches Claude Code only through the status line. To open the card with it and draw it as the ship's load line, set this in `~/.claude/settings.json`; each reading is kept in `limits.json`:
 

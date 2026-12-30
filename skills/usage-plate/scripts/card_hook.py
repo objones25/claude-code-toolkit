@@ -12,7 +12,6 @@ import os
 import subprocess
 import sys
 import time
-from datetime import datetime
 from pathlib import Path
 
 import ledger
@@ -35,12 +34,7 @@ def _text(home: Path) -> str:
     if found["counted_to"] is None:
         return COUNTING
     found["note"] = json.loads((home / "week.json").read_text())["note"]
-    today, shown = datetime.fromtimestamp(now).date().isoformat(), home / "ship-shown"
-    if shown.exists() and shown.read_text() == today:
-        return plate.brief(found)
-    text = plate.card(found, color="NO_COLOR" not in os.environ)
-    shown.write_text(today)
-    return text
+    return plate.card(found, color="NO_COLOR" not in os.environ)
 
 
 def main() -> int:
