@@ -13,7 +13,7 @@ Save what a session learned so the next session does the job right without being
 
 Look back over the session for what Claude could not have known or got wrong at first: the user's corrections, the format they wanted, facts about their work, the steps that worked, the checks that caught mistakes. Leave out what any session would do anyway. If nothing is left, say so and stop.
 
-**Earlier sessions.** If the user gives transcript paths, use those sessions instead of this one. Transcripts run to tens of megabytes, so don't read one whole. List what the user said in each, with line numbers (needs `jq`):
+**Earlier sessions.** If the user gives transcript paths, use those sessions instead of this one. To find sessions worth using, the recall skill's `corrections` command lists what the user objected to in a project. Transcripts run to tens of megabytes, so don't read one whole. List what the user said in each, with line numbers (needs `jq`):
 
 ```bash
 jq -r 'def text: if type == "array" then map(.text? // empty) | join(" ") else tostring end;

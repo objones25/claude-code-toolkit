@@ -1,0 +1,37 @@
+[
+  {
+    "key": "asked-if-running",
+    "title": "You had to ask whether it was still running",
+    "pattern": "[^.!\\n]{0,80}(?:\\bhow'?s it going\\b|\\bstill (?:running|going|working|downloading|training)\\b|\\bare you (?:stuck|still (?!trying))|\\bis it (?:done|finished|stuck)\\b)[^.!\\n]{0,80}"
+  },
+  {
+    "key": "called-slop",
+    "title": "You called the result slop or generic",
+    "pattern": "^.*\\b(?:slop|sloppy|generic|looks? ai|ai[- ]generated)\\b.*$"
+  },
+  {
+    "key": "told-not-to-assume",
+    "title": "You caught an assumption or an unchecked claim",
+    "pattern": "^.*(?:\\b(?:stop|don'?t|do not|quit) (?:just )?(?:assum\\w+|mak(?:e|ing) (?:any )?assumptions|making (?:things|stuff|shit) up|guess\\w*)\\b|\\byou (?:just )?assumed\\b|\\bdid you (?:actually|even|really) (?:read|check|verify|run|test|look)\\b|\\byour (?:claim|assumption) is wrong\\b).*$"
+  },
+  {
+    "key": "repeated-yourself",
+    "title": "You had to repeat an instruction",
+    "pattern": "^.*(?:\\bI (?:already|just) (?:said|told you|asked)\\b|\\bI told you\\b|\\b(?:like|as) I said\\b|\\bhow many times\\b).*$"
+  },
+  {
+    "key": "asked-plain-writing",
+    "title": "You had to ask for plain, clear writing",
+    "pattern": "^.*(?:\\bAI (?:\\w+[ /])?bullshit\\b|\\bbullshit (?:language|wording)\\b|\\bjargon\\b|\\b(?:is|are|was|so|really|very|still) (?:unclear|confusing|wordy)\\b|\\bunclear (?:statement|sentence|wording|language)|\\bwording (?:is|sounds)\\b|\\boverstat\\w+|\\bplain (?:language|english)\\b).*$"
+  },
+  {
+    "key": "acted-unasked",
+    "title": "You questioned or undid something it did",
+    "pattern": "^.*(?:\\bwhy (?:(?:the|in the) \\w+ )?(?:did|are|would|do) you (?!think\\b|recommend\\b|suggest\\b|say\\b)|\\bdid I (?:ask|tell) you\\b|\\bI (?:didn'?t|never) (?:ask|tell|asked|told) (?:you|for)\\b|(?:^|[.!?,] )(?:please |just )?(?:undo|revert) (?:the|that|this|it|your)\\b|\\bwait,? you \\w+ed\\b|\\bstop (?:fucking )?(?:doing|adding|changing|running|using|editing) ).*$"
+  },
+  {
+    "key": "got-it-wrong",
+    "title": "You said it got something wrong",
+    "pattern": "^.*(?:\\byou (?:fucked|messed|screwed)\\b|\\byou (?:didn'?t|never|forgot to|missed|ignored) (?!touch\\b)(?!.*\\bright\\?)\\w+|\\bstill (?:looks? (?:bad|wrong|terrible|awful|horrible|off)|broken|wrong|(?:doesn'?t|isn'?t|not) work)|\\bthat'?s (?:wrong|not (?:right|what I))|\\bnot what I (?:asked|meant|wanted)\\b).*$"
+  }
+]
