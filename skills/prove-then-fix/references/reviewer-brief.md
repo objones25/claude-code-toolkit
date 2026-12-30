@@ -18,6 +18,8 @@ The code passes {the checks it passes, by name and what they cover}. Look for wh
 - **README and doc examples:** run them exactly as written, loaded the way a user would load them, not the way the tests do.
 - **Security in scripts:** path traversal, what a server binds to, command and HTML injection, unescaped user data.
 - **Claims the code doesn't honour:** in docs, comments and any standard the code says it follows.
+- **Failures read as ordinary answers:** a handler that returns `None`, `False` or an empty list, and a caller that takes it to mean "not there" or "no restriction". Make the read fail (bad permissions, a corrupt file) and follow the value: an unreadable rules file can switch an access check off.
+- **Copies that have drifted:** the same logic written twice, or a hand-written version of something an installed library does. Run both on the same edge inputs. A difference is the finding; duplication alone is not.
 - **Bugs this code has had before:** list them with `git log -i --grep=fix --grep=revert -- {scope}`. Look for the same cause in places the fix didn't touch, and for fixes that later changes undid. A commit message is a lead, not proof that the bug is gone.
 
 ## Prove each finding
