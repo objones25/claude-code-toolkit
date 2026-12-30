@@ -12,12 +12,11 @@ A review changes no files. It ends with a short list of changes for the user to 
 ## 1. Outline
 
 ```bash
-R="${CLAUDE_SKILL_DIR}/scripts/sessions.py"
-python3 "$R" outline <transcript> ... > "$SCRATCH/outline.txt"; wc -c "$SCRATCH/outline.txt"
-python3 "$R" show <transcript> 712-721 --chars 1500
+python3 "${CLAUDE_SKILL_DIR}/scripts/sessions.py" outline <transcript> ... > <scratchpad>/outline.txt; wc -c <scratchpad>/outline.txt
+python3 "${CLAUDE_SKILL_DIR}/scripts/sessions.py" show <transcript> 712-721 --chars 1500
 ```
 
-Set `SCRATCH` to the session's scratchpad. The outline gives about 4,000 characters per session: minutes by who had the clock, cost, everything the user said, the slowest calls and the failed ones. Don't write another timeline script: eight earlier reviews each began by writing one. Settle its `!` lines first:
+The outline gives about 4,000 characters per session: minutes by who had the clock, cost, everything the user said, the slowest calls and the failed ones. Don't write another timeline script: eight earlier reviews each began by writing one. Settle its `!` lines first:
 
 - **copy of X.** A resumed session starts with a copy of the earlier one. The outline leaves that part out, so one event isn't counted twice.
 - **named in a prompt in X.** Usually an earlier review. Read its answer and what came after it, because one withdrew its own advice within half an hour. Then report what became of each recommendation: merged, open, withdrawn or still to do. Look for new moments only in what it missed.
@@ -38,9 +37,9 @@ For each change you would recommend, search the rules, skills, agents and hooks 
 
 ## 4. Check the findings
 
-1. Save them as JSON and run `python3 "$R" check findings.json`. The format is at the top of the script. Fix what is wrong until it reports `0 wrong`; numbers copied from an earlier review need this too.
+1. Save them as JSON and run `python3 "${CLAUDE_SKILL_DIR}/scripts/sessions.py" check <scratchpad>/findings.json`. The format is at the top of the script. Fix what is wrong until it reports `0 wrong`; numbers copied from an earlier review need this too.
 2. Start one `objones:checker`. Give it the claims, their lines and the `show` command, without your reasoning, and ask it to refute each cause. Correct or drop what it refutes, and say so.
 
 ## 5. Report
 
-Per session: the moment with its lines, its cost, the cause, the change or "nothing". Then one table of the changes worth making, most valuable first, with the evidence and how many sessions show it. Say what you didn't read. End by asking which ones to make. With a yes, follow `skills/skillify/SKILL.md` from step 2.
+Per session: the moment with its lines, its cost, the cause, the change or "nothing". Then one table of the changes worth making, most valuable first, with the evidence and how many sessions show it. Say what you didn't read. End by asking which ones to make. With a yes, follow `${CLAUDE_SKILL_DIR}/../skillify/SKILL.md` from step 2.
