@@ -52,6 +52,12 @@
     ],
     "SessionStart": [
       {
+        "matcher": "startup|clear",
+        "hooks": [
+          {"type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/skills/recall/scripts/recall.py", "recap"], "timeout": 15}
+        ]
+      },
+      {
         "matcher": "compact",
         "hooks": [
           {"type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/compact_context.py"], "timeout": 10}
