@@ -1,9 +1,10 @@
 """Plants one listed change at a time in a private copy of a repo and records whether its tests notice.
 
     python run.py <repo> <changes.json> <out.json> --python <interpreter> [--tests tests] [--jobs 6]
-                  [--only id,id] [--stub claude,osascript] [--never REGEX] [--timeout 150]
+                  [--only id,id] [--stub claude,osascript] [--never REGEX] [--timeout 150] [--users]
 
 The repo is only read. Copies, a throwaway HOME and the stand-in programs live beside <out.json>.
+Each change meets the tests that import its module and, with --users, if it survives, those of the modules that use that module.
 Results already in <out.json> are kept, so a stopped run resumes with the same command.
 <interpreter> needs pytest and the project's dependencies, and must import the package from the working
 folder, not from an installed copy of the real repo.
@@ -43,12 +44,26 @@ def run(command: list[str], cwd: Path, env: dict, timeout_s: int) -> tuple[int |
         return code, out
 
 
+def _imports(file: str) -> re.Pattern:
+    stem = Path(file).stem
+    return re.compile(rf"^\s*(?:from [\w.]*\b{stem} import|from [\w.]+ import [^\n(]*\b{stem}\b|import [\w.]*\b{stem}\b)", re.MULTILINE)
+
+
 def related(worker: Path, tests: str, file: str) -> list[str]:
     """The test files named for the changed module or importing it; the whole test folder when there are none."""
-    stem = Path(file).stem
-    imports = re.compile(rf"^\s*(?:from [\w.]*\b{stem} import|from [\w.]+ import [^\n(]*\b{stem}\b|import [\w.]*\b{stem}\b)", re.MULTILINE)
+    stem, imports = Path(file).stem, _imports(file)
     found = sorted(str(f.relative_to(worker)) for f in (worker / tests).rglob("test_*.py") if f.stem == f"test_{stem}" or imports.search(f.read_text(errors="replace")))
     return found or [tests]
+
+
+def through_users(worker: Path, tests: str, file: str) -> list[str]:
+    """The other test files, those of the modules that import the changed one. A helper is often tested only through its user."""
+    imports = _imports(file)
+    users = [str(f.relative_to(worker)) for f in (worker / Path(file).parts[0]).rglob("*.py") if imports.search(f.read_text(errors="replace"))]
+    direct = related(worker, tests, file)
+    if direct == [tests]:
+        return []
+    return sorted({t for user in users for t in related(worker, tests, user)} - {tests, *direct})
 
 
 def main() -> None:
@@ -63,6 +78,7 @@ def main() -> None:
     ap.add_argument("--stub", default="", help="programs to replace with one that fails, so no planted bug can run the real one")
     ap.add_argument("--never", default=NEVER, help="lines matching this are never changed")
     ap.add_argument("--timeout", type=int, default=150)
+    ap.add_argument("--users", action="store_true", help="try a survivor on the tests of the modules that use the changed one too")
     a = ap.parse_args()
     began = time.monotonic()
     base = a.out.resolve().parent
@@ -104,7 +120,10 @@ def main() -> None:
             original = file.read_bytes()
             try:
                 file.write_bytes(original[:m["start"]] + m["now_full"].encode() + original[m["end"]:])
-                code, out = run([a.python, "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider", *related(w, a.tests, m["file"])], w, env, a.timeout)
+                code, out = 0, ""
+                for find in (related, through_users) if a.users else (related,):
+                    if code == 0 and (files := find(w, a.tests, m["file"])):
+                        code, out = run([a.python, "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider", *files], w, env, a.timeout)
                 if code == 0:
                     r = {"status": "survived"}
                 else:

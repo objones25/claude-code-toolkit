@@ -85,3 +85,23 @@ def test_a_suite_that_already_fails_is_refused(tmp_path):
     assert script("code_changes.py", repo, "pkg", tmp_path / "code.json").returncode == 0
     done = script("run.py", repo, tmp_path / "code.json", tmp_path / "out.json", "--python", sys.executable)
     assert done.returncode != 0 and "does not pass" in done.stderr
+
+
+def test_a_change_is_caught_by_the_tests_of_a_module_that_uses_the_changed_one(tmp_path):
+    repo = tmp_path / "repo"
+    (repo / "pkg").mkdir(parents=True)
+    (repo / "tests").mkdir()
+    (repo / "pkg/__init__.py").write_text("")
+    (repo / "pkg/low.py").write_text("def big(n):\n    return n > 3\n\n\ndef unchecked(n):\n    return n > 5\n")
+    (repo / "pkg/high.py").write_text("from pkg.low import big\n\n\ndef label(n):\n    return 'big' if big(n) else 'small'\n")
+    (repo / "pkg/untested.py").write_text("from pkg import low\n")
+    (repo / "tests/test_low.py").write_text("import pkg.low\n\n\ndef test_it_loads():\n    assert pkg.low\n")
+    (repo / "tests/test_high.py").write_text("from pkg.high import label\n\n\ndef test_label():\n    assert [label(3), label(4)] == ['small', 'big']\n")
+    assert script("code_changes.py", repo, "pkg", tmp_path / "code.json").returncode == 0
+    done = script("run.py", repo, tmp_path / "code.json", tmp_path / "out.json", "--python", sys.executable, "--jobs", "2", "--users")
+    assert done.returncode == 0, done.stdout + done.stderr
+    results = json.loads((tmp_path / "out.json").read_text())
+    low = [m for m in json.loads((tmp_path / "code.json").read_text()) if m["file"] == "pkg/low.py"]
+    caught = [results[m["id"]] for m in low if m["function"] == "big"]
+    assert caught and all(r["status"] == "caught" and r["by"].startswith("tests/test_high.py") for r in caught)
+    assert {results[m["id"]]["status"] for m in low if m["function"] == "unchecked"} == {"survived"}
