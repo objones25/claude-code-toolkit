@@ -183,7 +183,7 @@
     onSide(mesh, BOW_END + 0.5, STERN_END - 0.5, top_ft, 0.7, INK);
     onSide(mesh, bow_x(0) + 1, aft_x(0.5) - 1, 0.6, 0.6, INK);
     for (const w of windows) {
-      C.box(mesh, { at: [(w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2, 14], size: [w.x1 - w.x0 + 4, w.y1 - w.y0 + 3, 1], material: DARK });
+      C.box(mesh, { at: [(w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2, 14], size: [w.x1 - w.x0 + 4, w.y1 - w.y0 + 3, 1], material: PALE_PAINT });
       const z = HALF + 0.3, c = [[w.x0, w.y0, z], [w.x1, w.y0, z], [w.x1, w.y1, z], [w.x0, w.y1, z]];
       c.forEach((p, i) => C.bar(mesh, p, c[(i + 1) % 4], 0.55, INK));
     }
@@ -323,7 +323,7 @@
     /* the waterline carried across the cutaway as a broken line on the hold's far side, behind the crates */
     for (const w of windows) {
       if (w.y0 - draught_ft > 0 || w.y1 - draught_ft < 0) continue;
-      for (let x = w.x0 + 1; x < w.x1 - 3; x += 7) C.bar(mesh, [x, 0, 15.5], [Math.min(x + 3.5, w.x1 - 1), 0, 15.5], 0.45, PALE);
+      for (let x = w.x0 + 1; x < w.x1 - 3; x += 7) C.bar(mesh, [x, 0, 15.5], [Math.min(x + 3.5, w.x1 - 1), 0, 15.5], 0.3, INK);
     }
     /* close-ruled over the submerged hull, so its depth reads as a tone; open water only a few strokes. The draught
        ladders are left clear */
