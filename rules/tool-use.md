@@ -27,3 +27,7 @@
 
 - Ask for a reply under 4,000 characters: the verdict, the worst findings with file and line, what wasn't checked, and the path of a file with the full evidence. Name that file for its contents, because Claude Code stops a subagent from writing `report.md`.
 - If you are a subagent, run a command that takes up to 10 minutes as one foreground call with `timeout: 600000`. Don't put it in the background and check on it with `sleep`: every check rereads your whole conversation. Leave anything longer to the session that started you, and say so in your report.
+
+## Long sessions
+
+- When a task is finished and its results are saved in files, and the conversation has been compacted or is very long, end the reply by suggesting `/clear` before unrelated work. Name the files the next session should read. Every reply rereads the whole conversation: in one session of about ten job applications, storing and rereading it made up 89% of the main conversation's cost.
