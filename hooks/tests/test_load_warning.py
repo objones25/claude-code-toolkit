@@ -18,6 +18,7 @@ def test_warns_above_twice_the_cores(load):
     assert text is not None
     assert f"{load:.0f} on 14 cores" in text
     assert "under 14" in text
+    assert "without a browser" in text and "under a minute" in text and "without waiting" in text
 
 
 @pytest.mark.parametrize("event_name", ["PostToolUse", "PostToolUseFailure"])
