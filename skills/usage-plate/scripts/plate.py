@@ -6,30 +6,40 @@ with the same weekday in earlier whole weeks, and never with fewer than USUAL_WE
 
     plate.py week              print this week as JSON
     plate.py page [--open]     write the page for this week and print its path
+    plate.py refresh [--open-daily]   what the session hooks run: update the ledger, label new turns,
+                               and store the card, the week and the page for the next session to read
 """
 from __future__ import annotations
 
+import fcntl
 import json
 import math
+import os
 import shutil
 import sqlite3
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from datetime import time as clock
 from pathlib import Path
 from statistics import median
 
 import kinds
+import label as labeller
 import ledger
 
-__all__ = ["crates", "render", "week", "write_page"]
+__all__ = ["BAR_CELLS", "card", "crates", "load", "refresh", "render", "week", "write_page"]
 
 WEEKS_BACK = 8
 USUAL_WEEKS_MIN = 3
 CRATES_MAX = 48
 LIST_MAX = 5
+BAR_CELLS = 24
+LABEL_TURNS_MAX = 30  # per refresh; a busy day catches up over a few sessions
+_WEEK_S = 7 * 86400
+_EIGHTHS = " ▏▎▍▌▋▊▉"
 _UNITS = (1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000)
 _SLOT = "/*PLATE*/"
 _PARTS_OF_DAY = ((5, "night"), (12, "morning"), (17, "afternoon"), (22, "evening"), (24, "night"))
@@ -80,7 +90,18 @@ def _headline(now: datetime, total: float, usual_by_now: float | None, holds: li
     return said + "."
 
 
-def week(con: sqlite3.Connection, *, now: float) -> dict:
+def load(limits: dict | None, *, now: float) -> dict | None:
+    """How full the plan's weekly limit was at its last reading, or None when no reading covers the present window."""
+    window = (limits or {}).get("seven_day")
+    if not window or window["resets_at"] <= now:
+        return None
+    used = window["used_percentage"] / 100
+    # `pace` is how much of the seven-day window had gone by when the share was read.
+    return {"used": min(used, 1.0), "over": used > 1, "pace": min(max(1 - (window["resets_at"] - limits["read_at"]) / _WEEK_S, 0.0), 1.0),
+            "read_at": limits["read_at"], "resets_at": window["resets_at"]}
+
+
+def week(con: sqlite3.Connection, *, now: float, limits: dict | None = None) -> dict:
     """Everything the plate shows for the week that contains `now` (Unix seconds)."""
     today = datetime.fromtimestamp(now).date()
     sunday = today - timedelta(days=(today.weekday() + 1) % 7)
@@ -126,8 +147,84 @@ def week(con: sqlite3.Connection, *, now: float) -> dict:
         "sides": ledger.spend(con, by="side", start=start, end=now),
         "projects": _top(con, "project", start, now), "models": _top(con, "model", start, now),
         "agents": agents, "sessions": sessions,
+        "load": load(limits, now=now), "note": "",
         "unpriced": con.execute("select count(*) from replies where usd is null and ts >= ? and ts < ?", (start, now)).fetchone()[0],
     }
+
+
+def _when(ts: float) -> str:
+    return f"{datetime.fromtimestamp(ts):%a %-I:%M %p}"
+
+
+def card(found: dict, *, color: bool) -> str:
+    """The week in a few terminal lines. It reads without colour: the usual is a mark, today is a word."""
+    tick = "\x1b[31m┃\x1b[39m" if color else "┃"
+    lines = [found["headline"]]
+    for d in found["days"]:
+        if d["state"] == "ahead":
+            continue
+        cells = min(d["share"], 1.0) * BAR_CELLS
+        bar = list(("█" * int(cells) + _EIGHTHS[int(cells % 1 * 8)].strip()).ljust(BAR_CELLS, "·"))
+        if d["usual"] is not None:
+            bar[min(int(d["usual"] * BAR_CELLS), BAR_CELLS - 1)] = tick
+        name = f"\x1b[1m{d['label']}\x1b[22m" if color and d["state"] == "today" else d["label"]
+        usual = "" if d["usual_usd"] is None else f"  usual ${d['usual_usd']:,.0f}"
+        lines.append(f"{name} {''.join(bar)}  ${d['usd']:,.0f}{usual}{'  today' if d['state'] == 'today' else ''}")
+    ahead = [d["label"] for d in found["days"] if d["state"] == "ahead"]
+    if ahead:
+        lines.append((", ".join(ahead[:-1]) + " and " + ahead[-1] if len(ahead) > 1 else ahead[0]) + " still to come")
+    if found["holds"]:
+        lines.append(" · ".join(f"{h['label']} ${h['main_usd'] + h['sub_usd']:,.0f}" for h in found["holds"]))
+    sides = {s["key"]: s["usd"] for s in found["sides"]}
+    lines.append(f"you ${sides.get('main', 0):,.0f} · subagents ${sides.get('subagent', 0):,.0f}")
+    if full := found["load"]:
+        lines.append(f"Weekly limit {full['used']:.0%} used with {full['pace']:.0%} of its week gone"
+                     f" (read {_when(full['read_at'])}, resets {_when(full['resets_at'])})")
+    if found["note"]:
+        lines.append(found["note"])
+    lines.append(f"Drawn {_when(found['generated_at'])} · the ship: /objones:usage-plate")
+    return "\n".join(lines)
+
+
+def _store(path: Path, text: str) -> None:
+    """Replace a file in one step, so a session starting meanwhile reads the old one or the new one, never half."""
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(text)
+    os.replace(temporary, path)
+
+
+def _label(con: sqlite3.Connection) -> None:
+    labeller.run(con, work=ledger.ledger_path().parent / "labeller", turns_max=LABEL_TURNS_MAX, now=time.time())
+
+
+def refresh(home: Path, root: Path, *, now: float, label: Callable[[sqlite3.Connection], object] = _label, open_daily: bool = False) -> bool:
+    """Bring everything a session start reads up to date. Returns False when another refresh is already running."""
+    home.mkdir(parents=True, exist_ok=True)
+    with open(home / "refresh.lock", "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False
+        con = ledger.connect(home / "ledger.sqlite")
+        ledger.update(con, root)
+        note = ""
+        try:
+            label(con)
+        except labeller.LabelError as error:
+            # The week is still right without new labels; the card says they are missing instead of hiding it.
+            note = f"Kinds not labelled: {error}"
+        limits = json.loads((home / "limits.json").read_text()) if (home / "limits.json").exists() else None
+        found = {**week(con, now=now, limits=limits), "note": note}
+        con.close()
+        _store(home / "week.json", json.dumps(found))
+        _store(home / "card.txt", card(found, color="NO_COLOR" not in os.environ))
+        index = write_page(found, home)
+        today = datetime.fromtimestamp(now).date().isoformat()
+        opened = home / "opened"
+        if open_daily and (not opened.exists() or opened.read_text() != today):
+            _store(opened, today)
+            subprocess.run(["open", str(index)], check=True, timeout=10)
+    return True
 
 
 def render(template: str, found: dict) -> str:
@@ -148,11 +245,15 @@ def write_page(found: dict, out: Path) -> Path:
 
 
 def main(argv: list[str]) -> int:
-    if argv not in (["week"], ["page"], ["page", "--open"]):
+    if argv not in (["week"], ["page"], ["page", "--open"], ["refresh"], ["refresh", "--open-daily"]):
         print(__doc__, file=sys.stderr)
         return 2
     path = ledger.ledger_path()
-    found = week(ledger.connect(path), now=time.time())
+    if argv[0] == "refresh":
+        refresh(path.parent, path.parent.parent / "projects", now=time.time(), open_daily=argv[-1] == "--open-daily")
+        return 0
+    limits = json.loads(path.with_name("limits.json").read_text()) if path.with_name("limits.json").exists() else None
+    found = week(ledger.connect(path), now=time.time(), limits=limits)
     if argv == ["week"]:
         print(json.dumps(found, indent=1))
         return 0

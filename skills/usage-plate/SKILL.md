@@ -23,6 +23,18 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/plate.py" week          # this week as JSON
 python3 "${CLAUDE_SKILL_DIR}/scripts/plate.py" page --open   # the same week drawn on the schooner Thomas W. Lawson, in the browser
 ```
 
+Asked for the plate with no question, run `page --open` and say the headline.
+
+## What keeps it current
+
+Nobody runs these by hand. A SessionStart and SessionEnd hook (`scripts/card_hook.py`) prints the card stored in `~/.claude/usage-plate/card.txt`, then starts `plate.py refresh` detached. The refresh reads only the new transcript lines, labels up to 30 new turns, and stores the card, `week.json` and the page for the next session, so a session start never waits on the transcripts. It opens the page on the first session of each day. One refresh runs at a time, and `refresh.log` holds the last one's errors.
+
+The plan's weekly limit reaches Claude Code only through the status line. To draw it as the ship's load line, set this in `~/.claude/settings.json`; each reading is kept in `limits.json`:
+
+```json
+"statusLine": {"type": "command", "command": "python3 <this skill's folder>/scripts/statusline.py"}
+```
+
 The week runs Sunday to Saturday in local time. A day's "usual" is the median of that weekday over earlier whole weeks, and is left out until there are three.
 
 When reporting numbers from it, say these with them:

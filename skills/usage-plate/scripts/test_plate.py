@@ -1,4 +1,5 @@
 """Tests for plate.py. Run from this folder: uv run --isolated --no-project --with pytest python -m pytest"""
+import json
 import time
 from datetime import datetime, timedelta
 
@@ -107,10 +108,104 @@ def test_holds_split_the_week_by_kind_and_by_who_spent_it(tmp_path):
 
 
 def test_the_week_is_written_into_the_page_and_cannot_close_its_script():
-    import json
     found = {"sessions": [{"title": "</script><script>alert(1)</script>"}]}
     html = plate.render('<script type="application/json">/*PLATE*/</script>', found)
     assert html.count("</script>") == 1
     assert json.loads(html.removeprefix('<script type="application/json">').removesuffix("</script>")) == found
     with pytest.raises(ValueError):
         plate.render("no slot here", found)
+
+
+WEEK = {
+    "headline": "Tuesday evening: $1,075 so far this week.", "generated_at": datetime(2026, 12, 29, 18, 56).timestamp(),
+    "days": [{"label": "Sun", "usd": 526.0, "usual_usd": 58.0, "share": 1.0, "usual": 0.11, "state": "past"},
+             {"label": "Mon", "usd": 378.0, "usual_usd": None, "share": 0.72, "usual": None, "state": "past"},
+             {"label": "Tue", "usd": 171.0, "usual_usd": 98.0, "share": 0.33, "usual": 0.19, "state": "today"},
+             *({"label": d, "usd": 0.0, "usual_usd": 100.0, "share": 0.0, "usual": 0.2, "state": "ahead"} for d in ("Wed", "Thu", "Fri", "Sat"))],
+    "holds": [{"label": "build", "main_usd": 265.0, "sub_usd": 259.0}, {"label": "fix", "main_usd": 59.0, "sub_usd": 3.0}],
+    "sides": [{"key": "main", "usd": 611.0}, {"key": "subagent", "usd": 464.0}], "load": None, "note": "",
+}
+
+
+def test_the_card_reads_without_colour_and_fits_a_narrow_terminal():
+    text = plate.card(WEEK, color=False)
+    lines = text.split("\n")
+    assert lines[0] == WEEK["headline"]
+    assert "\x1b" not in text
+    assert max(len(line) for line in lines[1:]) <= 60 and len(lines) <= 10
+    sun, mon, tue = lines[1:4]
+    assert sun.startswith("Sun ") and "$526" in sun and "usual $58" in sun
+    assert sun.count("█") == plate.BAR_CELLS - 1 and "┃" in sun  # the usual mark takes one cell of a full bar
+    assert "usual" not in mon and "┃" not in mon
+    assert "today" in tue
+    assert "Wed, Thu, Fri and Sat still to come" in text
+    assert "build $524 · fix $62" in text
+    assert "you $611 · subagents $464" in text
+    assert "Tue 6:56 PM" in lines[-1]
+
+
+def test_colour_marks_only_the_usual_and_today():
+    text = plate.card(WEEK, color=True)
+    assert text.count("\x1b[31m┃\x1b[39m") == 2
+    assert "\x1b[1mTue\x1b[22m" in text
+    assert plate.card(WEEK, color=False) == text.replace("\x1b[31m", "").replace("\x1b[39m", "").replace("\x1b[1m", "").replace("\x1b[22m", "")
+
+
+def test_the_card_says_how_full_the_weekly_limit_is_when_it_is_known():
+    load = {"used": 0.41, "pace": 0.33, "read_at": datetime(2026, 12, 29, 16, 10).timestamp(), "resets_at": datetime(2027, 1, 1, 9).timestamp()}
+    text = plate.card({**WEEK, "load": load, "note": "labelling failed: claude did not run"}, color=False)
+    assert "Weekly limit 41% used with 33% of its week gone (read Tue 4:10 PM, resets Fri 9:00 AM)" in text
+    assert "labelling failed: claude did not run" in text
+
+
+@pytest.mark.parametrize("limits, load", [
+    (None, None),
+    ({"read_at": 1000.0}, None),
+    # Read a day into a seven-day window that is 62% used.
+    ({"read_at": 1000.0, "seven_day": {"used_percentage": 62, "resets_at": 1000 + 6 * 86400}}, {"used": 0.62, "pace": pytest.approx(1 / 7)}),
+    ({"read_at": 1000.0, "seven_day": {"used_percentage": 130, "resets_at": 1000 + 86400}}, {"used": 1.0, "over": True}),
+    # The window has reset since the reading: the old share says nothing about the new week.
+    ({"read_at": 1000.0, "seven_day": {"used_percentage": 62, "resets_at": 1500}}, None),
+])
+def test_the_load_is_the_last_reading_of_the_weekly_limit(limits, load):
+    found = plate.load(limits, now=2000.0)
+    assert found == load if load is None else {k: found[k] for k in load} == load
+
+
+def test_refresh_writes_the_card_the_week_and_the_page_and_skips_when_another_is_running(tmp_path, monkeypatch):
+    monkeypatch.setenv("NO_COLOR", "1")
+    home, root = tmp_path / "usage-plate", tmp_path / "projects"
+    write(root / "p" / "s1.jsonl", reply("m1", ts=at(monday(0))))
+    labelled = []
+    assert plate.refresh(home, root, now=NOW.timestamp(), label=lambda con: labelled.append(1)) is True
+    assert (home / "card.txt").read_text().startswith("Wednesday afternoon: $0 so far this week")
+    assert json.loads((home / "week.json").read_text())["days"][1]["usd"] > 0
+    assert "/*PLATE*/" not in (home / "page" / "index.html").read_text()
+    assert labelled == [1]
+    import fcntl
+    with open(home / "refresh.lock", "w") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        (home / "card.txt").write_text("old")
+        assert plate.refresh(home, root, now=NOW.timestamp(), label=lambda con: None) is False
+        assert (home / "card.txt").read_text() == "old"
+
+
+def test_a_labelling_failure_is_shown_on_the_card_and_does_not_stop_the_refresh(tmp_path, monkeypatch):
+    import label
+    monkeypatch.setenv("NO_COLOR", "1")
+
+    def fail(con):
+        raise label.LabelError("claude did not run: FileNotFoundError")
+    plate.refresh(tmp_path / "usage-plate", tmp_path / "projects", now=NOW.timestamp(), label=fail)
+    assert "Kinds not labelled: claude did not run: FileNotFoundError" in (tmp_path / "usage-plate" / "card.txt").read_text()
+
+
+def test_the_page_opens_by_itself_once_a_day(tmp_path, monkeypatch):
+    opened = []
+    monkeypatch.setattr(plate.subprocess, "run", lambda args, **kw: opened.append(args))
+    home = tmp_path / "usage-plate"
+    for _ in range(2):
+        plate.refresh(home, tmp_path / "projects", now=NOW.timestamp(), label=lambda con: None, open_daily=True)
+    plate.refresh(home, tmp_path / "projects", now=NOW.timestamp() + 86400, label=lambda con: None, open_daily=True)
+    plate.refresh(home, tmp_path / "projects", now=NOW.timestamp() + 2 * 86400, label=lambda con: None)
+    assert len(opened) == 2 and opened[0][0] == "open"
