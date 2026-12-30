@@ -2,7 +2,7 @@
 import io
 import json
 import time
-from datetime import datetime, timedelta
+from datetime import datetime
 
 import pytest
 
@@ -50,14 +50,10 @@ def test_a_new_session_shows_the_ship_and_refreshes_behind_it(started, monkeypat
     assert kw["start_new_session"] is True
 
 
-def test_only_the_first_session_of_a_day_gets_the_whole_ship(started, monkeypatch, capsys, tmp_path):
-    home = counted(tmp_path)
-    ships = []
-    for _ in range(2):
-        ships.append("◥━" in json.loads(run(monkeypatch, capsys, hook_event_name="SessionStart", source="startup"))["systemMessage"])
-    (home / "ship-shown").write_text((datetime.now().date() - timedelta(days=1)).isoformat())
-    ships.append("◥━" in json.loads(run(monkeypatch, capsys, hook_event_name="SessionStart", source="startup"))["systemMessage"])
-    assert ships == [True, False, True]
+def test_every_session_gets_the_whole_ship(started, monkeypatch, capsys, tmp_path):
+    counted(tmp_path)
+    for source in ("startup", "startup", "resume", "clear"):
+        assert "◥━" in json.loads(run(monkeypatch, capsys, hook_event_name="SessionStart", source=source))["systemMessage"]
 
 
 def test_what_an_older_version_stored_does_not_reach_the_card(started, monkeypatch, capsys, tmp_path):

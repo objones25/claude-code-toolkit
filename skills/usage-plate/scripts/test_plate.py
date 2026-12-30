@@ -160,19 +160,9 @@ def test_the_card_is_a_ship_whose_sails_are_hoisted_to_each_days_share():
     assert "Tue 6:40 PM" in lines[-1]  # how far the ledger had counted, not when the card was drawn
 
 
-def test_later_cards_are_three_lines():
-    load = {"used": 0.12, "over": False, "pace": 0.08, "read_at": datetime(2026, 12, 29, 18, 30).timestamp(), "resets_at": datetime(2027, 1, 5, 7).timestamp()}
-    assert plate.brief({**WEEK, "load": load}).split("\n") == [
-        "Weekly limit: 12% used, 8% of the week gone (read Tue 6:30 PM). Ahead of pace; resets Tue Jan 5, 7:00 AM.",
-        "Last 7 days: $1,075 at list prices, 2.1 times your usual · today $171",
-        "Top project: Design (51%) · full ship: /objones:usage-plate",
-    ]
-    assert plate.brief({**WEEK, "note": "Kinds not labelled: x"}).endswith("\nKinds not labelled: x")
-
-
-def test_a_week_with_nothing_in_it_still_gives_both_cards():
+def test_a_week_with_nothing_in_it_still_gives_a_card():
     empty = {**WEEK, "total_usd": 0.0, "usual_by_now_usd": None, "holds": [], "projects": [], "sessions": [], "sides": [], "counted_to": None}
-    assert "no usual yet" in plate.brief(empty) and "Top project" not in plate.brief(empty)
+    assert "no usual yet" in plate.card(empty, color=False)
     assert "Biggest" not in plate.card(empty, color=False)
 
 

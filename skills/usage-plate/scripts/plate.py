@@ -31,7 +31,7 @@ import kinds
 import label as labeller
 import ledger
 
-__all__ = ["MAST_X", "SAIL_ROWS", "brief", "card", "crates", "load", "refresh", "render", "week", "write_page"]
+__all__ = ["MAST_X", "SAIL_ROWS", "card", "crates", "load", "refresh", "render", "week", "write_page"]
 
 WEEKS_BACK = 8
 USUAL_WEEKS_MIN = 3
@@ -191,17 +191,6 @@ def _opening(found: dict) -> list[str]:
 
 def _folder(project: str) -> str:
     return Path(project).name or "no folder"
-
-
-def brief(found: dict) -> str:
-    """The card for every session after the day's first: the same opening, today, and the top project."""
-    *limit, said = _opening(found)
-    today = next(d["usd"] for d in found["days"] if d["state"] == "today")
-    last = "full ship: /objones:usage-plate"
-    if found["projects"] and found["total_usd"]:
-        top = found["projects"][0]
-        last = f"Top project: {_folder(top['key'])} ({top['usd'] / found['total_usd']:.0%}) · {last}"
-    return "\n".join([*limit, f"{said} · today ${today:,.0f}", last, *([found["note"]] if found["note"] else [])])
 
 
 def card(found: dict, *, color: bool) -> str:
