@@ -27,9 +27,9 @@ Asked for the plate with no question, run `page --open` and say the headline.
 
 ## What keeps it current
 
-Nobody runs these by hand. A SessionStart and SessionEnd hook (`scripts/card_hook.py`) prints the card stored in `~/.claude/usage-plate/card.txt`, then starts `plate.py refresh` detached. The refresh reads only the new transcript lines, labels up to 30 new turns, and stores the card, `week.json` and the page for the next session, so a session start never waits on the transcripts. It opens the page on the first session of each day. One refresh runs at a time, and `refresh.log` holds the last one's errors.
+Nobody runs these by hand. A SessionStart and SessionEnd hook (`scripts/card_hook.py`) draws the card from the ledger, then starts `plate.py refresh` detached. The first session of a day gets the whole ship, later ones three lines. The refresh reads only the new transcript lines, labels up to 30 new turns, and stores `week.json` and the page, so a session start never waits on the transcripts and its card counts up to the last refresh. It opens the page on the first session of each day. One refresh runs at a time, and `refresh.log` holds the last one's errors.
 
-The plan's weekly limit reaches Claude Code only through the status line. To draw it as the ship's load line, set this in `~/.claude/settings.json`; each reading is kept in `limits.json`:
+The plan's weekly limit reaches Claude Code only through the status line. To open the card with it and draw it as the ship's load line, set this in `~/.claude/settings.json`; each reading is kept in `limits.json`:
 
 ```json
 "statusLine": {"type": "command", "command": "python3 <this skill's folder>/scripts/statusline.py"}
@@ -39,6 +39,7 @@ The week is the seven local days that end today. A day's "usual" is the median o
 
 When reporting numbers from it, say these with them:
 
+- The card's forecast for the weekly limit assumes the rate so far continues. It is left out for the first day of the limit's week.
 - Dollars are list prices on the date in `PRICES_AS_OF`, an estimate. On a plan the bill is fixed, and the plan's limit percentages are not in the ledger.
 - `unpriced` replies come from a model or speed with no price in `ledger.py`. Name the model and add its price there; don't leave them out silently.
 - The ledger covers this machine's Claude Code only, and misses the small side calls Claude Code never writes to a transcript (about 7% of its own session totals when measured on 2026-12-29).

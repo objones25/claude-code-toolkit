@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""This week's usage as the numbers the plate draws: seven days, cargo by kind of work, and who spent it.
+"""The last seven days' usage as the numbers the plate draws: seven days, cargo by kind of work, and who spent it.
 
-The week runs Sunday to Saturday in local time, like the seven masts it is drawn on. A day is compared
+The seven local days end today, one for each mast they are drawn on. A day is compared
 with the same weekday in earlier whole weeks, and never with fewer than USUAL_WEEKS_MIN of them.
 
     plate.py week              print this week as JSON
     plate.py page [--open]     write the page for this week and print its path
     plate.py refresh [--open-daily]   what the session hooks run: update the ledger, label new turns,
-                               and store the card, the week and the page for the next session to read
+                               and store the week and the page
 """
 from __future__ import annotations
 
@@ -25,12 +25,13 @@ from datetime import date, datetime, timedelta
 from datetime import time as clock
 from pathlib import Path
 from statistics import median
+from textwrap import shorten
 
 import kinds
 import label as labeller
 import ledger
 
-__all__ = ["MAST_X", "SAIL_ROWS", "card", "crates", "load", "refresh", "render", "week", "write_page"]
+__all__ = ["MAST_X", "SAIL_ROWS", "brief", "card", "crates", "load", "refresh", "render", "week", "write_page"]
 
 WEEKS_BACK = 8
 USUAL_WEEKS_MIN = 3
@@ -42,6 +43,8 @@ _CARD_W = 70
 MAST_X = tuple(6 + 9 * i for i in range(7))
 LABEL_TURNS_MAX = 30  # per refresh; a busy day catches up over a few sessions
 _WEEK_S = 7 * 86400
+_FORECAST_PACE_MIN = 1 / 7  # under a day into the limit's week, one busy evening would decide the forecast
+_TITLE_W = 50
 _UNITS = (1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000)
 _SLOT = "/*PLATE*/"
 _PARTS_OF_DAY = ((5, "night"), (12, "morning"), (17, "afternoon"), (22, "evening"), (24, "night"))
@@ -143,7 +146,8 @@ def week(con: sqlite3.Connection, *, now: float, limits: dict | None = None) -> 
         "select coalesce(s.title, '') as title, r.session, sum(r.usd) as usd from replies r left join sessions s on s.id = r.session"
         " where r.ts >= ? and r.ts < ? group by r.session order by usd desc limit ?", (start, now, LIST_MAX))]
     return {
-        "generated_at": now, "week_start": opening.isoformat(), "prices_as_of": ledger.PRICES_AS_OF,
+        "generated_at": now, "counted_to": con.execute("select max(ts) from replies where ts < ?", (now,)).fetchone()[0],
+        "week_start": opening.isoformat(), "prices_as_of": ledger.PRICES_AS_OF,
         "headline": _headline(datetime.fromtimestamp(now), total, usual_by_now, holds),
         "days": days, "scale_usd": scale, "total_usd": total, "usual_by_now_usd": usual_by_now, "weeks_of_history": len(earlier),
         "holds": holds, "crate_usd": crate_usd, "main_usd": spent.main_usd, "labelled_usd": spent.labelled_usd,
@@ -157,6 +161,47 @@ def week(con: sqlite3.Connection, *, now: float, limits: dict | None = None) -> 
 
 def _when(ts: float) -> str:
     return f"{datetime.fromtimestamp(ts):%a %-I:%M %p}"
+
+
+def _limit_line(full: dict) -> str:
+    """The plan's weekly limit and where it is heading, judged at the moment it was last read."""
+    used, pace, read_at, resets_at = full["used"], full["pace"], full["read_at"], full["resets_at"]
+    if used >= 1:
+        verdict = "Nothing left"
+    elif pace < _FORECAST_PACE_MIN:
+        verdict = "Ahead of pace" if used > pace else "Within pace"
+    elif used > pace:
+        opened = resets_at - _WEEK_S
+        verdict = f"At that rate it runs out around {datetime.fromtimestamp(opened + (read_at - opened) / used):%a %-I %p}"
+    else:
+        verdict = f"At that rate the week ends at {used / pace:.0%}"
+    return (f"Weekly limit: {used:.0%} used, {pace:.0%} of the week gone (read {_when(read_at)})."
+            f" {verdict}; resets {datetime.fromtimestamp(resets_at):%a %b %-d, %-I:%M %p}.")
+
+
+def _opening(found: dict) -> list[str]:
+    """The lines both cards start with: the limit if it is known, then the dollars, without a full stop."""
+    said = f"Last 7 days: ${found['total_usd']:,.0f} at list prices"
+    if usual := found["usual_by_now_usd"]:
+        said += f", {found['total_usd'] / usual:.1f} times your usual"
+    elif usual is None:
+        said += ", no usual yet to compare with"
+    return [*([_limit_line(found["load"])] if found["load"] else []), said]
+
+
+def _folder(project: str) -> str:
+    return Path(project).name or "no folder"
+
+
+def brief(found: dict) -> str:
+    """The card for every session after the day's first: the same opening, today, and the top project."""
+    *limit, said = _opening(found)
+    today = next(d["usd"] for d in found["days"] if d["state"] == "today")
+    last = "full ship: /objones:usage-plate"
+    if found["projects"] and found["total_usd"]:
+        top = found["projects"][0]
+        last = f"Top project: {_folder(top['key'])} ({top['usd'] / found['total_usd']:.0%}) · {last}"
+    return "\n".join([*limit, f"{said} · today ${today:,.0f}", last, *([found["note"]] if found["note"] else [])])
 
 
 def card(found: dict, *, color: bool) -> str:
@@ -193,17 +238,23 @@ def card(found: dict, *, color: bool) -> str:
     crates = " ".join("▪" * h["main"] + "▫" * h["sub"] for h in found["holds"])
     hold = f"  ◥ {crates.ljust(_CARD_W - 8)} ◤"
     rows = [names, top, *reversed(sails), boom, deck]
-    lines = [found["headline"], *("".join(r).rstrip() for r in rows), hold, "".join(amounts).rstrip()]
+    *limit, said = _opening(found)
+    lines = [*limit, said + ".", *("".join(r).rstrip() for r in rows), hold, "".join(amounts).rstrip()]
+    sides = {s["key"]: s["usd"] for s in found["sides"]}
+    lines.append(f"┥ your usual · ▪ you ${sides.get('main', 0):,.0f} · ▫ subagents ${sides.get('subagent', 0):,.0f}"
+                 f" · each crate ${found['crate_usd']}")
     if found["holds"]:
         lines.append(" · ".join(f"{h['label']} ${h['main_usd'] + h['sub_usd']:,.0f}" for h in found["holds"]))
-    sides = {s["key"]: s["usd"] for s in found["sides"]}
-    lines.append(f"you ${sides.get('main', 0):,.0f} · subagents ${sides.get('subagent', 0):,.0f}")
-    if full := found["load"]:
-        lines.append(f"Weekly limit {full['used']:.0%} used with {full['pace']:.0%} of its week gone"
-                     f" (read {_when(full['read_at'])}, resets {_when(full['resets_at'])})")
+    if found["projects"]:
+        lines.append(" · ".join(f"{_folder(p['key'])} ${p['usd']:,.0f}" for p in found["projects"][:3]))
+    if found["sessions"]:
+        top = found["sessions"][0]
+        title = shorten(top["title"], _TITLE_W, placeholder="…") or f"untitled {top['session'][:8]}"
+        lines.append(f"Biggest session: {title}, ${top['usd']:,.0f}")
     if found["note"]:
         lines.append(found["note"])
-    lines.append(f"Drawn {_when(found['generated_at'])} · the ship: /objones:usage-plate")
+    if found["counted_to"]:
+        lines.append(f"Counted to {_when(found['counted_to'])} · the ship: /objones:usage-plate")
     return "\n".join(lines)
 
 
@@ -219,7 +270,7 @@ def _label(con: sqlite3.Connection) -> None:
 
 
 def refresh(home: Path, root: Path, *, now: float, label: Callable[[sqlite3.Connection], object] = _label, open_daily: bool = False) -> bool:
-    """Bring everything a session start reads up to date. Returns False when another refresh is already running."""
+    """Bring the ledger, the stored week and the page up to date. Returns False when another refresh is already running."""
     home.mkdir(parents=True, exist_ok=True)
     with open(home / "refresh.lock", "w") as lock:
         try:
@@ -238,7 +289,6 @@ def refresh(home: Path, root: Path, *, now: float, label: Callable[[sqlite3.Conn
         found = {**week(con, now=now, limits=limits), "note": note}
         con.close()
         _store(home / "week.json", json.dumps(found))
-        _store(home / "card.txt", card(found, color="NO_COLOR" not in os.environ))
         index = write_page(found, home)
         today = datetime.fromtimestamp(now).date().isoformat()
         opened = home / "opened"
