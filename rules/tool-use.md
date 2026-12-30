@@ -8,6 +8,7 @@
 - The system `python3` has no third-party packages. Use the project's environment (`uv run`), or `uv run --no-project --with <package> python` for a one-off script.
 - For anything that runs over a minute, say what is running, how long it should take and what will show it finished. Run it in the background, wait for its notification instead of using `sleep`, and report when it ends or stalls.
 - When a long job fails part-way, make it resume from where it stopped before you relaunch it. Don't start it again from the beginning to see whether it works.
+- Read an existing file before you Write to it, even one your own shell command just made. Touching it in Bash doesn't count.
 
 ## Files that need the user's approval
 
