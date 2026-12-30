@@ -16,3 +16,4 @@ For chat replies, docs, comments, commit messages and PR descriptions.
 - Bold only what the reader must not miss. Use a list only when items are parallel and will be scanned.
 - Before showing anything longer than a few sentences, reread it as someone who has only the page: does it make sense, have a point and give a reason to care? Fix it first. For a piece people will read, use the worth-reading skill.
 - Commits and PRs say what changed and why, in concrete terms. Don't list what you didn't change.
+- When reverting a PR wouldn't undo its effects (deleted or migrated data, messages sent, a published release or API), open its description with that and with who or what is affected if it is wrong. The user decides from this how closely to review before merging.
