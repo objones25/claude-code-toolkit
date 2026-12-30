@@ -2,8 +2,9 @@
 import json
 import time
 
-import ledger
 import pytest
+
+import ledger
 
 USAGE = {"input_tokens": 10, "output_tokens": 100, "cache_read_input_tokens": 1000,
          "cache_creation": {"ephemeral_5m_input_tokens": 20, "ephemeral_1h_input_tokens": 30},

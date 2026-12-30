@@ -1,7 +1,8 @@
 """Tests for kinds.py. Run from this folder: uv run --isolated --no-project --with pytest python -m pytest"""
+import pytest
+
 import kinds
 import ledger
-import pytest
 from test_ledger import reply, tool, typed, write
 
 

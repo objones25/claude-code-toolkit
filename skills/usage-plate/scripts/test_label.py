@@ -3,10 +3,11 @@ import json
 import re
 import subprocess
 
+import pytest
+
 import kinds
 import label
 import ledger
-import pytest
 from test_ledger import reply, tool, typed, write
 
 NOW = 2e9  # long after every transcript line here, so every turn is finished

@@ -1,0 +1,40 @@
+/* The usage plate: a drawing sheet with the ship above and the log beneath. Colours come only from tokens. */
+body { margin: 0; background: var(--bg); color: var(--ink); }
+.plate { max-width: 76rem; margin: 0 auto; padding: var(--space-5) var(--space-5) var(--space-7); }
+
+.plate__kicker { margin: 0; font-style: italic; color: var(--ink-2); font-size: var(--text-s); }
+.plate__headline { margin: var(--space-2) 0 0; max-width: 34em; font-size: var(--text-xl); font-weight: 400; line-height: 1.25; text-wrap: balance; }
+.plate__headline b { font-family: var(--font-mono); font-weight: 400; font-size: 0.92em; }
+
+/* The sheet: ruled border with a second hairline inside it, as on a drawing. */
+.plate__figure { margin: var(--space-5) 0 0; padding: var(--space-4); border: var(--frame); outline: var(--border-w) solid var(--line); outline-offset: -5px; background: var(--surface); }
+.plate__stage { position: relative; }
+.plate__stage lawson-schooner { display: block; width: 100%; }
+.plate__marks { position: absolute; inset: 0; pointer-events: none; }
+.plate__mark { position: absolute; transform: translate(-50%, -100%); text-align: center; line-height: 1.15; white-space: nowrap; }
+.plate__mark i { display: block; font-size: var(--text-s); color: var(--ink-2); }
+.plate__mark span { display: block; font-family: var(--font-mono); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.plate__mark[data-state="today"] i { font-style: normal; font-weight: 700; color: var(--ink); }
+.plate__mark[data-state="ahead"] span { color: var(--ink-3); }
+.plate__holds { position: relative; height: 2.6em; margin-top: var(--space-1); }
+.plate__holds .plate__mark { transform: translate(-50%, 0); }
+.plate__key { margin-top: var(--space-3); padding-top: var(--space-3); border-top: var(--border-w) solid var(--line); font-size: var(--text-s); color: var(--ink-2); max-width: 62em; }
+
+.plate__log { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: var(--space-5) var(--space-6); margin-top: var(--space-6); }
+.plate__table { min-width: 0; }
+.plate__table h2 { margin: 0 0 var(--space-1); font-size: var(--text-m); font-weight: 700; }
+.plate__fixed { table-layout: fixed; }
+.plate__fixed td:first-child { overflow: hidden; text-overflow: ellipsis; }
+.plate__fixed td:last-child { width: 6.5em; }
+.plate__note, .plate__foot { font-size: var(--text-xs); color: var(--ink-3); max-width: 62em; }
+.plate__note { margin: var(--space-2) 0 0; }
+.plate__foot { margin-top: var(--space-6); padding-top: var(--space-3); border-top: var(--border-w) solid var(--line); }
+.plate__over { color: var(--accent); }
+
+@media (max-width: 40rem) {
+  .plate { padding: var(--space-4) var(--space-3) var(--space-6); }
+  .plate__figure { padding: var(--space-2); }
+  /* Six hold names do not fit under a ship this small; the cargo table below carries them. */
+  .plate__holds { display: none; }
+  .plate__mark i { font-size: var(--text-xs); }
+}

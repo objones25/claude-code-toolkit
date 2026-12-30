@@ -63,6 +63,7 @@ def of_turn(text: str, tools: list[tuple[str, str]], agent_usd: dict[str, float]
 
 class Spend(NamedTuple):
     by_kind: dict[str, float]
+    sub_by_kind: dict[str, float]  # the part of by_kind that subagents spent
     main_usd: float  # spent in typed turns of the main conversation
     labelled_usd: float  # the part of main_usd whose kind a model gave; the rest was sorted by rules
 
@@ -89,6 +90,7 @@ def spend(con: sqlite3.Connection, *, start: float, end: float) -> Spend:
     main_usd = labelled_usd = 0.0
     for agent, usd in by_agent.items():
         total[agent_kind.get(agent, "unsorted")] += usd
+    sub = dict(total)
     for prompt, usd in by_turn.items():
         # Replies with no typed prompt are scripted runs; nothing says what they were for.
         if not prompt:
@@ -98,4 +100,4 @@ def spend(con: sqlite3.Connection, *, start: float, end: float) -> Spend:
         if prompt in labels:
             labelled_usd += usd
         total[labels.get(prompt) or of_turn(text[prompt], tools[prompt], dict(started[prompt]))] += usd
-    return Spend(dict(total), main_usd, labelled_usd)
+    return Spend(dict(total), sub, main_usd, labelled_usd)

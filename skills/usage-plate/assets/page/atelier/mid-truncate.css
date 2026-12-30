@@ -1,0 +1,15 @@
+/* mid-truncate: one line that loses its middle. The full string is in flow and gives the element its width;
+   the shortened one is drawn over it. */
+mid-truncate { display: inline-block; position: relative; max-width: 100%; min-width: 0; overflow: clip; white-space: nowrap; }
+.mid-truncate__full { display: inline-block; white-space: nowrap; }
+/* one click takes the whole string. The short copy never takes part in a selection */
+mid-truncate[data-truncated] .mid-truncate__full { color: transparent; -webkit-user-select: all; user-select: all; }
+mid-truncate[data-truncated] .mid-truncate__full::selection { color: transparent; background: var(--mid-truncate-select, var(--accent-soft)); }
+.mid-truncate__short { position: absolute; left: 0; top: 0; white-space: pre; pointer-events: none; -webkit-user-select: none; user-select: none; }
+mid-truncate:not([data-truncated]) .mid-truncate__short { visibility: hidden; }
+mid-truncate:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.mid-truncate__tip { position: fixed; inset: auto; margin: 0; box-sizing: border-box; max-width: min(36rem, calc(100vw - 16px)); padding: var(--space-2) var(--space-3); background: var(--surface); color: var(--ink); border: var(--border-w) solid var(--line-strong); border-radius: var(--radius-surface); corner-shape: var(--corner-shape-surface); box-shadow: var(--shadow-2); font: var(--weight-body) var(--text-s)/1.4 var(--font-mono); letter-spacing: 0; text-transform: none; text-align: left; white-space: normal; overflow-wrap: anywhere; -webkit-user-select: none; user-select: none; }
+@media (forced-colors: active) {
+  mid-truncate[data-truncated] .mid-truncate__full::selection { background: Highlight; }
+  .mid-truncate__tip { border-color: CanvasText; }
+}
