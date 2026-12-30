@@ -28,3 +28,4 @@ Check every new or changed file against its section. Fix what fails and check ag
 
 - One topic per file, short enough to load in every session. A rule for some files only gets `paths:` frontmatter.
 - A rule line fixes something Claude gets wrong without it, and repeats no skill, hook or CLAUDE.md.
+- Adding a line means looking for one to remove. Reread the whole file, and in the same change merge what overlaps and delete what the new line replaces. Nothing else retires a rule: `rules/` and `CLAUDE.md` doubled in five days of pull requests that almost only added. Put the size before and after (`cat rules/*.md CLAUDE.md | wc -c`) in the pull request, and if nothing could go, say so there.
