@@ -11,7 +11,7 @@ Save what a session learned so the next session does the job right without being
 
 ## 1. Find the lesson
 
-Look back over the session for what Claude could not have known or got wrong at first: the user's corrections, the format they wanted, facts about their work, the steps that worked, the checks that caught mistakes. Leave out what any session would do anyway. If nothing is left, say so and stop.
+Look back over the session for what Claude could not have known or got wrong at first: the user's corrections, the format they wanted, facts about their work, the steps that worked, the checks that caught mistakes. Leave out what any session would do anyway. Ask how far each correction reaches: "make this button red" is about one button, not a rule that buttons are red. Keep it only if the user's reason, or the same correction in another session, shows it applies beyond that case. If nothing is left, say so and stop.
 
 **Earlier sessions.** If the user gives transcript paths, use those sessions instead of this one. To find sessions worth using, the recall skill's `corrections` command lists what the user objected to in a project. Transcripts run to tens of megabytes, so don't read one whole. List what the user said in each, with line numbers (needs `jq`):
 
@@ -29,7 +29,7 @@ This covers typed messages, messages sent while Claude was working, answers to q
 
 ## 2. Pick where it goes
 
-- **A skill** for know-how about one kind of task. **A rule** for a short standing policy. **A hook** for something that must hold every time. CLAUDE.md in the toolkit has the full table.
+- **A skill** for know-how about one kind of task. **A rule** for a short standing policy. **A hook** for something that must hold every time. If a correction keeps coming back and a program could spot it, write the check (a hook, or a lint rule in that project) instead of rewording the instruction. CLAUDE.md in the toolkit has the full table.
 - **Plugin or project.** A lesson tied to the repository the session worked in (its deploy steps, its layout) goes in that project's `.claude/skills/<name>/SKILL.md`: write it there, check it against the checklist in step 4, and tell the user. If no lesson is left for the plugin, stop. Anything useful in other projects goes to the plugin. Say which you picked and why.
 
 ## 3. Open a worktree of the toolkit
