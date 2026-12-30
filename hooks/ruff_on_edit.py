@@ -5,7 +5,9 @@ Runs `ruff format`, then `ruff check --fix`, then reports what is left to Claude
 additionalContext, saying when the file was rewritten so Claude reads it again.
 Does nothing when the file isn't Python, the project doesn't configure ruff (ruff.toml,
 .ruff.toml or [tool.ruff] in pyproject.toml), or ruff isn't installed (project .venv first,
-then PATH), so it never restyles a repo that hasn't chosen ruff.
+then PATH), so it never restyles a repo that hasn't chosen ruff. Skips `ruff format` when the
+committed version of the file isn't format-clean: such a project lints with ruff but doesn't
+format with it, and one edit would restyle the whole file.
 Type errors come from the pyright-lsp plugin, which sends them to Claude after each edit.
 """
 from __future__ import annotations
@@ -63,8 +65,17 @@ def find_ruff(root: Path) -> str | None:
     return shutil.which("ruff")
 
 
-def run(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=RUFF_TIMEOUT_S, check=False)
+def run(args: list[str], cwd: Path, stdin: str | None = None) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(args, cwd=cwd, input=stdin, capture_output=True, text=True, timeout=RUFF_TIMEOUT_S,
+                          check=False)
+
+
+def formats_with_ruff(ruff: str, path: Path, root: Path) -> bool:
+    """False when the committed file isn't format-clean. A file git doesn't have yet has no style to keep."""
+    head = run(["git", "show", f"HEAD:./{path.name}"], path.parent)
+    if head.returncode != 0:
+        return True
+    return run([ruff, "format", "--check", "--stdin-filename", str(path), "-"], root, head.stdout).returncode == 0
 
 
 def main() -> int:
@@ -81,7 +92,8 @@ def main() -> int:
         return 0
     before = path.read_bytes()
     try:
-        run([ruff, "format", "--quiet", str(path)], root)
+        if formats_with_ruff(ruff, path, root):
+            run([ruff, "format", "--quiet", str(path)], root)
         run([ruff, "check", "--fix", "--quiet", str(path)], root)
         result = run([ruff, "check", "--output-format", "concise", "--no-fix", str(path)], root)
     except (OSError, subprocess.TimeoutExpired):
