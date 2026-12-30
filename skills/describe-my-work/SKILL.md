@@ -83,4 +83,4 @@ Show the text in the chat before putting it in a file, form or page mock-up. Ins
 
 When a draft is rejected, find which part of the shape is missing before rewording. After two rejections, stop drafting and ask how they would say it to a friend. One application answer failed four drafts and was accepted once it was built on that reply. If the project has a writing guide, add the rejected pattern to it.
 
-For a page that shows projects through pictures, use the project-showcase skill for the page and this one for its sentences.
+For a page that shows projects through pictures, use the project-showcase skill (in the objones-extras plugin) for the page and this one for its sentences.

@@ -1,10 +1,12 @@
 # claude-code-toolkit
 
-The `objones` Claude Code plugin: personal skills, hooks and rules, added one at a time from real work. Remote `main` is the single source of truth; every change lands through a pull request (`main` is protected and `bash_guard` blocks commits and pushes to it). One pull request per skill, except that a `/skillify` run over several sessions opens one for all its lessons.
+The `objones` Claude Code plugin and its two optional companions: personal skills, hooks and rules, added one at a time from real work. Remote `main` is the single source of truth; every change lands through a pull request (`main` is protected and `bash_guard` blocks commits and pushes to it). One pull request per skill, except that a `/skillify` run over several sessions opens one for all its lessons.
 
 ```
-.claude-plugin/          plugin.json and marketplace.json (marketplace objones25, plugin objones)
+.claude-plugin/          plugin.json and marketplace.json (marketplace objones25, plugins objones, objones-ml, objones-extras)
 skills/<name>/           SKILL.md, plus scripts/, references/, assets/ as needed
+ml/                      plugin objones-ml: its own .claude-plugin/plugin.json and skills/, installed per ML project
+extras/                  plugin objones-extras: the same layout, for occasional skills, off by default
 agents/                  subagent types, started as objones:<name>
 hooks/                   hook scripts, hooks.json, tests/
 rules/                   always-on or path-scoped standards, installed by scripts/install_rules.py
@@ -22,7 +24,7 @@ Ask which layer a fix belongs in before writing it.
 | Agent | a kind of delegated work needs its own tool list | when a session starts that agent |
 | Hook | it must hold every time, or it is a chore Claude should not have to remember | on its event, every time |
 
-Change a policy in one place and delete it everywhere else. There is no `commands/` folder: anything run by hand is a skill with `disable-model-invocation: true`. Before adding or changing a skill, hook or rule, check it against [skills/skillify/checklist.md](skills/skillify/checklist.md); `/skillify` and `/refine-skill` do this for you.
+A new skill goes in `skills/` only if it serves work in any project; one for ML or paid-model work goes in `ml/skills/`, and an occasional or single-subject one in `extras/skills/`, because every skill in `skills/` is listed in every session. Change a policy in one place and delete it everywhere else. There is no `commands/` folder: anything run by hand is a skill with `disable-model-invocation: true`. Before adding or changing a skill, hook or rule, check it against [skills/skillify/checklist.md](skills/skillify/checklist.md); `/skillify` and `/refine-skill` do this for you.
 
 ## Gotchas
 
@@ -40,5 +42,5 @@ Change a policy in one place and delete it everywhere else. There is no `command
 | After changing | Run from the repo root |
 | --- | --- |
 | A hook or `scripts/` | `uv run --isolated --no-project --with pytest python -m pytest hooks/tests scripts/tests` |
-| The plugin manifests or a skill | `claude plugin validate .` |
+| The plugin manifests or a skill | `claude plugin validate .`, and `claude plugin validate ml` or `extras` for a skill there |
 | A skill's scripts | its own tests, from its folder |

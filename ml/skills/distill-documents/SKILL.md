@@ -43,4 +43,4 @@ New ideas need three checks, in order of cost: does it follow, and is it routine
 
 ## Related skills
 
-Topics and areas: `sort-by-content`. Drawing the result: `brain-map`. Trying a change to any of these steps: `trial-on-a-copy`.
+Topics and areas: `sort-by-content`. Drawing the result: `brain-map`, in the objones-extras plugin. Trying a change to any of these steps: `trial-on-a-copy`.

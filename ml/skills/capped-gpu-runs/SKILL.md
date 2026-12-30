@@ -32,6 +32,7 @@ Reference implementation, tested with fakes for `curl` and RunPod: `objones25/ll
 
 ## Pod facts learned the hard way
 
+- Claude Code cuts the end of the Runpod MCP server's instructions. Before its first call in a session, run `read-guide` with id `runpod-mcp`. Follow `pagination.nextCursor` until `hasNextPage` is false before saying something doesn't exist. When a call is rejected for the shape of its arguments, read `describe-tool` instead of trying variants.
 - Probe download speed for 10 s (PyPI and Hugging Face) and self-delete below 10 MB/s: one region gave 47 KB/s, about 17 hours for the install.
 - Put the virtual environment on the pod's own disk, not the network volume: unpacking about 3 GB of CUDA wheels there ran past uv's 30 s timeout. Set `UV_HTTP_TIMEOUT=300` and retry the sync a few times.
 - Data centers with network volumes can have no free GPU of the type you planned. Allow a second GPU type, with its price, decided before launch.

@@ -25,7 +25,7 @@ Each project is shown by one picture of it working, drawn from what it actually 
 
 - **One scrolling page, no project pages.** A section per project, with a heading, a few plain sentences, links and the picture, laid out to suit that picture. Old project addresses redirect to the section's `#id`.
 - **The picture is the mechanism, from recorded data.** Examples that worked:
-  - an RL agent: every frozen evaluation episode as a dot crossing the game's map, turning red as it reaches the milestone, beside footage of one of them (the runs-on-a-map skill). An earlier version drew each episode as a line and read as a tangle;
+  - an RL agent: every frozen evaluation episode as a dot crossing the game's map, turning red as it reaches the milestone, beside footage of one of them (the runs-on-a-map skill, in the objones-ml plugin). An earlier version drew each episode as a line and read as a tangle;
   - a language model: its answer to a question set large, with an arc from each written word to the words its attention heads looked at. Pointing at a word picks out its arcs. This replaced rows of padded and packed training data;
   - a query rewriter: real questions with the model's changes marked in red pen, crossings-out and insertions. This replaced a chart of ranks;
   - a design plugin: one of its own live pieces walking across a film of its gallery;
