@@ -21,6 +21,10 @@ Most tasks need one or two. Pick only the kinds that change the result, and skip
 
 The rewritten prompt ends with what counts as a pass, checkable without trusting Claude's own judgement: a test that passes, numbers that trace back to a source file, a command's output, a measurable target, or a named person's sign-off. "Looks good" and "high quality" are not checks.
 
+Name the ways the task could look finished and still be wrong, and pick a check that the most harmful of them would fail. "Move login to the new API" can end with everyone signed out, and a successful new login won't show it; a session opened before the change that still works after it will. If the user hasn't said which outcome they want, write the one you assumed into the prompt so they can correct it.
+
+Have the prompt ask for the check's actual output in the final reply, because the user wasn't there to see it run.
+
 ## Reply
 
 Use this shape exactly, then stop. Don't start the work; the user runs the prompt.
