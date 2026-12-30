@@ -8,6 +8,7 @@
 - The system `python3` has no third-party packages. Use the project's environment (`uv run`), or `uv run --no-project --with <package> python` for a one-off script.
 - For anything that runs over a minute, say what is running, how long it should take and what will show it finished. Run it in the background, wait for its notification instead of using `sleep`, and report when it ends or stalls.
 - When the last checks on a change will take more than a few minutes, start them, then send the user a short account to judge while they run: what you built and how it works, the choices you made that they didn't ask for, and why the checks need to cover that much. If they object, stop the run. Passing tests can't show that a choice was wrong: one results page passed 727 while its ranking rule hid the leader in 8 of 10 groups.
+- Start a command that commits, pushes or opens a pull request with `set -e -o pipefail`. Without it, one went on after its check and its `cd` had failed, and committed a leftover conflict marker under another repository's message.
 - When a long job fails part-way, make it resume from where it stopped before you relaunch it. Don't start it again from the beginning to see whether it works.
 - Read an existing file before you Write to it, even one your own shell command just made. Touching it in Bash doesn't count.
 
