@@ -121,9 +121,54 @@ def decision(command: str, cwd: Path) -> str:
     return found[0] if found else "allow"
 
 
+def install_hook(folder: Path, name: str = "pre-commit") -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / name).write_text("#!/bin/sh\nexit 0\n")
+    (folder / name).chmod(0o755)
+
+
 @pytest.mark.parametrize(("command", "expected"), CASES + MORE_CASES)
 def test_decision(repo, main_repo, command, expected):
+    install_hook(repo / ".git" / "hooks")
     assert decision(command.replace("{main}", str(main_repo)), repo) == expected
+
+
+COMMIT_WITHOUT_HOOKS = "git -c core.hooksPath=/dev/null commit -m x -- tests/a.py"
+PUSH_WITHOUT_HOOKS = "git -c core.hooksPath=/dev/null push origin feat/x"
+
+
+@pytest.mark.parametrize("command", [COMMIT_WITHOUT_HOOKS, PUSH_WITHOUT_HOOKS])
+def test_hooks_may_be_switched_off_where_there_are_none(repo, command):
+    """Claude Code's /ship and /steward accept only this form of commit."""
+    (repo / ".git" / "hooks").mkdir(exist_ok=True)
+    (repo / ".git" / "hooks" / "pre-commit.sample").write_text("#!/bin/sh\n")
+    assert decision(command, repo) == "allow"
+
+
+@pytest.mark.parametrize("command", [COMMIT_WITHOUT_HOOKS, PUSH_WITHOUT_HOOKS])
+@pytest.mark.parametrize("name", ["pre-commit", "pre-push"])
+def test_an_installed_hook_may_not_be_switched_off(repo, command, name):
+    install_hook(repo / ".git" / "hooks", name)
+    assert decision(command, repo) == "deny"
+
+
+def test_a_hook_in_a_configured_folder_may_not_be_switched_off(repo):
+    install_hook(repo / ".husky")
+    subprocess.run(["git", "-C", str(repo), "config", "core.hooksPath", ".husky"], check=True, timeout=30)
+    assert decision(COMMIT_WITHOUT_HOOKS, repo) == "deny"
+    assert decision(f"cd tests && {COMMIT_WITHOUT_HOOKS}", repo) == "deny"
+
+
+def test_a_hook_seen_from_a_worktree_may_not_be_switched_off(repo, tmp_path):
+    install_hook(repo / ".git" / "hooks")
+    other = tmp_path / "other"
+    subprocess.run(["git", "-C", str(repo), "worktree", "add", "-q", "-b", "feat/z", str(other)], check=True, timeout=30)
+    assert decision(COMMIT_WITHOUT_HOOKS, other) == "deny"
+
+
+@pytest.mark.parametrize("command", [COMMIT_WITHOUT_HOOKS, "git -c core.hooksPath=/dev/null push origin main"])
+def test_main_stays_protected_with_hooks_switched_off(main_repo, command):
+    assert decision(command, main_repo) == "deny"
 
 
 @pytest.mark.parametrize(("command", "expected"), [

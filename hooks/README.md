@@ -22,7 +22,7 @@ Denied:
 
 - committing to `main` or `master`, except a repo's first commit
 - pushing to `main` or `master`, force pushes with or without a lease, deleting a remote branch, `--mirror` and `--all`
-- skipping git hooks with `--no-verify` or `core.hooksPath`
+- skipping git hooks with `--no-verify`, or with `core.hooksPath` in a repository that has any installed
 - `git reset --hard`, `git checkout -- <path>`, `git restore`, `git clean -f` and `git switch --discard-changes` while there are changes they would lose
 - `rm -r` of `/`, `~`, `.`, `..`, a bare glob, any repo's root, the current folder or one above it, or a path that starts with a variable that might be empty (`"$DIR/"`; write `"${DIR:?}/"`)
 - `git add` and `git commit` that would take in an ML artifact over 1 MB (`.pt`, `.ckpt`, `.safetensors`, `.npy`, `.parquet` and others), any file over 10 MB, a credential file, or a file containing an API key, token or private key
