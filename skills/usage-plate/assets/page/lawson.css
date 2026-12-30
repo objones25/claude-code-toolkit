@@ -1,0 +1,39 @@
+/* lawson: a naval architect's sail plan of 1902. Drawing linen, iron-gall ink that has gone blue-black, and one
+   red lead, the paint a load line is cut in with. Square corners and ruled frames, as on a drawing; motion hauls
+   like canvas going up a mast, slow to start and slow to settle.
+   https://fonts.googleapis.com/css2?family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Courier+Prime:wght@400;700&display=swap */
+[data-theme="lawson"] {
+  color-scheme: light;
+  --bg: oklch(94.5% 0.022 88); --surface: oklch(96.8% 0.018 90); --surface-2: oklch(91% 0.026 86);
+  --ink: oklch(24% 0.035 255); --ink-2: oklch(37% 0.032 255); --ink-3: oklch(47% 0.028 255);
+  --line: oklch(82% 0.03 85); --line-strong: oklch(40% 0.032 255);
+  --accent: oklch(50% 0.17 33); --accent-ink: oklch(97.5% 0.015 90); --accent-soft: oklch(89% 0.05 40); --focus: oklch(50% 0.17 33);
+  --good: oklch(47% 0.1 160); --warn: oklch(50% 0.11 75); --bad: oklch(48% 0.17 27);
+  --viz-1: oklch(50% 0.17 33); --viz-2: oklch(42% 0.08 250); --viz-3: oklch(50% 0.09 180); --viz-4: oklch(52% 0.1 80); --viz-5: oklch(48% 0.09 320); --viz-6: oklch(40% 0.02 255);
+  --viz-seq-lo: oklch(91% 0.04 40); --viz-seq-hi: oklch(40% 0.15 33);
+  --font-body: "Old Standard TT", Georgia, serif; --font-display: "Old Standard TT", Georgia, serif; --font-mono: "Courier Prime", ui-monospace, monospace;
+  --radius-s: 0; --radius-m: 0; --radius-l: 0; --radius-control: 0; --radius-surface: 0; --radius-tag: 0;
+  --corner-shape-control: round; --corner-shape-surface: round; --corner-shape-tag: round;
+  --ease-out: cubic-bezier(0.3, 0, 0.1, 1); --ease-in-out: cubic-bezier(0.7, 0, 0.2, 1);
+  --dur-1: 140ms; --dur-2: 320ms; --dur-3: 800ms; --dur-4: 1600ms;
+  --frame: var(--border-w) solid var(--line-strong); --heading-rule: 1px solid var(--line-strong); --heading-rule-gap: 0.3em;
+  --backdrop: none; --backdrop-size: auto;
+}
+/* The same drawing read by the binnacle lamp: the ground goes to night sea, the ink to chalk, the red lead stays. */
+[data-theme="lawson-night"] {
+  color-scheme: dark;
+  --bg: oklch(19% 0.03 250); --surface: oklch(22.5% 0.032 250); --surface-2: oklch(27% 0.034 250);
+  --ink: oklch(92% 0.022 88); --ink-2: oklch(80% 0.024 88); --ink-3: oklch(68% 0.024 88);
+  --line: oklch(36% 0.03 250); --line-strong: oklch(70% 0.024 88);
+  --accent: oklch(68% 0.16 36); --accent-ink: oklch(19% 0.03 250); --accent-soft: oklch(33% 0.07 36); --focus: oklch(68% 0.16 36);
+  --good: oklch(72% 0.11 160); --warn: oklch(76% 0.12 80); --bad: oklch(70% 0.16 27);
+  --viz-1: oklch(68% 0.16 36); --viz-2: oklch(74% 0.08 240); --viz-3: oklch(72% 0.09 180); --viz-4: oklch(78% 0.1 85); --viz-5: oklch(72% 0.09 320); --viz-6: oklch(70% 0.02 250);
+  --viz-seq-lo: oklch(32% 0.06 36); --viz-seq-hi: oklch(76% 0.15 36);
+  --font-body: "Old Standard TT", Georgia, serif; --font-display: "Old Standard TT", Georgia, serif; --font-mono: "Courier Prime", ui-monospace, monospace;
+  --radius-s: 0; --radius-m: 0; --radius-l: 0; --radius-control: 0; --radius-surface: 0; --radius-tag: 0;
+  --corner-shape-control: round; --corner-shape-surface: round; --corner-shape-tag: round;
+  --ease-out: cubic-bezier(0.3, 0, 0.1, 1); --ease-in-out: cubic-bezier(0.7, 0, 0.2, 1);
+  --dur-1: 140ms; --dur-2: 320ms; --dur-3: 800ms; --dur-4: 1600ms;
+  --frame: var(--border-w) solid var(--line-strong); --heading-rule: 1px solid var(--line-strong); --heading-rule-gap: 0.3em;
+  --backdrop: none; --backdrop-size: auto;
+}

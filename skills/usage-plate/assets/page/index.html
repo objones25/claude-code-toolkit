@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en" data-theme="lawson">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Usage plate</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Courier+Prime:wght@400;700&display=swap">
+<link rel="stylesheet" href="atelier/tokens.css">
+<link rel="stylesheet" href="lawson.css">
+<link rel="stylesheet" href="atelier/base.css">
+<link rel="stylesheet" href="atelier/data-numerals.css">
+<link rel="stylesheet" href="atelier/mid-truncate.css">
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<main class="plate">
+  <header class="plate__head">
+    <p class="plate__kicker" id="kicker"></p>
+    <h1 class="plate__headline" id="headline"></h1>
+  </header>
+
+  <figure class="plate__figure">
+    <div class="plate__row" id="marks" aria-hidden="true"></div>
+    <lawson-schooner id="ship"></lawson-schooner>
+    <div class="plate__row plate__row--holds" id="hold-marks" aria-hidden="true"></div>
+    <figcaption class="plate__key" id="key"></figcaption>
+  </figure>
+
+  <section class="plate__log" aria-label="The week in figures">
+    <div class="plate__table">
+      <h2>Each day</h2>
+      <table class="data-numerals-table" data-align-decimals id="days">
+        <thead><tr><th scope="col">Mast</th><th scope="col">Spent</th><th scope="col">Usual</th><th scope="col">Against usual</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="plate__table">
+      <h2>Cargo, by kind of work</h2>
+      <table class="data-numerals-table" data-align-decimals id="holds">
+        <thead><tr><th scope="col">Hold</th><th scope="col">You</th><th scope="col">Subagents</th><th scope="col">Crates</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="plate__note" id="holds-note"></p>
+    </div>
+    <div class="plate__table">
+      <h2>Projects</h2>
+      <table class="data-numerals-table plate__fixed" data-align-decimals id="projects"><tbody></tbody></table>
+    </div>
+    <div class="plate__table">
+      <h2>Models</h2>
+      <table class="data-numerals-table" data-align-decimals id="models"><tbody></tbody></table>
+    </div>
+    <div class="plate__table">
+      <h2>Costliest subagent jobs</h2>
+      <table class="data-numerals-table plate__fixed" data-align-decimals id="agents"><tbody></tbody></table>
+    </div>
+    <div class="plate__table">
+      <h2>Costliest sessions</h2>
+      <table class="data-numerals-table plate__fixed" data-align-decimals id="sessions"><tbody></tbody></table>
+    </div>
+  </section>
+
+  <footer class="plate__foot" id="foot"></footer>
+</main>
+
+<script type="application/json" id="plate-data">/*PLATE*/</script>
+<script src="../ship/atelier/atelier.js"></script>
+<script src="../ship/atelier/creature-geom.js"></script>
+<script src="../ship/atelier/machine-geom.js"></script>
+<script src="../ship/atelier/creature-base.js"></script>
+<script src="../ship/lawson-schooner.js"></script>
+<script src="atelier/data-numerals.js"></script>
+<script src="atelier/mid-truncate.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

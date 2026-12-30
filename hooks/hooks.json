@@ -58,9 +58,22 @@
         ]
       },
       {
+        "matcher": "startup|resume|clear",
+        "hooks": [
+          {"type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/skills/usage-plate/scripts/card_hook.py"], "timeout": 10}
+        ]
+      },
+      {
         "matcher": "compact",
         "hooks": [
           {"type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/compact_context.py"], "timeout": 10}
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {"type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/skills/usage-plate/scripts/card_hook.py"], "timeout": 10}
         ]
       }
     ]
