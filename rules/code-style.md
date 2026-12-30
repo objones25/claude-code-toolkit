@@ -12,4 +12,6 @@ A project's own conventions win over these defaults.
 - Put a limit on every loop, retry, queue and recursion that could run away.
 - Put units and qualifiers last in names: `timeout_ms`, `latency_ms_max`.
 - Comments say why. If code needs a comment to say what it does, rename or simplify it.
+- A comment doesn't excuse a workaround. Fix the cause, or tell the user what that would take. If the workaround has to stay, its comment names the real fix, not why the workaround is fine: later sessions copy the code they find, and a justified workaround looks like the pattern to follow.
+- When you replace a pattern, remove its old copies in the same change, or list the ones left for the user.
 - Don't add compatibility shims, deprecated aliases or re-exports to internal code unless asked. Public APIs change by adding.

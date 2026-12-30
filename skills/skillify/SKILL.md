@@ -29,7 +29,7 @@ This covers typed messages, messages sent while Claude was working, answers to q
 
 ## 2. Pick where it goes
 
-- **A skill** for know-how about one kind of task. **A rule** for a short standing policy. **A hook** for something that must hold every time. If a correction keeps coming back and a program could spot it, write the check (a hook, or a lint rule in that project) instead of rewording the instruction. CLAUDE.md in the toolkit has the full table.
+- **A skill** for know-how about one kind of task. **A rule** for a short standing policy. **A hook** for something that must hold every time. If a correction keeps coming back and a program could spot it, write the check (a hook, or a lint rule in that project) instead of rewording the instruction, with a message that names the right fix. Then clean up the old cases, which later sessions would copy. Better still, change the code so the mistake can't be written. CLAUDE.md in the toolkit has the full table.
 - **Plugin or project.** A lesson tied to the repository the session worked in (its deploy steps, its layout) goes in that project's `.claude/skills/<name>/SKILL.md`: write it there, check it against the checklist in step 4, and tell the user. If no lesson is left for the plugin, stop. Anything useful in other projects goes to the plugin. Say which you picked and why.
 
 ## 3. Open a worktree of the toolkit
