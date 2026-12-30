@@ -65,6 +65,6 @@ def test_spend_by_kind_adds_up_to_all_spend_in_the_range(tmp_path):
     con = ledger.connect(tmp_path / "ledger.sqlite")
     ledger.update(con, root)
     one = con.execute("select usd from replies limit 1").fetchone()[0]
-    found = kinds.spend(con, start=1.7e9, end=2e9)
+    found = kinds.spend(con, start=1.7e9, end=2e9).by_kind
     assert {k: round(v / one) for k, v in found.items()} == {"build": 1, "review": 3, "unsorted": 2}
     con.close()

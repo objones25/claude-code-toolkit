@@ -1,16 +1,18 @@
 """Sort usage by kind of work: build, fix, review, research, write, or unsorted.
 
-No model is called. A subagent is sorted by its job description. A turn of the main conversation
-(a typed prompt and every reply up to the next one) is sorted by what it did, because most prompts
-are "continue" or "yes". What fits no rule stays "unsorted" and is shown as such.
+A subagent is sorted by its job description. A turn of the main conversation (a typed prompt and
+every reply up to the next one) takes the label a small model gave it (label.py, the only part that
+calls one). Without a label it is sorted by what it did, because most prompts are "continue" or
+"yes". What fits no rule stays "unsorted" and is shown as such.
 """
 from __future__ import annotations
 
 import re
 import sqlite3
 from collections import defaultdict
+from typing import NamedTuple
 
-__all__ = ["KINDS", "of_agent", "of_turn", "spend"]
+__all__ = ["KINDS", "Spend", "of_agent", "of_turn", "spend"]
 
 KINDS = ("build", "fix", "review", "research", "write", "unsorted")
 
@@ -59,7 +61,13 @@ def of_turn(text: str, tools: list[tuple[str, str]], agent_usd: dict[str, float]
     return "unsorted"
 
 
-def spend(con: sqlite3.Connection, *, start: float, end: float) -> dict[str, float]:
+class Spend(NamedTuple):
+    by_kind: dict[str, float]
+    main_usd: float  # spent in typed turns of the main conversation
+    labelled_usd: float  # the part of main_usd whose kind a model gave; the rest was sorted by rules
+
+
+def spend(con: sqlite3.Connection, *, start: float, end: float) -> Spend:
     """Dollars by kind for replies from `start` up to `end`. Every reply lands in exactly one kind."""
     agent_kind = {r["id"]: of_agent(r["description"], r["type"]) for r in con.execute("select * from agents")}
     by_agent = dict(con.execute("select agent, coalesce(sum(usd), 0.0) from replies where agent != '' and ts >= ? and ts < ?"
@@ -76,10 +84,18 @@ def spend(con: sqlite3.Connection, *, start: float, end: float) -> dict[str, flo
         if r["agent"]:
             started[r["prompt"]][agent_kind[r["agent"]]] += by_agent.get(r["agent"], 0.0) or 1e-9
     text = dict(con.execute("select id, text from prompts").fetchall())
+    labels = dict(con.execute("select prompt, kind from labels").fetchall())
     total: dict[str, float] = defaultdict(float)
+    main_usd = labelled_usd = 0.0
     for agent, usd in by_agent.items():
         total[agent_kind.get(agent, "unsorted")] += usd
     for prompt, usd in by_turn.items():
         # Replies with no typed prompt are scripted runs; nothing says what they were for.
-        total[of_turn(text[prompt], tools[prompt], dict(started[prompt])) if prompt else "unsorted"] += usd
-    return dict(total)
+        if not prompt:
+            total["unsorted"] += usd
+            continue
+        main_usd += usd
+        if prompt in labels:
+            labelled_usd += usd
+        total[labels.get(prompt) or of_turn(text[prompt], tools[prompt], dict(started[prompt]))] += usd
+    return Spend(dict(total), main_usd, labelled_usd)

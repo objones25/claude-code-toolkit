@@ -44,6 +44,8 @@ create table agents (id text primary key, type text not null, description text n
 create table sessions (id text primary key, title text not null);
 """
 _TABLES = ("files", "replies", "tools", "prompts", "agents", "sessions")
+# Not in _TABLES: a model was paid for these, so a rebuild keeps them.
+_LABELS = "create table if not exists labels (prompt text primary key, kind text not null, model text not null, labelled_on text not null)"
 
 # Cheap test before parsing. Inside a JSON string a quote is escaped, so these bytes only match real keys.
 _WANTED = (b'"type":"assistant"', b'"kind":"human"', b'"promptSource":"typed"', b'"type":"ai-title"')
@@ -101,6 +103,7 @@ def connect(path: Path) -> sqlite3.Connection:
             con.execute(f"drop table if exists {name}")
         con.executescript(SCHEMA)
         con.execute(f"pragma user_version = {SCHEMA_VERSION}")
+    con.execute(_LABELS)
     return con
 
 
