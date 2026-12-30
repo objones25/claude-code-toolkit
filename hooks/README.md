@@ -7,7 +7,7 @@ The hooks of the `objones` plugin. Each one blocks an action with a reason Claud
 | [bash_guard.py](bash_guard.py) | PreToolUse, `Bash` | Blocks risky git and shell commands (below) |
 | [path_guard.py](path_guard.py) | PreToolUse, `Bash\|Read` | Blocks a read or a shell command that names a path that isn't there (below) |
 | [config_guard.py](config_guard.py) | PreToolUse, `Edit\|Write` | Blocks changes to an existing ruff, pyright or mypy configuration |
-| [ruff_on_edit.py](ruff_on_edit.py) | PostToolUse, `Edit\|Write` | Formats and fixes an edited Python file with ruff and reports what is left. Only in projects that configure ruff |
+| [ruff_on_edit.py](ruff_on_edit.py) | PostToolUse, `Edit\|Write` | Formats and fixes an edited Python file with ruff and reports what is left. Only in projects that configure ruff, and it formats only a file whose committed version is already format-clean |
 | [load_warning.py](load_warning.py) | PostToolUse and PostToolUseFailure, `Bash` | When the 1-minute load average is over twice the number of cores, tells Claude to hold off browser runs, test suites and builds, and shows you the load |
 | [notify_idle.py](notify_idle.py) | Notification, `idle_prompt` | Shows a desktop notification when Claude is waiting for you |
 | [recall.py](../skills/recall/scripts/recall.py) `recap` | SessionStart, `startup` and `clear` | Lists this folder's five latest sessions: date, title, how each ended and its pull requests. It lives with the recall skill, which searches the same index |
