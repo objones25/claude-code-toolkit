@@ -5,7 +5,7 @@ Denies, with a reason Claude can act on:
   - `git commit` while on main/master (allowed for a repo's very first commit)
   - `git push` that targets main/master, force-pushes (with or without a lease), deletes
     a remote branch, mirrors or pushes everything
-  - skipping commit or push hooks (--no-verify, core.hooksPath)
+  - skipping commit or push hooks (--no-verify, or core.hooksPath where the repo has a git hook)
   - git commands that discard uncommitted work (hard reset, checkout/restore of paths,
     clean -f, switch --discard-changes) while there is work they would lose
   - recursive rm of /, ~, ., .., a bare glob, the repo root, a folder at or above the
@@ -180,9 +180,19 @@ def skips_commit_hooks(args: list[str]) -> bool:
     return False
 
 
+def has_git_hooks(cwd: str) -> bool:
+    """True if the repo has a git hook installed, or if that can't be told. `git init` adds only *.sample files."""
+    folder = run_git(cwd, "rev-parse", "--path-format=absolute", "--git-path", "hooks")
+    if folder is None:
+        return True
+    return os.path.isdir(folder) and any(not name.endswith(".sample") for name in os.listdir(folder))
+
+
 def check_hooks_path(call: GitCall) -> str | None:
+    # With no hook installed there is nothing to skip, and /ship and /steward accept no other form of commit.
     if call.args and call.args[0] in {"commit", "push"} \
-            and any(c.split("=", 1)[0].lower() == "core.hookspath" for c in call.config):
+            and any(c.split("=", 1)[0].lower() == "core.hookspath" for c in call.config) \
+            and has_git_hooks(call.cwd):
         return "Overriding core.hooksPath skips git hooks and is blocked. Fix whatever the hook reports instead."
     return None
 

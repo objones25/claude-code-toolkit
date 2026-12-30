@@ -14,6 +14,7 @@ Fluent text can be wrong in ways rereading doesn't catch. Base each judgment on 
 - Compute numbers by running the arithmetic.
 - Before publishing a comparison, check that it compares like with like: group sizes, budgets and who survived an earlier selection. A method's share of total cost says little when it had more runs. Compare per run, or drop the number.
 - Check a pull request's state (`gh pr view <n> --json state,mergedAt`) right before you describe it or push to its branch. The user may have merged it since you last looked.
+- When you hand over a pull request, say whether a review of it has finished, is still running or hasn't started, so that the user can wait for it. If none will start by itself, offer `/code-review`. Reviews that ended after the merge found faults in four pull requests, and each fix needed another one.
 - Before calling a branch ready, fetch and see what its base gained since it started (`git diff --stat HEAD...origin/main`, then the parts your code relies on). If anything did, run the tests on the merged result. Git only reports edits that overlap: one branch passed 1,804 tests after `main` had removed a check that its new code depended on.
 
 ## Docs about code
