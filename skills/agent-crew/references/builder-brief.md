@@ -12,6 +12,7 @@ You are one of several builders working in parallel in <repo root>. <One sentenc
 - <two existing examples close to yours>. Read every file in each.
 - <the best recent example>, which sets the current bar.
 - The specs and sources for your pieces, in <file>, in full.
+- <the shared helpers and installed libraries to use, and the job each one does>. Call these instead of writing your own; if one doesn't fit, say why in your report.
 
 ## Quality bar
 Every piece must:

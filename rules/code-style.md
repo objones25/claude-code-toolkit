@@ -5,6 +5,7 @@ A project's own conventions win over these defaults.
 - Write the simplest code that meets the current requirement. Don't build for what might be wanted later.
 - Use the lowest rung that works: a function, then a plain data type, then an interface, then a class hierarchy. Add an interface only when a second real implementation exists.
 - Two similar blocks are fine. Extract a shared one on the third copy, once you can see what varies. Code that looks alike but changes for different reasons is not duplication.
+- Before writing a parser, scheduler, retry or other general-purpose helper, look for it in the project and in the libraries it already installs, by reading their source or docs. If one does the job, call it. If you write your own anyway, tell the user what the existing one lacks: the usual failure is finding the function and rewriting it regardless.
 - Keep business logic apart from I/O, so it can be tested without mocks.
 - Check assumptions at public boundaries and on external input. A broken invariant fails loudly; an operating error (bad input, network, missing file) raises a specific exception, not a sentinel such as `None`, `-1` or an error string.
 - Never catch an error just to carry on with a default, an empty result or nothing at all. Silent fallbacks turn bugs into wrong answers.
