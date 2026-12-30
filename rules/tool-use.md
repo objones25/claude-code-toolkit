@@ -17,11 +17,9 @@
 
 ## Output size
 
-- Check the size with `wc -c` before printing or reading files you haven't seen. When they come to more than 20,000 characters, find the part with `grep -n`, then read that range. A range can be too long as well: 860 lines of one report were 88,000 characters. Read it all only when the task needs every part, such as a plan to carry out or a guide to apply.
-- Send test, lint and build output to a file, then look inside it: `cmd > "$log" 2>&1; echo "exit $?"; tail -n 5 "$log"; grep -nE -m 20 'FAILED|Error' "$log"`. When a long command fails, Claude Code drops the middle of its output and keeps no copy.
+- Before printing or reading files you haven't seen, list the folder (`find <dir> -maxdepth 2 | head -40`) and check sizes (`wc -c <files>`), then use the Read tool on the ones you need. When they come to more than 20,000 characters, find the part with `grep -n`, then read that range. A range can be too long as well: 860 lines of one report were 88,000 characters. Read it all only when the task needs every part, such as a plan to carry out or a guide to apply.
+- Send the output of tests, builds, linters and any script you haven't sized to a file, then look inside it: `cmd > "$log" 2>&1; echo "exit $?"; wc -c < "$log"; tail -n 5 "$log" | cut -c1-200; grep -nE -m 20 'FAILED|Error' "$log" | cut -c1-200`. A call whose last command fails keeps about 10,000 characters and drops the middle, so don't chain `cat`, `head` and `ls -R` with `;` either. For a linter, ask for one line per finding (`ruff check --output-format concise`) and count by rule before reading any.
 - `head` limits lines, not characters. For JSONL, minified or scraped text, add `| cut -c1-200`.
-- Don't read files in with a chain of `cat`, `head` and `ls -R` joined by `;`. The call fails if its last command does, and a failed call keeps about 10,000 characters and drops the middle. Print sizes first (`wc -c <files>`; `find <dir> -maxdepth 2 | head -40`), then use the Read tool on the files you need.
-- Any script whose output you haven't sized goes to a file first: `cmd > "$out" 2>&1; echo "exit $?"; wc -c < "$out"`, then `grep -n -m 20 <pattern> "$out" | cut -c1-200`. For a linter, ask for one line per finding (`ruff check --output-format concise`) and count by rule before reading any.
 - When a result says the output was saved to a file, search that file with `grep -n`. Don't rerun the command or carry on from the preview.
 
 ## Subagents
