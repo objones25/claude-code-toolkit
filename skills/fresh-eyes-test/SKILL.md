@@ -32,7 +32,7 @@ Do this before the real build. Give a fresh agent only what a builder will get. 
 
 Answer its questions in the brief, not in a reply, then test the new brief on a new agent.
 
-To trial a skill or guide, give each agent one short request in a real person's words and its own copy of the repo. Search the copies for the expected answers first. Keep `.git` if the project's checks need it.
+To trial a skill or guide, give each agent one short request in a real person's words and its own copy of the repo. Search the copies for the expected answers first. Git history can hold them too, and deleting branches or tags leaves the old commits readable, so delete the copy's `.git`. If the project's checks need a repo, run `git init` there and make one new commit.
 
 ## Is the new version better?
 
