@@ -42,11 +42,11 @@ git -C ~/claude-code-toolkit fetch origin
 git -C ~/claude-code-toolkit worktree add ~/claude-code-toolkit-<name> -b skill/<name> origin/main
 ```
 
-Look through `skills/`, `rules/` and `hooks/` there first. If something already covers a lesson, change that instead of adding a skill: follow step 3 of `skills/refine-skill/SKILL.md` in this worktree.
+Look through `skills/`, `ml/skills/`, `extras/skills/`, `rules/` and `hooks/` there first. If something already covers a lesson, change that instead of adding a skill: follow step 3 of `skills/refine-skill/SKILL.md` in this worktree.
 
 ## 4. Write it
 
-Write `skills/<name>/SKILL.md` (or the rule or hook) in the worktree. Check every line against `skills/skillify/checklist.md` in the worktree, fix what fails, and check again until it passes.
+Write `skills/<name>/SKILL.md` (or the rule or hook) in the worktree; CLAUDE.md says when a skill belongs in `ml/skills/` or `extras/skills/` instead. Check every line against `skills/skillify/checklist.md` in the worktree, fix what fails, and check again until it passes.
 
 ## 5. Check and open the pull request
 

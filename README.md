@@ -11,6 +11,15 @@ In Claude Code:
 /plugin install objones@objones25
 ```
 
+Two optional plugins come from the same marketplace, so their skills are listed only where you want them:
+
+```
+/plugin install objones-ml@objones25        # GPU budgets, model comparison, training health, document pipelines
+/plugin install objones-extras@objones25    # app packaging, demo videos, picture pieces, home and device jobs
+```
+
+Install `objones-ml` inside a project with `claude plugin install objones-ml@objones25 --scope project`.
+
 Turn on auto-update so merged skills arrive without a manual update. In `~/.claude/settings.json`:
 
 ```json
@@ -51,7 +60,7 @@ Both `/skillify` and `/refine-skill` check their work against [skills/skillify/c
 
 ## What is in it
 
-- **Skills** in [skills/](skills/), one folder per job.
+- **Skills**, one folder per job: the ones for everyday work in [skills/](skills/), and the optional plugins' in [ml/skills/](ml/skills/) and [extras/skills/](extras/skills/).
 - **Agents** in [agents/](agents/). `lean-worker` does delegated work with shell, file and web tools only, which costs less than a general-purpose agent.
 - **Hooks** block risky git and shell commands, stop calls that name a path that isn't there, keep model weights and secrets out of commits, stop edits that loosen linter settings, format Python with ruff where the project uses it, notify you when Claude is waiting, warn when the computer is overloaded, and restore git state after compaction. See [hooks/README.md](hooks/README.md).
 - **Rules** set standards for code style, Python, security, shell scripts, tests, verification and writing. See [rules/](rules/).

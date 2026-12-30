@@ -9,6 +9,16 @@
       "name": "objones",
       "source": "./",
       "description": "Personal skills, hooks and rules, accumulated from real work."
+    },
+    {
+      "name": "objones-ml",
+      "source": "./ml",
+      "description": "Skills for ML and paid-model work: GPU budgets, model comparison, training health, document pipelines. Install it in the projects that need it."
+    },
+    {
+      "name": "objones-extras",
+      "source": "./extras",
+      "description": "Occasional skills: app packaging, demo videos, picture pieces, home and device jobs. Install it when you want one."
     }
   ]
 }
