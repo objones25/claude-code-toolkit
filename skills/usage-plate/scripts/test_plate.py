@@ -122,23 +122,34 @@ WEEK = {
              {"label": "Mon", "usd": 378.0, "usual_usd": None, "share": 0.72, "usual": None, "state": "past"},
              {"label": "Tue", "usd": 171.0, "usual_usd": 98.0, "share": 0.33, "usual": 0.19, "state": "today"},
              *({"label": d, "usd": 0.0, "usual_usd": 100.0, "share": 0.0, "usual": 0.2, "state": "ahead"} for d in ("Wed", "Thu", "Fri", "Sat"))],
-    "holds": [{"label": "build", "main_usd": 265.0, "sub_usd": 259.0}, {"label": "fix", "main_usd": 59.0, "sub_usd": 3.0}],
+    "holds": [{"label": "build", "main_usd": 265.0, "sub_usd": 259.0, "main": 11, "sub": 10}, {"label": "fix", "main_usd": 59.0, "sub_usd": 3.0, "main": 2, "sub": 0}],
     "sides": [{"key": "main", "usd": 611.0}, {"key": "subagent", "usd": 464.0}], "load": None, "note": "",
 }
 
 
-def test_the_card_reads_without_colour_and_fits_a_narrow_terminal():
+def column(text: str, x: int) -> str:
+    return "".join(line[x] if len(line) > x else " " for line in text.split("\n")[2:10])
+
+
+def test_the_card_is_a_ship_whose_sails_are_hoisted_to_each_days_share():
     text = plate.card(WEEK, color=False)
     lines = text.split("\n")
     assert lines[0] == WEEK["headline"]
     assert "\x1b" not in text
-    assert max(len(line) for line in lines[1:]) <= 60 and len(lines) <= 10
-    sun, mon, tue = lines[1:4]
-    assert sun.startswith("Sun ") and "$526" in sun and "usual $58" in sun
-    assert sun.count("█") == plate.BAR_CELLS - 1 and "┃" in sun  # the usual mark takes one cell of a full bar
-    assert "usual" not in mon and "┃" not in mon
-    assert "today" in tue
-    assert "Wed, Thu, Fri and Sat still to come" in text
+    assert max(len(line) for line in lines[1:]) <= 72 and len(lines) <= 16
+    sun, mon, tue, wed = (plate.MAST_X[i] for i in range(4))
+    assert [lines[1][x:x + 3] for x in (sun - 1, mon - 1, tue - 1)] == ["Sun", "Mon", "Tue"]
+    # Six rows of sail: a full day fills them, 72% is four rows and a quarter, 33% is one row and seven eighths.
+    assert column(text, sun + 2).strip() == "██████"
+    assert column(text, mon + 2).strip() == "▂████"
+    assert column(text, tue + 2).strip() == "▇█"
+    assert column(text, wed + 2).strip() == ""
+    assert column(text, tue + 1)[0] == "▶"  # today's pennant, at the masthead
+    # The usual is a notch on the mast, also on the days still to come; Monday has no usual yet.
+    assert [column(text, plate.MAST_X[i]).count("┥") for i in range(7)] == [1, 0, 1, 1, 1, 1, 1]
+    assert "▪▪▪▪▪▪▪▪▪▪▪▫▫▫▫▫▫▫▫▫▫ ▪▪" in text
+    amounts = next(line for line in lines if "$526" in line)
+    assert abs(amounts.index("$526") + 2 - sun) <= 1 and "$378" in amounts and "$171" in amounts and amounts.count("$") == 3
     assert "build $524 · fix $62" in text
     assert "you $611 · subagents $464" in text
     assert "Tue 6:56 PM" in lines[-1]
@@ -146,7 +157,7 @@ def test_the_card_reads_without_colour_and_fits_a_narrow_terminal():
 
 def test_colour_marks_only_the_usual_and_today():
     text = plate.card(WEEK, color=True)
-    assert text.count("\x1b[31m┃\x1b[39m") == 2
+    assert text.count("\x1b[31m┥\x1b[39m") == 6
     assert "\x1b[1mTue\x1b[22m" in text
     assert plate.card(WEEK, color=False) == text.replace("\x1b[31m", "").replace("\x1b[39m", "").replace("\x1b[1m", "").replace("\x1b[22m", "")
 
