@@ -24,6 +24,7 @@ You are the integrator: you write the brief, hand out files, route findings, che
 - the task is small: briefing and integrating would cost more than doing it;
 - you can't write a clear brief, with what to build, what counts as done and which files each agent owns. Explore or ask first;
 - the pieces need the same files or depend on each other's unfinished work. Do those in sequence.
+- you want a better answer, not a faster one. Splitting work up mostly saves time; the lead of Claude Code [says](https://lexfridman.com/boris-cherny-katelyn-lesse-transcript) one agent told to keep going gets roughly the same result. Use one agent, and spend extra tokens on a second with a different job, such as grading the work against the brief. The exception is a problem too broad for one context window, where each agent holds different material.
 
 ## Steps
 

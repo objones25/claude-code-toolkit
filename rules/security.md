@@ -18,3 +18,4 @@
 - Load untrusted data with safe loaders: `yaml.safe_load`, and safetensors or `torch.load` with `weights_only=True` on torch 2.6 or later. Never unpickle it, and never call `eval` or `exec` on it.
 - Give every network call a timeout, and keep TLS verification on.
 - Escape output for where it goes (HTML, shell, logs). When an authorization check errors out, deny.
+- Send each sensitive operation, such as database writes or permission checks, through one function that enforces its rules, from the second caller on. When one call site turns out to skip a check, move the check there instead of patching that site.
