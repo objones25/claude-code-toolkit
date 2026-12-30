@@ -82,9 +82,9 @@ def _top(con: sqlite3.Connection, key: str, start: float, end: float) -> list[di
 
 def _headline(now: datetime, total: float, usual_by_now: float | None, holds: list[dict]) -> str:
     part = next(name for hour, name in _PARTS_OF_DAY if now.hour < hour)
-    said = f"{now:%A} {part}: ${total:,.0f} so far this week"
+    said = f"{now:%A} {part}: ${total:,.0f} in the last 7 days"
     if usual_by_now:
-        said += f", {total / usual_by_now:.1f} times your usual by now (${usual_by_now:,.0f})"
+        said += f", {total / usual_by_now:.1f} times your usual for these days (${usual_by_now:,.0f})"
     elif usual_by_now is None:
         said += ", no usual yet to compare with"
     if holds and total:
@@ -104,26 +104,27 @@ def load(limits: dict | None, *, now: float) -> dict | None:
 
 
 def week(con: sqlite3.Connection, *, now: float, limits: dict | None = None) -> dict:
-    """Everything the plate shows for the week that contains `now` (Unix seconds)."""
+    """Everything the plate shows for the seven local days that end with the day of `now` (Unix seconds)."""
     today = datetime.fromtimestamp(now).date()
-    sunday = today - timedelta(days=(today.weekday() + 1) % 7)
-    start = _midnight(sunday)
+    # Seven days back from today, so no mast is ever bare; a calendar week leaves most of them empty early on.
+    opening = today - timedelta(days=6)
+    start = _midnight(opening)
     first = con.execute("select min(ts) from replies").fetchone()[0]
-    # Only whole weeks the ledger covers from their first day are a fair "usual".
+    # Only the same seven days of earlier weeks that the ledger covers from their first day are a fair "usual".
     earlier = [s for k in range(1, WEEKS_BACK + 1)
-               if first is not None and _midnight(s := sunday - timedelta(weeks=k)) >= _midnight(datetime.fromtimestamp(first).date())]
+               if first is not None and _midnight(s := opening - timedelta(weeks=k)) >= _midnight(datetime.fromtimestamp(first).date())]
     known = len(earlier) >= USUAL_WEEKS_MIN
-    history_start = _midnight(min(earlier, default=sunday))
+    history_start = _midnight(min(earlier, default=opening))
     by_day = {r["key"]: r["usd"] for r in ledger.spend(con, by="day", start=history_start, end=now)}
     scale = max(by_day.values(), default=0.0)
     days = []
     for n in range(7):
-        day = sunday + timedelta(days=n)
-        usd = by_day.get(day.isoformat(), 0.0) if day <= today else 0.0
+        day = opening + timedelta(days=n)
+        usd = by_day.get(day.isoformat(), 0.0)
         usual = median(by_day.get((s + timedelta(days=n)).isoformat(), 0.0) for s in earlier) if known else None
         days.append({"label": f"{day:%a}", "date": day.isoformat(), "usd": usd, "usual_usd": usual,
                      "share": usd / scale if scale else 0.0, "usual": None if usual is None else usual / scale if scale else 0.0,
-                     "state": "past" if day < today else "today" if day == today else "ahead"})
+                     "state": "today" if day == today else "past"})
     total = _sum(con, start, now)
     usual_by_now = median(_sum(con, _midnight(s), _midnight(s) + now - start) for s in earlier) if known else None
 
@@ -142,7 +143,7 @@ def week(con: sqlite3.Connection, *, now: float, limits: dict | None = None) -> 
         "select coalesce(s.title, '') as title, r.session, sum(r.usd) as usd from replies r left join sessions s on s.id = r.session"
         " where r.ts >= ? and r.ts < ? group by r.session order by usd desc limit ?", (start, now, LIST_MAX))]
     return {
-        "generated_at": now, "week_start": sunday.isoformat(), "prices_as_of": ledger.PRICES_AS_OF,
+        "generated_at": now, "week_start": opening.isoformat(), "prices_as_of": ledger.PRICES_AS_OF,
         "headline": _headline(datetime.fromtimestamp(now), total, usual_by_now, holds),
         "days": days, "scale_usd": scale, "total_usd": total, "usual_by_now_usd": usual_by_now, "weeks_of_history": len(earlier),
         "holds": holds, "crate_usd": crate_usd, "main_usd": spent.main_usd, "labelled_usd": spent.labelled_usd,
