@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en" data-theme="paper">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Lawson schooner · sample week</title>
+  <link rel="stylesheet" href="atelier/tokens.css"><link rel="stylesheet" href="atelier/paper.css"><link rel="stylesheet" href="atelier/nocturne.css">
+  <script src="atelier/atelier.js"></script>
+  <script src="atelier/creature-geom.js"></script>
+  <script src="atelier/machine-geom.js"></script>
+  <script src="atelier/creature-base.js"></script>
+  <script src="lawson-schooner.js"></script>
+  <style>
+    body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); }
+    main { max-width: 1440px; margin: 0 auto; padding: var(--space-4) 0 var(--space-6); }
+    h1, h2, p { margin: 0 var(--space-4) var(--space-3); font-weight: 500; }
+    h1 { font-family: var(--font-display); font-size: var(--text-2xl); } h2 { font-size: var(--text-l, 1.1rem); margin-top: var(--space-6); }
+    p { color: var(--ink-2); font-size: var(--text-s); }
+    .plate { position: relative; }
+    lawson-schooner { width: 100%; }
+    .plate .creature__caption { padding: var(--space-6) var(--space-4) 0; }
+    .tag { position: absolute; transform: translateX(-50%); white-space: nowrap; font-size: var(--text-xs); text-align: center; pointer-events: none; }
+    .tag.lead { transform: translateX(-100%); }
+    .tag.hold { background: var(--surface); padding: 0 var(--space-1); }
+    .log { max-width: 480px; margin: 0 var(--space-4); }
+  </style>
+</head>
+<body><main>
+  <h1>Week of usage <small>(sample data)</small></h1>
+  <p>Each mast is a day, the hull sits deeper as the weekly limit fills, and each crate is one unit of work. All numbers on this page are made up.</p>
+  <div class="plate"><lawson-schooner id="hero"></lawson-schooner></div>
+  <h2>A past week, as it would sit in a log (sample data)</h2>
+  <div class="log"><lawson-schooner id="small"></lawson-schooner></div>
+</main>
+<script>
+  const q = new URLSearchParams(location.search);
+  if (q.get('theme')) document.documentElement.dataset.theme = q.get('theme');
+  const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const week = (shares, usual, today, load, holds) => ({
+    days: names.map((label, i) => ({ label, share: shares[i], usual: usual[i], state: i < today ? 'past' : i === today ? 'today' : 'ahead' })),
+    load, holds,
+  });
+  const usual = [0.25, 0.55, 0.6, 0.5, 0.55, 0.45, 0.2];
+  const SETS = {
+    mid: week([0.18, 0.72, 0.95, 0.4, 0, 0, 0], usual, 3, { used: 0.41, pace: 0.55 },
+      [{ label: 'build', main: 12, sub: 7 }, { label: 'fix', main: 6, sub: 2 }, { label: 'research', main: 4, sub: 9 }, { label: 'review', main: 3, sub: 1 }, { label: 'other', main: 2, sub: 0 }]),
+    full: week([0.3, 0.8, 0.55, 1, 0.65, 0.9, 0.12], usual, 6, { used: 0.92, pace: 0.86 },
+      [{ label: 'build', main: 18, sub: 9 }, { label: 'fix', main: 7, sub: 3 }, { label: 'research', main: 6, sub: 4 }, { label: 'review', main: 4, sub: 2 }, { label: 'docs', main: 3, sub: 1 }, { label: 'other', main: 2, sub: 1 }]),
+    nolimit: week([0.5, 0.2, 0.7, 0.35, 0, 0, 0], Array(7).fill(null), 3, null, [{ label: 'build', main: 9, sub: 4 }]),
+  };
+  const hero = document.getElementById('hero'), plate = hero.parentElement;
+  const data = SETS[q.get('set') ?? 'mid'];
+  const tag = (x, y, text, cls = '') => { const e = plate.appendChild(document.createElement('span')); e.className = `tag ${cls}`; e.textContent = text; e.style.left = `${x}px`; e.style.top = `${y}px`; };
+  hero.addEventListener('anchors', () => {
+    plate.querySelectorAll('.tag').forEach((e) => e.remove());
+    const a = hero.anchors(), narrow = hero.clientWidth < 700, stage = hero.querySelector('.creature__stage');
+    a.masts.forEach((m, i) => { const d = data.days[i]; tag(m.x, stage.offsetHeight - 2, narrow ? d.label[0] : `${d.label} ${d.state === 'ahead' ? '–' : Math.round(d.share * 100) + '%'}`); });
+    if (!narrow) {
+      a.holds.forEach((h, i) => tag(h.x, h.y + 3, data.holds[i].label, 'hold'));
+      if (a.load_line) tag(a.load_line.x - 4, a.load_line.y - 9, 'load line', 'hold lead');
+    }
+  });
+  hero.data = data;
+  document.getElementById('small').data = SETS.full;
+</script>
+</body></html>

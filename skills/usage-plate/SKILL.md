@@ -18,6 +18,13 @@ The first `update` reads every transcript and takes about half a minute; later o
 python3 "${CLAUDE_SKILL_DIR}/scripts/label.py" run --turns-max 100   # costs a little: asks Claude Haiku what each new turn was
 ```
 
+```bash
+python3 "${CLAUDE_SKILL_DIR}/scripts/plate.py" week          # this week as JSON: days against the usual, cargo by kind, top lists
+python3 "${CLAUDE_SKILL_DIR}/scripts/plate.py" page --open   # the same week drawn on the schooner Thomas W. Lawson, in the browser
+```
+
+The week runs Sunday to Saturday in local time. A day's "usual" is the median of that weekday over earlier whole weeks, and is left out until there are three.
+
 When reporting numbers from it, say these with them:
 
 - Dollars are list prices on the date in `PRICES_AS_OF`, an estimate. On a plan the bill is fixed, and the plan's limit percentages are not in the ledger.

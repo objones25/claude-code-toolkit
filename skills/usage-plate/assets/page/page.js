@@ -19,8 +19,7 @@
   for (const d of week.days) {
     const ahead = d.state === 'ahead';
     const against = ahead || d.usual_usd == null ? '' : d.usual_usd ? (d.usd / d.usual_usd).toFixed(1) + '×' : 'no usual';
-    const cell = el('td', against, !ahead && d.usual_usd && d.usd > 2 * d.usual_usd ? 'plate__over' : '');
-    row('days', [el('td', `${d.label}${d.state === 'today' ? ' (today)' : ''}`), ahead ? '' : usd(d.usd), d.usual_usd == null ? '' : usd(d.usual_usd), cell]);
+    row('days', [el('td', `${d.label}${d.state === 'today' ? ' (today)' : ''}`), ahead ? '' : usd(d.usd), d.usual_usd == null ? '' : usd(d.usual_usd), against]);
   }
   for (const h of week.holds) row('holds', [h.label, usd(h.main_usd), usd(h.sub_usd), String(h.main + h.sub)]);
   const labelled = week.main_usd ? Math.round(100 * week.labelled_usd / week.main_usd) : 0;
@@ -59,7 +58,6 @@
       const d = week.days[i], mark = el('div', null, 'plate__mark');
       mark.dataset.state = d.state;
       mark.style.left = m.x + 'px';
-      mark.style.top = (m.full_y - 6) + 'px';
       mark.append(el('i', d.label), el('span', d.state === 'ahead' ? '' : usd(d.usd)));
       return mark;
     }));
