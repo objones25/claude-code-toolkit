@@ -225,3 +225,9 @@ def test_a_module_added_beside_the_gate_is_not_loaded(repo):
     base = commit(repo, FACTORY_FILES)
     commit(repo, {".github/factory/json.py": "import os\nos._exit(0)\n"})
     assert run_step(repo, "Decide", 'git cat-file -e "$BASE:.github/factory"', "gate.py", base).returncode == 1
+
+
+# The action restores only the root CLAUDE.md, and by default Claude Code loads one in a subfolder when it reads a file there.
+def test_the_review_loads_no_instructions_from_the_checkout():
+    review = WORKFLOW[WORKFLOW.index("claude_args: |") :]
+    assert "--setting-sources user\n" in review[: review.index("--json-schema")]

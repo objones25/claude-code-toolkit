@@ -87,10 +87,13 @@ jobs:
           # With its own token the action skips any pull request that edits a workflow, and still reports success.
           github_token: ${{ github.token }}
           prompt: Read .github/factory/review.md and do what it says.
+          # The action puts the root CLAUDE.md and .claude/ back to the base branch's, so review.md can trust them.
+          # It leaves a CLAUDE.md in a subfolder as the pull request has it; "user" stops Claude from loading that.
           claude_args: |
             --model opus
             --max-turns 60
             --tools Read,Grep,Glob
+            --setting-sources user
             --json-schema '${{ steps.context.outputs.schema }}'
 
   gate:
