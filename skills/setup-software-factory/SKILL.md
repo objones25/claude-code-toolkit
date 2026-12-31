@@ -21,7 +21,7 @@ gh secret list
 
 - **A 403 from `rulesets`** ("Upgrade to GitHub Pro or make this repository public") means nothing can be required there. The gate still runs and comments, but it can't stop a merge. Tell the user before installing.
 - **`claude-code-review.yml`** does the same job as the new review. Delete it in the setup pull request, or each push pays for two. Keep `claude.yml`, which answers @claude mentions.
-- **No workflow runs the tests:** write a `ci.yml` with the project's own test, lint and type-check commands, taken from its docs and config. Run each command locally first. Leave an existing one alone.
+- **No workflow runs the tests:** write a `ci.yml` with the project's own test, lint and type-check commands, taken from its docs and config. Run each command locally first. A pass there doesn't show what a clean runner lacks, so also list the programs that the code and tests start (README, install script, a search for subprocess calls), and install all of them in `ci.yml` before the first push. Each missing one costs another CI run and another review. Leave an existing workflow alone.
 
 ## 2. Install on a branch
 
@@ -33,6 +33,14 @@ In a worktree or new branch of the target repository:
 - Write `REVIEW.md` in the root: the mistakes this repository has really had, one line each with what goes wrong. Take them from its fix commits, its closed bugs and the recall skill's `corrections` command. Leave out what `CLAUDE.md` or a linter already covers. With nothing to put in it, don't create it.
 
 Run `actionlint` on the workflows.
+
+Then scan the branch's dependencies with the osv-scanner release that the workflows pin (check the download against its `SHA256SUMS`):
+
+```bash
+osv-scanner scan source -r --allow-no-lockfiles .
+```
+
+The pull request's own check fails only on vulnerabilities it adds, so old ones first appear after the merge, as a failed weekly scan. Show the user what this finds, and offer the updates as a separate pull request to merge before that scan.
 
 ## 3. The token, which only the user can make
 
