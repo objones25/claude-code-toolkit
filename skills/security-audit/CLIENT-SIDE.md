@@ -1,4 +1,6 @@
 # Client-Side and Browser Hunting
+Signals: document\., window\., *innerHTML, *outerHTML, *dangerouslySetInnerHTML, *postMessage, *localStorage, *sessionStorage, location\.(href|hash|search), *serviceWorker, v-html\b, \{@html\b
+Path signals: \.(jsx|tsx|vue|svelte|html?)$
 
 Contents:
 
@@ -11,8 +13,6 @@ Contents:
 - More attack classes (subagent_type: `general`)
 - Universal moves (apply across the above)
 - Validation rules (apply before reporting ANY finding here)
-Signals: document\., window\., *innerHTML, *outerHTML, *dangerouslySetInnerHTML, *postMessage, *localStorage, *sessionStorage, location\.(href|hash|search), *serviceWorker, v-html\b, \{@html\b
-Path signals: \.(jsx|tsx|vue|svelte|html?)$
 
 #### When to use this file
 

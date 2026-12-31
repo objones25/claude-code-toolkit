@@ -1,4 +1,6 @@
 # Desktop, Mobile, and Local IPC Hunting
+Signals: intent\b, deeplink, deep_link, universal ?link, webview, wkwebview, electron, ipcMain, ipcRenderer, contextBridge, xpc\b, nsxpc, ipc\b, AndroidManifest, ContentProvider, BroadcastReceiver, url ?scheme
+Path signals: (^|/)(AndroidManifest\.xml|Info\.plist)$, \.(swift|kt|m|mm)$, electron, preload, ipc
 
 Contents:
 
@@ -11,8 +13,6 @@ Contents:
 - More attack classes (subagent_type: `general`)
 - Universal moves (apply across the above)
 - Validation rules (apply before reporting ANY finding here)
-Signals: intent\b, deeplink, deep_link, universal ?link, webview, wkwebview, electron, ipcMain, ipcRenderer, contextBridge, xpc\b, nsxpc, ipc\b, AndroidManifest, ContentProvider, BroadcastReceiver, url ?scheme
-Path signals: (^|/)(AndroidManifest\.xml|Info\.plist)$, \.(swift|kt|m|mm)$, electron, preload, ipc
 
 #### When to use this file
 

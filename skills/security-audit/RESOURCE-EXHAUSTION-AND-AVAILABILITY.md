@@ -1,4 +1,6 @@
 # Resource Exhaustion and Availability Hunting
+Signals: regexp?\b, new RegExp, recurs, alloc, limit, timeout, deadline, max_?(size|len|length|depth|bytes|count|items)\b, decompress, gunzip, zlib, backoff, retries, throttl, quota, concurrency
+Path signals: limit, quota, throttl, parser, regex
 
 Contents:
 
@@ -10,8 +12,6 @@ Contents:
 - More attack classes (subagent_type: `general`)
 - Universal moves (apply across the above)
 - Validation rules (apply before reporting ANY finding here)
-Signals: regexp?\b, new RegExp, recurs, alloc, limit, timeout, deadline, max_?(size|len|length|depth|bytes|count|items)\b, decompress, gunzip, zlib, backoff, retries, throttl, quota, concurrency
-Path signals: limit, quota, throttl, parser, regex
 
 #### When to use this file
 

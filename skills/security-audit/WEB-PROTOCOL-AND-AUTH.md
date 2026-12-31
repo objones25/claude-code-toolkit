@@ -1,4 +1,6 @@
 # HTTP-Protocol and Authentication Hunting
+Signals: session, cookie, oauth, oidc, saml, jwt, csrf, xsrf, webauthn, passkey, mfa, totp, password, login, logout, redirect_uri, set-cookie, bearer, api[-_]?key, api[-_]?token, *captcha, turnstile, permit_?all, allow_?anonymous, request_?matchers
+Path signals: auth, login, session, oauth, saml, sso, cookie, csrf, token, security
 
 Contents:
 
@@ -13,8 +15,6 @@ Contents:
 - More attack classes (subagent_type: `general`)
 - Universal moves (apply across the above)
 - Validation rules (apply before reporting ANY finding here)
-Signals: session, cookie, oauth, oidc, saml, jwt, csrf, xsrf, webauthn, passkey, mfa, totp, password, login, logout, redirect_uri, set-cookie, bearer, api[-_]?key, api[-_]?token, *captcha, turnstile, permit_?all, allow_?anonymous, request_?matchers
-Path signals: auth, login, session, oauth, saml, sso, cookie, csrf, token, security
 
 #### When to use this file
 

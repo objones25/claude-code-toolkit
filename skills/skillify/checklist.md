@@ -11,7 +11,7 @@ Check every new or changed file against its section. Fix what fails and check ag
 5. **Frontmatter.** `name` is kebab-case, matches the folder, and has neither "claude" nor "anthropic". `description` is third person, says what the skill does and when to use it in the words a user would say, stays under 1024 characters and has no `<` or `>`. A skill run only by hand gets `disable-model-invocation: true`.
 6. **Plain instructions.** Each rule with its reason. Never ask Claude to write out its reasoning; a short explanation of the answer is fine.
 7. **Output shape.** A template says whether it is strict or a default. A task that branches says which path to take when.
-8. **Small.** SKILL.md under 500 lines, far less is better. Detail only some tasks need goes in its own file, linked straight from SKILL.md (one level deep). A file over 100 lines opens with a contents list.
+8. **Small.** SKILL.md under 500 lines, far less is better. Detail only some tasks need goes in its own file, linked straight from SKILL.md (one level deep). A file over 100 lines opens with a contents list, unless a script reads the file: then check what it expects at the top.
 9. **Layout.** `scripts/`, `references/`, `assets/` as needed. No README, CHANGELOG or version inside the skill folder. Forward slashes, and no paths that exist on one machine only.
 10. **Dependencies.** Scripts use the standard library, or SKILL.md lists each package with its install line.
 11. **Must-hold rules are hooks.** A rule that can never be broken goes in `hooks/`, not in the skill's wording.

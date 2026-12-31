@@ -1,4 +1,6 @@
 # Data Isolation and Lifecycle Hunting
+Signals: tenant, account_?id, org_?id, organization_?id, owner_?id, workspace_?id, zone_?id, site_?id, project_?id, team_?id, space_?id, realm_?id, (zone|account)_?tag, soft_?delete, deleted_?at, purge, retention, backup, restore, export_?(job|data|csv), gdpr
+Path signals: tenant, account, owner, export, backup, restore, retention, delet
 
 Contents:
 
@@ -10,8 +12,6 @@ Contents:
 - More attack classes (subagent_type: `general`)
 - Universal moves (apply across the above)
 - Validation rules (apply before reporting ANY finding here)
-Signals: tenant, account_?id, org_?id, organization_?id, owner_?id, workspace_?id, zone_?id, site_?id, project_?id, team_?id, space_?id, realm_?id, (zone|account)_?tag, soft_?delete, deleted_?at, purge, retention, backup, restore, export_?(job|data|csv), gdpr
-Path signals: tenant, account, owner, export, backup, restore, retention, delet
 
 #### When to use this file
 

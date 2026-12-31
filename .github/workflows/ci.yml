@@ -21,11 +21,13 @@ jobs:
         with:
           node-version: 24
       - name: Python tests
-        run: uv run --isolated --no-project --with pytest python -m pytest -rs
-      - name: Node tests
-        # Left out: suites that drive a browser, and security-audit, whose scripts have failed since 5df8a8c.
         run: |
-          mapfile -t files < <(git grep -L playwright -- '*.test.js' '*.test.mjs' ':!skills/layout-qa')
+          uv run --isolated --no-project --with pytest python -m pytest -rs
+          python3 skills/security-audit/delegate/omp-source.test.py
+      - name: Node tests
+        # Left out: suites that drive a browser.
+        run: |
+          mapfile -t files < <(git grep -L playwright -- '*.test.js' '*.test.mjs' '*.test.cjs' ':!skills/layout-qa')
           node --test "${files[@]}"
       - name: Plugin manifests and skills
         run: |

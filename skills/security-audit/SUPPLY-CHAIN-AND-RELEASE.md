@@ -1,4 +1,6 @@
 # Supply Chain and Release Hunting
+Signals: pull_request_target\b, GITHUB_TOKEN\b, actions/checkout\b, secrets\.\w, npm (install|ci|publish)\b, pip install\b, curl [^\n|]*\|\s*(ba)?sh\b, postinstall\b, cosign\b, sigstore\b, goreleaser\b
+Path signals: (^|/)(\.github/workflows/|\.gitlab-ci|\.circleci/|\.buildkite/), (^|/)(Jenkinsfile|package\.json|go\.mod|Cargo\.toml|pyproject\.toml|Gemfile|pom\.xml|build\.gradle(\.kts)?|\.npmrc|\.goreleaser\.ya?ml)$
 
 Contents:
 
@@ -9,8 +11,6 @@ Contents:
 - More attack classes (subagent_type: `general`)
 - Universal moves (apply across the above)
 - Validation rules (apply before reporting ANY finding here)
-Signals: pull_request_target\b, GITHUB_TOKEN\b, actions/checkout\b, secrets\.\w, npm (install|ci|publish)\b, pip install\b, curl [^\n|]*\|\s*(ba)?sh\b, postinstall\b, cosign\b, sigstore\b, goreleaser\b
-Path signals: (^|/)(\.github/workflows/|\.gitlab-ci|\.circleci/|\.buildkite/), (^|/)(Jenkinsfile|package\.json|go\.mod|Cargo\.toml|pyproject\.toml|Gemfile|pom\.xml|build\.gradle(\.kts)?|\.npmrc|\.goreleaser\.ya?ml)$
 
 #### When to use this file
 
