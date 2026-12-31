@@ -15,7 +15,7 @@ Two optional plugins come from the same marketplace, so their skills are listed 
 
 ```
 /plugin install objones-ml@objones25        # GPU budgets, model comparison, training health, document pipelines
-/plugin install objones-extras@objones25    # app packaging, demo videos, picture pieces, pull request checks, home and device jobs
+/plugin install objones-extras@objones25    # app packaging, demo videos, picture pieces, home and device jobs
 ```
 
 Install `objones-ml` inside a project with `claude plugin install objones-ml@objones25 --scope project`.
