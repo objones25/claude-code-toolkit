@@ -1,0 +1,35 @@
+{
+  "type": "object",
+  "required": ["summary", "risk", "risk_reason", "requirements", "findings"],
+  "properties": {
+    "summary": { "type": "string" },
+    "risk": { "enum": ["low", "medium", "high"] },
+    "risk_reason": { "type": "string" },
+    "requirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["requirement", "status", "evidence"],
+        "properties": {
+          "requirement": { "type": "string" },
+          "status": { "enum": ["met", "not_met", "out_of_scope"] },
+          "evidence": { "type": "string" }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["severity", "file", "line", "problem", "failure"],
+        "properties": {
+          "severity": { "enum": ["blocking", "minor"] },
+          "file": { "type": "string" },
+          "line": { "type": "integer" },
+          "problem": { "type": "string" },
+          "failure": { "type": "string" }
+        }
+      }
+    }
+  }
+}

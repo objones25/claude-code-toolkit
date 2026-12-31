@@ -1,0 +1,74 @@
+# Weekly scan of the default branch. Findings become issues; a vulnerable dependency fails the run.
+name: factory scan
+
+on:
+  schedule:
+    - cron: "17 9 * * 1" # Mondays, UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency: factory-scan
+
+jobs:
+  dependencies:
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@b063649de1d90608953d3544d68935524358a428 # v2.8.1
+    permissions:
+      actions: read
+      contents: read
+      security-events: write # the called workflow asks for it even with the upload off
+    with:
+      upload-sarif: false
+      scan-args: |-
+        -r
+        --allow-no-lockfiles
+        ./
+
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      findings: ${{ steps.claude.outputs.structured_output }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: List what earlier scans reported
+        id: context
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir .factory
+          gh issue list --label factory-scan --state all --limit 500 --json title,body,state > .factory/known.json
+          echo "schema=$(jq -c . .github/factory/scan.schema.json)" >> "$GITHUB_OUTPUT"
+      - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
+        id: claude
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: Read .github/factory/scan.md and do what it says.
+          claude_args: |
+            --model opus
+            --max-turns 150
+            --tools Read,Grep,Glob
+            --json-schema '${{ steps.context.outputs.schema }}'
+
+  issues:
+    needs: scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Open an issue for each new finding
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FINDINGS: ${{ needs.scan.outputs.findings }}
+        run: python3 .github/factory/open_issues.py

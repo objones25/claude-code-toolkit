@@ -1,0 +1,127 @@
+# Checks every pull request, then one gate passes or blocks it. Require the "gate" check in the branch's ruleset.
+name: factory
+
+on:
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: factory-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Look for secrets in the new commits
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          VERSION: 8.30.1
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl -fsSL --max-time 60 -o "$RUNNER_TEMP/gitleaks.tgz" "https://github.com/gitleaks/gitleaks/releases/download/v$VERSION/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "$SHA256  $RUNNER_TEMP/gitleaks.tgz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --verbose --redact --log-opts="$BASE..HEAD" .
+
+  dependencies:
+    # Fails only on vulnerabilities that this pull request adds; the weekly scan covers the old ones.
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@b063649de1d90608953d3544d68935524358a428 # v2.8.1
+    permissions:
+      actions: read
+      contents: read
+      security-events: write # the called workflow asks for it even with the upload off
+    with:
+      upload-sarif: false
+      scan-args: |-
+        -r
+        --allow-no-lockfiles
+        ./
+
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    outputs:
+      verdict: ${{ steps.claude.outputs.structured_output }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Gather what the reviewer reads
+        id: context
+        shell: bash # turns on pipefail, so an issue that can't be read stops the review instead of vanishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          mkdir .factory
+          git diff "$BASE...HEAD" -- . ':!*.lock' ':!*package-lock.json' ':!*pnpm-lock.yaml' > .factory/changes.diff
+          gh pr view "$NUMBER" --json title,body,comments,closingIssuesReferences > .factory/pr.json
+          jq -r '.closingIssuesReferences[].url' .factory/pr.json | while read -r url; do
+            gh issue view "$url" --json title,body,comments
+          done | jq -s . > .factory/issues.json
+          # The base branch's rules judge the change, so a pull request can't rewrite its own review.
+          for path in .github/factory REVIEW.md; do
+            if git cat-file -e "$BASE:$path" 2> /dev/null; then git checkout "$BASE" -- "$path"; fi
+          done
+          echo "schema=$(jq -c . .github/factory/verdict.schema.json)" >> "$GITHUB_OUTPUT"
+      - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
+        id: claude
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # With its own token the action skips any pull request that edits a workflow, and still reports success.
+          github_token: ${{ github.token }}
+          prompt: Read .github/factory/review.md and do what it says.
+          claude_args: |
+            --model opus
+            --max-turns 60
+            --tools Read,Grep,Glob
+            --json-schema '${{ steps.context.outputs.schema }}'
+
+  gate:
+    needs: [secrets, dependencies, review]
+    # GitHub counts a skipped required check as passed, so this has to run whatever happened before it.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Decide
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          if git cat-file -e "$BASE:.github/factory" 2> /dev/null; then git checkout "$BASE" -- .github/factory; fi
+          python3 .github/factory/gate.py "$RUNNER_TEMP/report.md"
+      - name: Record the reasons
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+          # A pull request from a fork gets a read-only token, so its reasons are only in the run's summary.
+          if [ "$SAME_REPO" = true ]; then
+            gh pr comment "$NUMBER" -R "$GITHUB_REPOSITORY" --edit-last --create-if-none --body-file "$RUNNER_TEMP/report.md"
+          fi
