@@ -1,4 +1,6 @@
 # Protocols, RPC, and Messaging Hunting
+Signals: grpc, protobuf, rpc\b, thrift, capnp, queue, kafka, nats\b, amqp, rabbitmq, pubsub, sqs\b, webhook, websocket, graphql, consumer, producer, subscri
+Path signals: \.(proto|thrift|graphqls?|gql|avsc|capnp)$, rpc, queue, webhook, consumer
 
 Contents:
 
@@ -10,8 +12,6 @@ Contents:
 - More attack classes (subagent_type: `general`)
 - Universal moves (apply across the above)
 - Validation rules (apply before reporting ANY finding here)
-Signals: grpc, protobuf, rpc\b, thrift, capnp, queue, kafka, nats\b, amqp, rabbitmq, pubsub, sqs\b, webhook, websocket, graphql, consumer, producer, subscri
-Path signals: \.(proto|thrift|graphqls?|gql|avsc|capnp)$, rpc, queue, webhook, consumer
 
 #### When to use this file
 

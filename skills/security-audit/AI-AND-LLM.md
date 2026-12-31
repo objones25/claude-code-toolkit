@@ -1,4 +1,6 @@
 # AI, LLM, and Agent Hunting
+Signals: openai, anthropic, llm, prompt, mcp\b, tool_call, tool_use, toolcall, embedding, langchain, chat\.completions, system_prompt
+Path signals: llm, prompt, mcp, agent, openai, anthropic
 
 Contents:
 
@@ -10,8 +12,6 @@ Contents:
 - More attack classes (subagent_type: `general`)
 - Universal moves (apply across the above)
 - Validation rules (apply before reporting ANY finding here)
-Signals: openai, anthropic, llm, prompt, mcp\b, tool_call, tool_use, toolcall, embedding, langchain, chat\.completions, system_prompt
-Path signals: llm, prompt, mcp, agent, openai, anthropic
 
 #### When to use this file
 

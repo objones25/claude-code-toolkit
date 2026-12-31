@@ -1,4 +1,6 @@
 # Cloud and Deployment Hunting
+Signals: iam\b, assume_?role, serviceaccount, service_account, kubectl, helm\b, terraform, 169\.254\.169\.254, metadata\.google, wrangler, cloudflared, idfromname, waituntil, presign, signed_?url, bucket\b, ingress, securitycontext, privileged:
+Path signals: (^|/)(Dockerfile|Containerfile|docker-compose[^/]*|kustomization\.ya?ml|serverless\.ya?ml|wrangler\.(toml|jsonc?)|_headers|_redirects|_routes\.json)$, (^|/)(k8s|kubernetes|helm|charts?|terraform|deploy|infra)/, \.tf$
 
 Contents:
 
@@ -13,8 +15,6 @@ Contents:
 - More attack classes (subagent_type: `general`)
 - Universal moves (apply across the above)
 - Validation rules (apply before reporting ANY finding here)
-Signals: iam\b, assume_?role, serviceaccount, service_account, kubectl, helm\b, terraform, 169\.254\.169\.254, metadata\.google, wrangler, cloudflared, idfromname, waituntil, presign, signed_?url, bucket\b, ingress, securitycontext, privileged:
-Path signals: (^|/)(Dockerfile|Containerfile|docker-compose[^/]*|kustomization\.ya?ml|serverless\.ya?ml|wrangler\.(toml|jsonc?)|_headers|_redirects|_routes\.json)$, (^|/)(k8s|kubernetes|helm|charts?|terraform|deploy|infra)/, \.tf$
 
 #### When to use this file
 
