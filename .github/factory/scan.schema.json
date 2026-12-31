@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "required": ["findings"],
+  "properties": {
+    "findings": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "required": ["title", "file", "line", "problem", "failure", "fix"],
+        "properties": {
+          "title": { "type": "string" },
+          "file": { "type": "string" },
+          "line": { "type": "integer" },
+          "problem": { "type": "string" },
+          "failure": { "type": "string" },
+          "fix": { "type": "string" }
+        }
+      }
+    }
+  }
+}
