@@ -2,6 +2,7 @@
 import json
 import time
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -116,9 +117,10 @@ def test_the_week_is_written_into_the_page_and_cannot_close_its_script():
         plate.render("no slot here", found)
 
 
+PACIFIC = ZoneInfo("America/Los_Angeles")  # named here because this data is built before the fixture sets the zone
 WEEK = {
-    "headline": "Tuesday evening: $1,075 so far this week.", "generated_at": datetime(2026, 12, 29, 18, 56).timestamp(),
-    "counted_to": datetime(2026, 12, 29, 18, 40).timestamp(), "total_usd": 1075.0, "usual_by_now_usd": 500.0, "crate_usd": 25,
+    "headline": "Tuesday evening: $1,075 so far this week.", "generated_at": datetime(2026, 12, 29, 18, 56, tzinfo=PACIFIC).timestamp(),
+    "counted_to": datetime(2026, 12, 29, 18, 40, tzinfo=PACIFIC).timestamp(), "total_usd": 1075.0, "usual_by_now_usd": 500.0, "crate_usd": 25,
     "projects": [{"key": "/Users/x/Design", "usd": 550.0}, {"key": "scratch", "usd": 300.0}, {"key": "/Users/x/b", "usd": 125.0}, {"key": "/Users/x/c", "usd": 100.0}],
     "sessions": [{"title": "Field and motion\n kits", "session": "9b43a042-8fcd", "usd": 85.0}],
     "days": [{"label": "Sun", "usd": 526.0, "usual_usd": 58.0, "share": 1.0, "usual": 0.11, "state": "past"},

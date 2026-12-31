@@ -44,3 +44,5 @@ A new skill goes in `skills/` only if it serves work in any project; one for ML 
 | A hook or `scripts/` | `uv run --isolated --no-project --with pytest python -m pytest hooks/tests scripts/tests` |
 | The plugin manifests or a skill | `claude plugin validate .`, and `claude plugin validate ml` or `extras` for a skill there |
 | A skill's scripts | its own tests, from its folder |
+
+Each pull request also runs `ci.yml` and the merge gate in `factory-pr.yml`, which reviews it against [REVIEW.md](REVIEW.md). CI doesn't run the browser suites or `skills/security-audit`, so run those by hand. `.github/factory/` and the two `factory-*.yml` workflows are copies of `skills/setup-software-factory/assets/`: change both together.
