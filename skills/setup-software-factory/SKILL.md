@@ -1,6 +1,7 @@
 ---
 name: setup-software-factory
-description: Installs automated checks in a GitHub repository. Every pull request gets a secret scan, a dependency scan, a Claude review and a merge gate that blocks without evidence, and a weekly scan of the whole codebase opens issues. Runs on a Claude subscription. Use when the user wants a software factory, automated or AI pull request review, a merge gate, scheduled codebase audits, or Claude in GitHub Actions for a repository.
+description: Installs automated checks in a GitHub repository. Every pull request gets a secret scan, a dependency scan, a Claude review and a merge gate that blocks without evidence, and a weekly scan of the whole codebase opens issues. Runs on a Claude subscription. Use when the user types /setup-software-factory in a repository.
+disable-model-invocation: true
 ---
 
 # Set up a software factory
