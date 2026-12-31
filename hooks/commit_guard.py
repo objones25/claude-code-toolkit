@@ -43,7 +43,8 @@ def git_lines(cwd: str, *args: str) -> list[str]:
 def files_to_add(args: list[str], cwd: str) -> list[str]:
     """Files `git add <args>` would stage, as paths relative to the repo root."""
     flags = {a for a in args if a.startswith("-")}
-    paths = [a for a in args if not a.startswith("-")] or (["."] if flags & ADD_ALL else [])
+    # With no path, these flags take in the whole repo, even from a subfolder.
+    paths = [a for a in args if not a.startswith("-")] or ([":/"] if flags & ADD_ALL else [])
     if not paths or {"-n", "--dry-run"} & flags:
         return []
     kinds = ["--modified"] if {"-u", "--update"} & flags else ["--modified", "--others"]

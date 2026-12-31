@@ -28,6 +28,20 @@ def test_adding_a_checkpoint_is_denied(repo, command):
     assert decision(command, repo) == "deny"
 
 
+@pytest.mark.parametrize("command", ["git add -A", "git add --all", "git add -A && git commit -m x"])
+def test_adding_everything_from_a_subfolder_checks_the_whole_repo(repo, command):
+    big(repo / "model.pt", 2)
+    assert decision(command, repo / "tests") == "deny"
+    assert decision("git add .", repo / "tests") == "allow"  # stages only the subfolder
+
+
+def test_updating_from_a_subfolder_checks_the_whole_repo(repo):
+    (repo / "config.py").write_text("x = 1\n")
+    git(repo, "add", "config.py")
+    (repo / "config.py").write_text(f'TOKEN = "{FAKE_HF}"\n')
+    assert decision("git add -u", repo / "tests") == "deny"
+
+
 def test_small_fixture_artifact_is_allowed(repo):
     big(repo / "tests/fixture.npy", 0.01)
     assert decision("git add tests/fixture.npy", repo) == "allow"
@@ -52,7 +66,7 @@ def test_other_paths_are_not_checked(repo):
 
 
 @pytest.mark.parametrize("secret", [FAKE_HF, FAKE_ANTHROPIC, "AKIA" + "ABCDEFGHIJKLMNOP",
-                                    "-----BEGIN OPENSSH PRIVATE KEY-----"])
+                                    "-----BEGIN OPENSSH " + "PRIVATE KEY-----"])
 def test_secret_in_a_file_is_denied(repo, secret):
     (repo / "config.py").write_text(f'TOKEN = "{secret}"\n')
     found = bash_guard.decide("git add config.py", str(repo))
