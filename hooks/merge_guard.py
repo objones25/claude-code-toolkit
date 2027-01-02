@@ -33,6 +33,8 @@ CURL_VALUE = set("AbCcDdEeFHhKmoPQrTtUuwXxYyz"), {"--data", "--data-ascii", "--d
 CURL_DATA = {"-d", "--data", "--data-ascii", "--data-binary", "--data-raw", "--json"}
 GRAPHQL_MERGE = re.compile(r"\b(mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest)\b")
 GRAPHQL_WEAKEN = re.compile(r"\b(update|delete)(RepositoryRuleset|BranchProtectionRule)\b")
+# Denied for every branch: most name theirs by an opaque id, and a feature branch can be pushed with git.
+GRAPHQL_MOVE = re.compile(r"\b(mergeBranch|createCommitOnBranch|updateRefs?|deleteRef)\b")
 # Routes that write to the branch named in the request body, and the field that names it.
 BRANCH_FIELD = [(re.compile(r"/merges$"), "base"), (re.compile(r"/merge-upstream$"), "branch"),
                 (re.compile(r"/contents/"), "branch")]
@@ -93,6 +95,14 @@ def check_branch(branch: str | None) -> str | None:
     return MOVE if branch.removeprefix("refs/heads/") in PROTECTED_BRANCHES else None
 
 
+def check_graphql(query: str) -> str | None:
+    if GRAPHQL_MERGE.search(query):
+        return MERGE
+    if GRAPHQL_WEAKEN.search(query):
+        return WEAKEN
+    return MOVE if GRAPHQL_MOVE.search(query) else None
+
+
 def check_gh(command: Command) -> str | None:
     words = list(command.words[1:])
     while words and words[0] in {"-R", "--repo"}:
@@ -107,8 +117,7 @@ def check_gh(command: Command) -> str | None:
     fields = json_fields(command.stdin)
     fields.update(v.split("=", 1) for name, v in options if name in {"-f", "-F", "--field", "--raw-field"} and "=" in v)
     if "graphql" in plain:
-        query = fields.get("query", "")
-        return MERGE if GRAPHQL_MERGE.search(query) else WEAKEN if GRAPHQL_WEAKEN.search(query) else None
+        return check_graphql(fields.get("query", ""))
     sends = bool(fields) or any(name == "--input" for name, _ in options)
     method = next((v for name, v in reversed(options) if name in {"-X", "--method"}), "POST" if sends else "GET")
     return check_request(method, plain[0], fields) if plain else None
@@ -120,6 +129,8 @@ def check_curl(command: Command) -> str | None:
     data = [v for name, v in options if name in CURL_DATA]
     method = next((v for name, v in reversed(options) if name in {"-X", "--request"}), "POST" if data else "GET")
     fields = json_fields(data[0] if data else None)
+    if any(u.split("?")[0].endswith("/graphql") for u in urls):
+        return check_graphql(fields.get("query", ""))
     return next((reason for u in urls if (reason := check_request(method, u, fields))), None)
 
 
