@@ -8,6 +8,12 @@
         ]
       },
       {
+        "matcher": "mcp__.*[gG]it[hH]ub.*",
+        "hooks": [
+          {"type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/merge_guard.py"], "timeout": 10}
+        ]
+      },
+      {
         "matcher": "Bash|Read",
         "hooks": [
           {"type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/path_guard.py"], "timeout": 10}

@@ -5,6 +5,7 @@ Denies, with a reason Claude can act on:
   - `git commit` while on main/master (allowed for a repo's very first commit)
   - `git push` that targets main/master, force-pushes (with or without a lease), deletes
     a remote branch, mirrors or pushes everything
+  - merging a pull request, moving main through the API, weakening its protection (merge_guard.py)
   - skipping commit or push hooks (--no-verify, or core.hooksPath where the repo has a git hook)
   - git commands that discard uncommitted work (hard reset, checkout/restore of paths,
     clean -f, switch --discard-changes) while there is work they would lose
@@ -20,7 +21,7 @@ It catches mistakes, not deliberate evasion. Known gaps: text piped into a shell
 out with a separate value (`sudo --user bob ...`). Permission deny rules in
 ~/.claude/settings.json cover the file tools.
 
-Needs shell_scan.py and commit_guard.py beside it.
+Needs shell_scan.py, commit_guard.py and merge_guard.py beside it.
 """
 from __future__ import annotations
 
@@ -34,9 +35,9 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 from commit_guard import check_staging
+from merge_guard import PROTECTED_BRANCHES, check_github
 from shell_scan import Command, DepthError, ScanError, rough_scan, scan
 
-PROTECTED_BRANCHES = {"main", "master"}
 GIT_TIMEOUT_S = 5
 DETACHED = "(detached)"
 # `git commit` options whose value is the next word, and short ones whose value may be attached.
@@ -413,7 +414,7 @@ def decide(command: str, cwd: str) -> tuple[str, str] | None:
             return "deny", reason
         if item.words and item.words[0] == "cd":
             change_folder(item.words, shell)
-        reason = check_rm(item.words, shell.cwd)
+        reason = check_rm(item.words, shell.cwd) or check_github(item)
         if reason:
             return "deny", reason
         if call is None:

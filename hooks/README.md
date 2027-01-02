@@ -6,6 +6,7 @@ The hooks of the `objones` plugin. Each one blocks an action with a reason Claud
 | --- | --- | --- |
 | [bash_guard.py](bash_guard.py) | PreToolUse, `Bash` | Blocks risky git and shell commands (below) |
 | [path_guard.py](path_guard.py) | PreToolUse, `Bash\|Read` | Blocks a read or a shell command that names a path that isn't there (below) |
+| [merge_guard.py](merge_guard.py) | PreToolUse, GitHub's MCP tools | Blocks merging a pull request and writing files to `main`. bash_guard uses the same checks for commands |
 | [config_guard.py](config_guard.py) | PreToolUse, `Edit\|Write` | Blocks changes to an existing ruff, pyright or mypy configuration |
 | [ruff_on_edit.py](ruff_on_edit.py) | PostToolUse, `Edit\|Write` | Formats and fixes an edited Python file with ruff and reports what is left. Only in projects that configure ruff, and it formats only a file whose committed version is already format-clean |
 | [load_warning.py](load_warning.py) | PostToolUse and PostToolUseFailure, `Bash` | When the 1-minute load average is over twice the number of cores, tells Claude to hold off browser runs, long test suites and builds, and shows you the load |
@@ -22,6 +23,7 @@ Denied:
 
 - committing to `main` or `master`, except a repo's first commit
 - pushing to `main` or `master`, force pushes with or without a lease, deleting a remote branch, `--mirror` and `--all`
+- merging a pull request, moving `main` or `master` through the API, and editing or deleting a ruleset or branch protection, by `gh`, `gh api`, GraphQL or `curl`. Merging stays with you, because agents use your GitHub login and GitHub can't tell you apart. Creating a ruleset is allowed
 - skipping git hooks with `--no-verify`, or with `core.hooksPath` in a repository that has any installed
 - `git reset --hard`, `git checkout -- <path>`, `git restore`, `git clean -f` and `git switch --discard-changes` while there are changes they would lose
 - `rm -r` of `/`, `~`, `.`, `..`, a bare glob, any repo's root, the current folder or one above it, or a path that starts with a variable that might be empty (`"$DIR/"`; write `"${DIR:?}/"`)
@@ -31,6 +33,7 @@ Denied:
 It looks inside quotes, `$(...)`, `bash -c`, `eval` and heredocs, and follows `cd` and `git switch` within one command. It catches mistakes and will not stop someone working around it. These get through:
 
 - text piped into a shell, such as `cat x | bash`, and script files
+- a GraphQL merge whose query is read from a file, and a default branch with a name other than `main` or `master`
 - inline Python, `grep -r KEY .`, `printenv`, and `find -exec cat`
 - a folder named by a variable, as in `cd "$DIR" && git commit`
 - `git commit <paths>`: only staged files and `-a` are checked
