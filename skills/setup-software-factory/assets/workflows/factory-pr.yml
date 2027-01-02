@@ -3,6 +3,7 @@ name: factory
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions: {}
 
@@ -47,6 +48,8 @@ jobs:
         ./
 
   review:
+    # A skipped review makes the gate block, and marking the pull request ready starts a new run.
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

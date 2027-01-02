@@ -80,7 +80,7 @@ The bypass lets an admin merge past a wrong finding. An agent signed in as that 
 
 ## What to tell the user
 
-- Each push to a pull request is one Opus review, and each week one scan, out of the same limits as their own sessions. `--model` in the two workflows changes that. Actions minutes on private repositories are GitHub's to bill.
+- Each push to a pull request that is ready is one Opus review (a draft gets none, and its gate blocks until it is marked ready), and each week one scan, out of the same limits as their own sessions. `--model` in the two workflows changes that. Actions minutes on private repositories are GitHub's to bill.
 - A finding they disagree with: answer it in a comment on the pull request and rerun the review, which reads the comments. For the scan, close the issue, and it won't be opened again.
 - Pull requests from forks and from bots such as Dependabot get no review, so the gate blocks them. Bots need `allowed_bots` on the action, and Dependabot also its own copy of the secret.
 - A pull request can edit the workflow files that check it. The scripts, prompts, `REVIEW.md` and `CLAUDE.md` come from the base branch, so a new `REVIEW.md` counts only once it is merged. But a change under `.github/workflows/` needs the user's own eyes.
