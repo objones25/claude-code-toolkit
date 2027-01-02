@@ -104,16 +104,12 @@ def check_graphql(query: str) -> str | None:
 
 
 def check_gh(command: Command) -> str | None:
-    words = list(command.words[1:])
-    while words and words[0] in {"-R", "--repo"}:
-        words = words[2:]
-    if len(words) > 2 and words[1] in {"-R", "--repo"}:
-        del words[1:3]
-    if words[:2] == ["pr", "merge"]:
+    words = command.words[1:]
+    if split_options(words, ({"R"}, {"--repo"}))[1][:2] == ["pr", "merge"]:
         return None if {"--help", "-h", "--disable-auto"} & set(words) else MERGE
-    if words[:1] != ["api"]:
+    if words[:1] != ("api",):
         return None
-    options, plain = split_options(tuple(words[1:]), GH_VALUE)
+    options, plain = split_options(words[1:], GH_VALUE)
     fields = json_fields(command.stdin)
     fields.update(v.split("=", 1) for name, v in options if name in {"-f", "-F", "--field", "--raw-field"} and "=" in v)
     if "graphql" in plain:
